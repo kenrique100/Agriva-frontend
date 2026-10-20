@@ -32,9 +32,9 @@ export default function Dashboard() {
     const [searchQuery, setSearchQuery] = useState('');
     const loading = loadingDash || loadingInc || loadingExp || (isAdmin && (loadingFarms || loadingUsers));
 
-    const workingCurrency = activeInvestment?.currency || 'XAF';
+    // Use preferredCurrency from user context, fallback to active investment, then XAF
+    const workingCurrency = activeInvestment?.currency || user?.preferredCurrency || 'XAF';
 
-    // Use the actual username and farmName from the AuthContext
     const userName = user?.username || user?.email?.split('@')[0] || 'User';
     const farmName = user?.farmName || dashboardData?.farmName || 'Your Farm';
     const userInitial = userName.charAt(0).toUpperCase();
@@ -162,7 +162,7 @@ export default function Dashboard() {
             </div>
 
             {/* Advanced Welcome Banner */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-gray-600 to-gray-700 p-8 sm:p-10 shadow-lg">
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-gray-600 to-gray-600 p-8 sm:p-10 shadow-lg">
                 <div className="absolute right-0 top-0 h-full w-1/3 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10 pointer-events-none mix-blend-overlay"></div>
                 <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-primary-500/20 blur-3xl"></div>
 

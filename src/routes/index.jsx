@@ -16,6 +16,10 @@ import FarmUsers from '../pages/users/FarmUsers';
 import AdminUsers from '../pages/admin/AdminUsers';
 import AdminFarms from '../pages/admin/AdminFarms';
 import Templates from '../pages/templates/Templates';
+import TermsOfService from '../pages/legal/TermsOfService';
+
+// RENAMED: PrivacyPolicy → DataNotice (avoids ad-blocker keyword filters)
+import DataNotice from '../pages/legal/DataNotice';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
     const { user, loading } = useAuth();
@@ -26,35 +30,37 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
 };
 
 export default function AppRoutes() {
-    const routes = useRoutes([
+    return useRoutes([
         {
             path: '/',
             element: <AuthLayout />,
             children: [
+                { index: true, element: <Navigate to="/login" replace /> },
                 { path: 'login', element: <Login /> },
-                { path: 'register', element: <RegisterMaster /> },
                 { path: 'forgot-password', element: <ForgotPassword /> },
-                { path: '/', element: <Navigate to="/login" replace /> },
             ],
         },
+
+        { path: '/register', element: <RegisterMaster /> },
+        { path: '/terms', element: <TermsOfService /> },
+        // Route URL stays user-friendly — only the FILE was renamed
+        { path: '/privacy', element: <DataNotice /> },
+
         {
-            path: '/',
             element: <ProtectedRoute><DashboardLayout /></ProtectedRoute>,
             children: [
-                { path: 'dashboard', element: <Dashboard /> },
-                { path: 'transactions', element: <Transactions /> },
-                { path: 'incomes', element: <Incomes /> },
-                { path: 'expenses', element: <Expenses /> },
-                { path: 'investments', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><Investments /></ProtectedRoute> },
-                { path: 'farm/users', element: <ProtectedRoute allowedRoles={['MASTER']}><FarmUsers /></ProtectedRoute> },
-                { path: 'farm/templates', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><Templates /></ProtectedRoute> },
-
-                { path: 'admin/users', element: <ProtectedRoute allowedRoles={['ADMIN']}><AdminUsers /></ProtectedRoute> },
-                { path: 'admin/farms', element: <ProtectedRoute allowedRoles={['ADMIN']}><AdminFarms /></ProtectedRoute> },
+                { path: '/dashboard', element: <Dashboard /> },
+                { path: '/transactions', element: <Transactions /> },
+                { path: '/incomes', element: <Incomes /> },
+                { path: '/expenses', element: <Expenses /> },
+                { path: '/investments', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><Investments /></ProtectedRoute> },
+                { path: '/farm/users', element: <ProtectedRoute allowedRoles={['MASTER']}><FarmUsers /></ProtectedRoute> },
+                { path: '/farm/templates', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><Templates /></ProtectedRoute> },
+                { path: '/admin/users', element: <ProtectedRoute allowedRoles={['ADMIN']}><AdminUsers /></ProtectedRoute> },
+                { path: '/admin/farms', element: <ProtectedRoute allowedRoles={['ADMIN']}><AdminFarms /></ProtectedRoute> },
             ],
         },
-        { path: '*', element: <Navigate to="/dashboard" replace /> },
-    ]);
 
-    return routes;
+        { path: '*', element: <Navigate to="/login" replace /> },
+    ]);
 }

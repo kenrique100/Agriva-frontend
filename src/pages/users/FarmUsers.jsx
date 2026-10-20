@@ -15,10 +15,19 @@ export default function FarmUsers() {
 
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
-
-    const initialFormState = { email: '', username: '', password: '', role: 'SUB_USER' };
-    const [formData, setFormData] = useState(initialFormState);
     const [error, setError] = useState('');
+
+    const initialFormState = {
+        email: '',
+        username: '',
+        password: '',
+        role: 'SUB_USER',
+        gender: 'MALE',
+        dateOfBirth: '',
+        phoneNumber: '',
+        address: ''
+    };
+    const [formData, setFormData] = useState(initialFormState);
 
     const openCreateModal = () => {
         setEditingId(null);
@@ -29,7 +38,16 @@ export default function FarmUsers() {
 
     const openEditModal = (u) => {
         setEditingId(u.userId);
-        setFormData({ email: u.email, username: u.username || '', password: '', role: u.role });
+        setFormData({
+            email: u.email,
+            username: u.username || '',
+            password: '',
+            role: u.role,
+            gender: u.gender || 'MALE',
+            dateOfBirth: '',
+            phoneNumber: u.phoneNumber || '',
+            address: ''
+        });
         setError('');
         setShowModal(true);
     };
@@ -39,13 +57,30 @@ export default function FarmUsers() {
         try {
             setError('');
             if (editingId) {
-                // Master updating a sub-user (password is not updated here, only email/username)
                 await api.put(`/users/master/sub-user/${editingId}`, {
                     email: formData.email,
-                    username: formData.username
+                    username: formData.username,
+                    gender: formData.gender,
+                    phoneNumber: formData.phoneNumber,
+                    address: formData.address
                 });
             } else {
-                // Creating new sub-user
+                // Validate DOB client-side for creation
+                if (formData.dateOfBirth) {
+                    const birthDate = new Date(formData.dateOfBirth);
+                    const today = new Date();
+                    let age = today.getFullYear() - birthDate.getFullYear();
+                    const m = today.getMonth() - birthDate.getMonth();
+                    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+                    if (age < 18) {
+                        setError('Sub-user must be at least 18 years old.');
+                        return;
+                    }
+                } else {
+                    setError('Date of birth is required.');
+                    return;
+                }
+
                 await api.post('/users/register/sub-user', {
                     ...formData,
                     farmId: user.farmId
@@ -54,7 +89,12 @@ export default function FarmUsers() {
             setShowModal(false);
             refetch();
         } catch (err) {
-            setError(err.response?.data?.message || 'Failed to save user.');
+            const data = err.response?.data;
+            if (data?.errors) {
+                setError(Object.values(data.errors).join(', '));
+            } else {
+                setError(data?.message || 'Failed to save user.');
+            }
         }
     };
 
@@ -73,14 +113,13 @@ export default function FarmUsers() {
         <div className="space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <h2 className="text-2xl font-bold tracking-tight">Farm Users</h2>
-
                 <Button onClick={openCreateModal} className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto">
                     <Plus className="w-4 h-4 mr-2" /> Add Sub-User
                 </Button>
             </div>
 
             <Dialog open={showModal} onOpenChange={setShowModal}>
-                <DialogContent className="sm:max-w-[425px]">
+                <DialogContent className="sm:max-w-[500px]">
                     <DialogHeader>
                         <DialogTitle>{editingId ? 'Edit Sub-User' : 'Create Sub-User'}</DialogTitle>
                     </DialogHeader>
@@ -96,13 +135,37 @@ export default function FarmUsers() {
                             <Input type="text" value={formData.username} onChange={e => setFormData({...formData, username: e.target.value})} />
                         </div>
 
-                        {/* Only show password field when creating */}
                         {!editingId && (
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">Password</label>
-                                <Input type="password" required value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} />
-                            </div>
+                            <>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Password</label>
+                                    <Input type="password" required value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} />
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium">Gender</label>
+                                        <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.gender} onChange={e => setFormData({...formData, gender: e.target.value})}>
+                                            <option value="MALE">Male</option>
+                                            <option value="FEMALE">Female</option>
+                                            <option value="OTHER">Other</option>
+                                        </select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium">Date of Birth</label>
+                                        <Input type="date" required value={formData.dateOfBirth} onChange={e => setFormData({...formData, dateOfBirth: e.target.value})} />
+                                    </div>
+                                </div>
+                            </>
                         )}
+
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium">Phone Number</label>
+                            <Input type="tel" required value={formData.phoneNumber} onChange={e => setFormData({...formData, phoneNumber: e.target.value})} />
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium">Address / Resident</label>
+                            <Input type="text" required value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} />
+                        </div>
 
                         <div className="flex justify-end pt-4">
                             <Button type="submit">Save</Button>
@@ -117,25 +180,26 @@ export default function FarmUsers() {
                         <TableRow>
                             <TableHead>Email</TableHead>
                             <TableHead>Username</TableHead>
+                            <TableHead>Phone</TableHead>
                             <TableHead>Role</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {loading ? (
-                            <TableRow><TableCell colSpan={4} className="text-center py-8">Loading...</TableCell></TableRow>
+                            <TableRow><TableCell colSpan={5} className="text-center py-8">Loading...</TableCell></TableRow>
                         ) : !users || users.length === 0 ? (
-                            <TableRow><TableCell colSpan={4} className="text-center py-8 text-muted-foreground">No users found</TableCell></TableRow>
+                            <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No users found</TableCell></TableRow>
                         ) : (
                             users.map(u => (
                                 <TableRow key={u.userId}>
                                     <TableCell className="font-medium">{u.email}</TableCell>
                                     <TableCell>{u.username || 'N/A'}</TableCell>
+                                    <TableCell>{u.phoneNumber || 'N/A'}</TableCell>
                                     <TableCell>
                                         <Badge variant={u.role === 'MASTER' ? 'default' : 'secondary'}>{u.role}</Badge>
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        {/* Prevent deleting/editing the Master from this view */}
                                         {u.role === 'SUB_USER' && (
                                             <div className="flex justify-end gap-2">
                                                 <Button variant="ghost" size="icon" onClick={() => openEditModal(u)}><Edit className="h-4 w-4" /></Button>
