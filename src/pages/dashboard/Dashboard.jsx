@@ -26,8 +26,8 @@ export default function Dashboard() {
     const { data: activeInvestment } = useFetch('/investments/active');
     const { data: incomeRes, loading: loadingInc } = useFetch('/incomes?size=1000');
     const { data: expenseRes, loading: loadingExp } = useFetch('/expenses?size=1000');
-    const { data: farmsRes, loading: loadingFarms } = useFetch(isAdmin ? '/admin/farms' : null);
-    const { data: usersRes, loading: loadingUsers } = useFetch(isAdmin ? '/admin/users' : null);
+    const { data: farmsRes, loading: loadingFarms } = useFetch(isAdmin ? '/users/admin/all-farms' : null);
+    const { data: usersRes, loading: loadingUsers } = useFetch(isAdmin ? '/users/admin/all-users' : null);
 
     const [searchQuery, setSearchQuery] = useState('');
     const loading = loadingDash || loadingInc || loadingExp || (isAdmin && (loadingFarms || loadingUsers));
@@ -89,12 +89,12 @@ export default function Dashboard() {
 
         // C. Top Farms
         let topFarmsData = [];
-        if (isAdmin && farmsRes?.content) {
-            topFarmsData = farmsRes.content
+        if (isAdmin && Array.isArray(farmsRes?.farms)) {
+            topFarmsData = farmsRes.farms
                 .map(f => ({
-                    id: f.id,
-                    name: f.name,
-                    income: f.totals?.totalIncome || 0,
+                    id:     f.farmId,
+                    name:   f.farmName,
+                    income: f.totalIncomeAmount || 0,
                 }))
                 .sort((a, b) => b.income - a.income)
                 .slice(0, 5);
@@ -124,8 +124,8 @@ export default function Dashboard() {
 
     if (!dashboardData) return <div className="p-8 text-center text-red-500 font-medium">Failed to load dashboard data.</div>;
 
-    const totalFarms = farmsRes?.content?.length || 0;
-    const totalUsers = usersRes?.content?.length || 0;
+    const totalFarms = farmsRes?.totalFarms ?? farmsRes?.farms?.length ?? 0;
+    const totalUsers = Array.isArray(usersRes) ? usersRes.length : 0;
     const gridCols = isAdmin ? "lg:grid-cols-4 xl:grid-cols-6" : "lg:grid-cols-5";
 
     return (

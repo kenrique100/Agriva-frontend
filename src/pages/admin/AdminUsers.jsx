@@ -17,6 +17,7 @@ export default function AdminUsers() {
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [error, setError] = useState('');
+    const [loadingUser, setLoadingUser] = useState(false);
 
     const initialFormState = {
         email: '', username: '', role: 'SUB_USER', gender: 'MALE',
@@ -25,24 +26,36 @@ export default function AdminUsers() {
     };
     const [formData, setFormData] = useState(initialFormState);
 
-    const openEditModal = (u) => {
-        setEditingId(u.userId);
-        setFormData({
-            email: u.email,
-            username: u.username || '',
-            role: u.role,
-            gender: u.gender || 'MALE',
-            dateOfBirth: u.dateOfBirth || '',
-            phoneNumber: u.phoneNumber || '',
-            address: u.address || '',
-            city: u.city || '',
-            state: u.state || '',
-            country: u.country || '',
-            postalCode: u.postalCode || '',
-            preferredCurrency: u.preferredCurrency || 'XAF'
-        });
+    // ---- FIX: fetch the full user record before filling the form ----
+    const openEditModal = async (u) => {
         setError('');
-        setShowModal(true);
+        setLoadingUser(true);
+        try {
+            const response = await api.get(`/users/${u.userId}`);
+            const full = response.data;
+            setEditingId(full.id);
+            setFormData({
+                email:             full.email || '',
+                username:          full.username || '',
+                role:              full.role,
+                gender:            full.gender || 'MALE',
+                dateOfBirth:       full.dateOfBirth || '',
+                phoneNumber:       full.phoneNumber || '',
+                address:           full.address || '',
+                city:              full.city || '',
+                state:             full.state || '',
+                country:           full.country || '',
+                postalCode:        full.postalCode || '',
+                preferredCurrency: full.preferredCurrency || 'XAF',
+            });
+            setShowModal(true);
+        } catch (err) {
+            setError('Failed to load user details. Please try again.');
+            setShowModal(true);
+            setEditingId(u.userId);
+        } finally {
+            setLoadingUser(false);
+        }
     };
 
     const handleSubmit = async (e) => {
@@ -111,86 +124,90 @@ export default function AdminUsers() {
                     <DialogHeader>
                         <DialogTitle>Edit User Profile</DialogTitle>
                     </DialogHeader>
-                    <form onSubmit={handleSubmit} className="space-y-4 pt-4">
-                        {error && <div className="text-red-600 text-sm bg-red-50 p-2 rounded">{error}</div>}
+                    {loadingUser ? (
+                        <div className="py-8 text-center text-sm text-muted-foreground">Loading user…</div>
+                    ) : (
+                        <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+                            {error && <div className="text-red-600 text-sm bg-red-50 p-2 rounded">{error}</div>}
 
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">Email</label>
-                                <Input type="email" required value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Email</label>
+                                    <Input type="email" required value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Username</label>
+                                    <Input type="text" value={formData.username} onChange={e => setFormData({ ...formData, username: e.target.value })} />
+                                </div>
                             </div>
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">Username</label>
-                                <Input type="text" value={formData.username} onChange={e => setFormData({...formData, username: e.target.value})} />
-                            </div>
-                        </div>
 
-                        <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Role</label>
+                                    <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.role} onChange={e => setFormData({ ...formData, role: e.target.value })}>
+                                        <option value="USER">USER</option>
+                                        <option value="SUB_USER">SUB_USER</option>
+                                        <option value="MASTER">MASTER</option>
+                                        <option value="ADMIN">ADMIN</option>
+                                    </select>
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Gender</label>
+                                    <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.gender} onChange={e => setFormData({ ...formData, gender: e.target.value })}>
+                                        <option value="MALE">Male</option>
+                                        <option value="FEMALE">Female</option>
+                                        <option value="OTHER">Other</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Date of Birth</label>
+                                    <Input type="date" value={formData.dateOfBirth} onChange={e => setFormData({ ...formData, dateOfBirth: e.target.value })} />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Phone Number</label>
+                                    <Input type="tel" value={formData.phoneNumber} onChange={e => setFormData({ ...formData, phoneNumber: e.target.value })} />
+                                </div>
+                            </div>
+
                             <div className="space-y-2">
-                                <label className="text-sm font-medium">Role</label>
-                                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})}>
-                                    <option value="USER">USER</option>
-                                    <option value="SUB_USER">SUB_USER</option>
-                                    <option value="MASTER">MASTER</option>
-                                    <option value="ADMIN">ADMIN</option>
+                                <label className="text-sm font-medium">Address</label>
+                                <Input type="text" value={formData.address} onChange={e => setFormData({ ...formData, address: e.target.value })} />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">City</label>
+                                    <Input type="text" value={formData.city} onChange={e => setFormData({ ...formData, city: e.target.value })} />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">State/Province</label>
+                                    <Input type="text" value={formData.state} onChange={e => setFormData({ ...formData, state: e.target.value })} />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Country</label>
+                                    <Input type="text" value={formData.country} onChange={e => setFormData({ ...formData, country: e.target.value })} />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Postal Code</label>
+                                    <Input type="text" value={formData.postalCode} onChange={e => setFormData({ ...formData, postalCode: e.target.value })} />
+                                </div>
+                            </div>
+
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Preferred Currency</label>
+                                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.preferredCurrency} onChange={e => setFormData({ ...formData, preferredCurrency: e.target.value })}>
+                                    {CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
                                 </select>
                             </div>
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">Gender</label>
-                                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.gender} onChange={e => setFormData({...formData, gender: e.target.value})}>
-                                    <option value="MALE">Male</option>
-                                    <option value="FEMALE">Female</option>
-                                    <option value="OTHER">Other</option>
-                                </select>
-                            </div>
-                        </div>
 
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">Date of Birth</label>
-                                <Input type="date" value={formData.dateOfBirth} onChange={e => setFormData({...formData, dateOfBirth: e.target.value})} />
+                            <div className="flex justify-end pt-4">
+                                <Button type="submit">Update User</Button>
                             </div>
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">Phone Number</label>
-                                <Input type="tel" value={formData.phoneNumber} onChange={e => setFormData({...formData, phoneNumber: e.target.value})} />
-                            </div>
-                        </div>
-
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium">Address</label>
-                            <Input type="text" value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">City</label>
-                                <Input type="text" value={formData.city} onChange={e => setFormData({...formData, city: e.target.value})} />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">State/Province</label>
-                                <Input type="text" value={formData.state} onChange={e => setFormData({...formData, state: e.target.value})} />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">Country</label>
-                                <Input type="text" value={formData.country} onChange={e => setFormData({...formData, country: e.target.value})} />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">Postal Code</label>
-                                <Input type="text" value={formData.postalCode} onChange={e => setFormData({...formData, postalCode: e.target.value})} />
-                            </div>
-                        </div>
-
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium">Preferred Currency</label>
-                            <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.preferredCurrency} onChange={e => setFormData({...formData, preferredCurrency: e.target.value})}>
-                                {CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
-                            </select>
-                        </div>
-
-                        <div className="flex justify-end pt-4">
-                            <Button type="submit">Update User</Button>
-                        </div>
-                    </form>
+                        </form>
+                    )}
                 </DialogContent>
             </Dialog>
 

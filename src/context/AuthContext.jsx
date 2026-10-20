@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 
 const AuthContext = createContext(null);
@@ -6,15 +6,51 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    const bootstrapRan = useRef(false);
 
     useEffect(() => {
-        const storedUser = localStorage.getItem('agriva_user');
-        const token = localStorage.getItem('agriva_token');
+        if (bootstrapRan.current) return;
+        bootstrapRan.current = true;
 
-        if (storedUser && token) {
-            setUser(JSON.parse(storedUser));
-        }
-        setLoading(false);
+        const bootstrap = async () => {
+            const token = localStorage.getItem('agriva_token');
+            const storedRaw = localStorage.getItem('agriva_user');
+
+            if (!token || !storedRaw) {
+                setLoading(false);
+                return;
+            }
+
+            let stored = {};
+            try { stored = JSON.parse(storedRaw); } catch { stored = {}; }
+
+            try {
+                // FIX: validate token with the server on mount so revoked/expired
+                // tokens don't keep a stale user "logged in" until their first API call.
+                const response = await api.get('/users/me');
+                const profile = response.data;
+
+                const userData = {
+                    email:             profile.email,
+                    username:          profile.username,
+                    role:              profile.role,
+                    farmId:            profile.farmId,
+                    farmName:          stored.farmName || null,
+                    preferredCurrency: profile.preferredCurrency,
+                };
+
+                localStorage.setItem('agriva_user', JSON.stringify(userData));
+                setUser(userData);
+            } catch (err) {
+                localStorage.removeItem('agriva_token');
+                localStorage.removeItem('agriva_user');
+                setUser(null);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        bootstrap();
     }, []);
 
     const login = async (emailOrUsername, password) => {
