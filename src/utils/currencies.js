@@ -1,0 +1,20 @@
+export const CURRENCIES = [
+    { code: "USD", label: "US Dollar ($)" },
+    { code: "EUR", label: "Euro (€)" },
+    { code: "GBP", label: "British Pound (£)" },
+    { code: "JPY", label: "Japanese Yen (¥)" },
+    { code: "CAD", label: "Canadian Dollar ($)" },
+    { code: "AUD", label: "Australian Dollar ($)" },
+    { code: "CHF", label: "Swiss Franc (CHF)" },
+    { code: "CNY", label: "Chinese Yuan (¥)" },
+    { code: "INR", label: "Indian Rupee (₹)" },
+    { code: "NGN", label: "Nigerian Naira (₦)" },
+    { code: "GHS", label: "Ghanaian Cedi (₵)" },
+    { code: "ZAR", label: "South African Rand (R)" },
+    { code: "XAF", label: "Central African CFA Franc (FCFA)" },
+    { code: "XOF", label: "West African CFA Franc (CFA)" },
+    { code: "KES", label: "Kenyan Shilling (KSh)" },
+    { code: "UGX", label: "Ugandan Shilling (USh)" },
+    { code: "TZS", label: "Tanzanian Shilling (TSh)" },
+    { code: "RWF", label: "Rwandan Franc (FRw)" }
+];

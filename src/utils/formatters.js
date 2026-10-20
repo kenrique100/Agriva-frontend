@@ -1,8 +1,10 @@
-export const formatCurrency = (amount, currency = 'USD') => {
+export const formatCurrency = (amount, currency = 'XAF') => {
+    if (amount === undefined || amount === null) return '';
+    const currencyStr = typeof currency === 'string' ? currency : currency?.name || 'XAF';
     return new Intl.NumberFormat('en-US', {
         style: 'currency',
-        currency: currency,
-    }).format(amount || 0);
+        currency: currencyStr,
+    }).format(amount);
 };
 
 export const formatDate = (dateString) => {
@@ -12,4 +14,16 @@ export const formatDate = (dateString) => {
         month: 'short',
         day: 'numeric',
     });
+};
+
+/**
+ * Absolute-URL for a stored receipt.
+ * IMPORTANT: default matches api.js — relative path, so Vite proxy
+ * (dev) and Nginx proxy (prod) handle it transparently.
+ */
+export const getFileUrl = (filename) => {
+    if (!filename) return null;
+    const apiBase = import.meta.env.VITE_API_URL || '/api/v1';
+    const base = apiBase.endsWith('/') ? apiBase.slice(0, -1) : apiBase;
+    return `${base}/files/${encodeURIComponent(filename)}`;
 };

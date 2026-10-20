@@ -19,9 +19,9 @@ export const AuthProvider = ({ children }) => {
 
     const login = async (emailOrUsername, password) => {
         const response = await api.post('/users/login', { emailOrUsername, password });
-        const { token, email, role, farmId } = response.data;
+        const { token, email, username, role, farmId, farmName } = response.data;
 
-        const userData = { email, role, farmId };
+        const userData = { email, username, role, farmId, farmName };
 
         localStorage.setItem('agriva_token', token);
         localStorage.setItem('agriva_user', JSON.stringify(userData));

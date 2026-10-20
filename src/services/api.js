@@ -1,7 +1,6 @@
 import axios from 'axios';
 
 const api = axios.create({
-    // Uses the proxy in dev, and Nginx in prod
     baseURL: import.meta.env.VITE_API_URL || '/api/v1',
     headers: { 'Content-Type': 'application/json' },
 });
@@ -9,6 +8,16 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
     const token = localStorage.getItem('agriva_token');
     if (token) config.headers.Authorization = `Bearer ${token}`;
+
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+        if (typeof config.headers?.delete === 'function') {
+            config.headers.delete('Content-Type');
+        } else if (config.headers) {
+            delete config.headers['Content-Type'];
+            delete config.headers['content-type'];
+        }
+    }
+
     return config;
 });
 

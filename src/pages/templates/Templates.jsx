@@ -1,0 +1,87 @@
+import * as XLSX from 'xlsx';
+import { Download, FileSpreadsheet } from 'lucide-react';
+import { Button } from "@/components/ui/button";
+
+const INCOME_HEADERS = ["reason", "quantity", "amountReceived", "expectedAmount", "category", "incomeDate", "currency"];
+const INCOME_SAMPLE = [
+    ["Maize Sales - Batch 1", 1, 15000, 15000, "CROP_SALES", "2024-01-15", "XAF"],
+    ["Tilapia Harvest", 10, 8500, 8500, "FISH_SALES", "2024-02-01", "XAF"]
+];
+
+const EXPENSE_HEADERS = ["reason", "qtyPurchased", "amountPaid", "expectedAmount", "category", "expenseDate", "currency"];
+const EXPENSE_SAMPLE = [
+    ["Hybrid Maize Seeds", 10, 2500, 2500, "SEEDS", "2024-01-20", "XAF"],
+    ["NPK Fertilizer", 5, 3200, 3200, "FERTILIZERS", "2024-02-05", "XAF"]
+];
+
+const downloadExcel = (headers, data, filename, sheetName) => {
+    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...data]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+    XLSX.writeFile(workbook, filename);
+};
+
+export default function Templates() {
+    return (
+        <div className="max-w-3xl space-y-6">
+            <div>
+                <h2 className="text-xl font-bold text-gray-900">Import Templates</h2>
+                <p className="text-sm text-gray-600 mt-1">
+                    Download the sample files below to prepare your data for bulk upload.
+                    Please do not change the column headers or their order.
+                </p>
+            </div>
+
+            <div className="flex flex-col gap-4">
+                {/* Income Template */}
+                <div className="border rounded-md bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                        <div className="flex items-center gap-2 font-medium text-gray-900">
+                            <FileSpreadsheet className="h-4 w-4 text-green-600" />
+                            Income Template
+                        </div>
+                        <p className="text-xs text-gray-500">
+                            Headers: {INCOME_HEADERS.join(', ')}
+                        </p>
+                    </div>
+                    <Button
+                        variant="outline"
+                        className="shrink-0 bg-green-50 text-green-700 border-green-200 hover:bg-green-100 hover:text-green-800"
+                        onClick={() => downloadExcel(INCOME_HEADERS, INCOME_SAMPLE, "income_template.xlsx", "Income")}
+                    >
+                        <Download className="w-4 h-4 mr-2" /> Download
+                    </Button>
+                </div>
+
+                {/* Expense Template */}
+                <div className="border rounded-md bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                        <div className="flex items-center gap-2 font-medium text-gray-900">
+                            <FileSpreadsheet className="h-4 w-4 text-red-600" />
+                            Expense Template
+                        </div>
+                        <p className="text-xs text-gray-500">
+                            Headers: {EXPENSE_HEADERS.join(', ')}
+                        </p>
+                    </div>
+                    <Button
+                        variant="outline"
+                        className="shrink-0 bg-red-50 text-red-700 border-red-200 hover:bg-red-100 hover:text-red-800"
+                        onClick={() => downloadExcel(EXPENSE_HEADERS, EXPENSE_SAMPLE, "expense_template.xlsx", "Expenses")}
+                    >
+                        <Download className="w-4 h-4 mr-2" /> Download
+                    </Button>
+                </div>
+            </div>
+
+            <div className="bg-yellow-50 border border-yellow-200 rounded-md p-4 text-sm text-yellow-800">
+                <p className="font-semibold mb-1">Formatting Notes:</p>
+                <ul className="list-disc pl-5 space-y-1">
+                    <li>Dates must be strictly <code className="bg-yellow-100 px-1 py-0.5 rounded">YYYY-MM-DD</code> (e.g., 2024-05-15).</li>
+                    <li>Categories must match system enums (e.g., <code className="bg-yellow-100 px-1 py-0.5 rounded">CROP_SALES</code>, <code className="bg-yellow-100 py-0.5 px-1 rounded">SEEDS</code>).</li>
+                    <li>Currency should be a 3-letter code (e.g., <code className="bg-yellow-100 px-1 py-0.5 rounded">XAF</code>).</li>
+                </ul>
+            </div>
+        </div>
+    );
+}
