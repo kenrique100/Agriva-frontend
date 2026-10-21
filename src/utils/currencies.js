@@ -16,5 +16,5 @@ export const CURRENCIES = [
     { code: "KES", label: "Kenyan Shilling (KSh)" },
     { code: "UGX", label: "Ugandan Shilling (USh)" },
     { code: "TZS", label: "Tanzanian Shilling (TSh)" },
-    { code: "RWF", label: "Rwandan Franc (FRw)" }
+    { code: "RWF", label: "Rwandan Franc (FRw)" },
 ];

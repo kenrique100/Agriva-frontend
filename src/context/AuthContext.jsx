@@ -25,20 +25,16 @@ export const AuthProvider = ({ children }) => {
             try { stored = JSON.parse(storedRaw); } catch { stored = {}; }
 
             try {
-                // FIX: validate token with the server on mount so revoked/expired
-                // tokens don't keep a stale user "logged in" until their first API call.
                 const response = await api.get('/users/me');
                 const profile = response.data;
-
                 const userData = {
-                    email:             profile.email,
-                    username:          profile.username,
-                    role:              profile.role,
-                    farmId:            profile.farmId,
-                    farmName:          stored.farmName || null,
+                    email: profile.email,
+                    username: profile.username,
+                    role: profile.role,
+                    farmId: profile.farmId,
+                    farmName: stored.farmName || null,
                     preferredCurrency: profile.preferredCurrency,
                 };
-
                 localStorage.setItem('agriva_user', JSON.stringify(userData));
                 setUser(userData);
             } catch (err) {
@@ -49,29 +45,22 @@ export const AuthProvider = ({ children }) => {
                 setLoading(false);
             }
         };
-
         bootstrap();
     }, []);
 
     const login = async (emailOrUsername, password) => {
         const response = await api.post('/users/login', { emailOrUsername, password });
         const { token, email, username, role, farmId, farmName, preferredCurrency } = response.data;
-
         const userData = { email, username, role, farmId, farmName, preferredCurrency };
-
         localStorage.setItem('agriva_token', token);
         localStorage.setItem('agriva_user', JSON.stringify(userData));
         setUser(userData);
-
         return response.data;
     };
 
     const logout = async () => {
-        try {
-            await api.post('/users/logout');
-        } catch (e) {
-            console.error('Logout failed', e);
-        } finally {
+        try { await api.post('/users/logout'); } catch (e) { /* ignore */ }
+        finally {
             localStorage.removeItem('agriva_token');
             localStorage.removeItem('agriva_user');
             setUser(null);

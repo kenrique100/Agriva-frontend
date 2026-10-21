@@ -16,14 +16,46 @@ export const formatDate = (dateString) => {
     });
 };
 
-/**
- * Absolute-URL for a stored receipt.
- * IMPORTANT: default matches api.js — relative path, so Vite proxy
- * (dev) and Nginx proxy (prod) handle it transparently.
- */
+export const formatDateTime = (dateString) => {
+    if (!dateString) return 'N/A';
+    return new Date(dateString).toLocaleString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+};
+
+export const formatDuration = (isoDuration) => {
+    if (!isoDuration) return '—';
+    // "PT72H" → "72h", "PT1H30M" → "1h 30m"
+    const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(isoDuration);
+    if (!match) return isoDuration;
+    const [, h, m] = match;
+    const parts = [];
+    if (h) parts.push(`${h}h`);
+    if (m) parts.push(`${m}m`);
+    return parts.length ? parts.join(' ') : '0m';
+};
+
 export const getFileUrl = (filename) => {
     if (!filename) return null;
     const apiBase = import.meta.env.VITE_API_URL || '/api/v1';
     const base = apiBase.endsWith('/') ? apiBase.slice(0, -1) : apiBase;
     return `${base}/files/${encodeURIComponent(filename)}`;
+};
+
+export const extractErrorMessage = (err, fallback = 'Something went wrong') => {
+    const data = err?.response?.data;
+    if (!data) return err?.message || fallback;
+    if (typeof data === 'string') return data;
+    if (typeof data.message === 'string' && data.message.trim()) return data.message;
+    if (typeof data === 'object' && !Array.isArray(data)) {
+        const parts = Object.entries(data)
+            .filter(([k, v]) => typeof v === 'string' && !['path', 'status', 'timestamp'].includes(k))
+            .map(([k, v]) => `${k}: ${v}`);
+        if (parts.length) return parts.join(', ');
+    }
+    return fallback;
 };

@@ -14,11 +14,7 @@ export function useFetch(url) {
             hasLoadedRef.current = false;
             return;
         }
-
-        if (!hasLoadedRef.current) {
-            setLoading(true);
-        }
-
+        if (!hasLoadedRef.current) setLoading(true);
         try {
             const response = await api.get(url);
             setData(response.data);

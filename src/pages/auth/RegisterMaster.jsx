@@ -36,7 +36,7 @@ const benefits = [
 ];
 
 const initialForm = {
-    email: "", username: "", password: "", farmName: "",
+    email: "", name: "", username: "", password: "", farmName: "",
     gender: "", dateOfBirth: "", phoneNumber: "", country: "",
     state: "", city: "", address: "", postalCode: "",
     currency: "XAF", userAgreement: false,
@@ -198,6 +198,15 @@ export default function RegisterMaster() {
                                         <div className={iconWrapperClasses}>
                                             <Mail size={17} className={iconClasses} />
                                             <input id="email" name="email" type="email" placeholder="you@example.com" value={form.email} onChange={updateField} autoComplete="email" required className={`${inputClasses} pl-[37px]`} />
+                                        </div>
+                                    </div>
+                                    <div className="flex flex-col gap-1.5">
+                                        <label htmlFor="name" className={labelClasses}>Full Name <span className="text-[#839087] font-[450]">(Optional)</span></label>
+                                        <div className={iconWrapperClasses}>
+                                            <UserRound size={17} className={iconClasses} />
+                                            <input id="name" name="name" type="text" placeholder="John Doe"
+                                                   value={form.name} onChange={updateField} autoComplete="name"
+                                                   className={`${inputClasses} pl-[37px]`} />
                                         </div>
                                     </div>
                                     <div className="flex flex-col gap-1.5">

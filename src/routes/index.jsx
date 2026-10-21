@@ -17,9 +17,13 @@ import AdminUsers from '../pages/admin/AdminUsers';
 import AdminFarms from '../pages/admin/AdminFarms';
 import Templates from '../pages/templates/Templates';
 import TermsOfService from '../pages/legal/TermsOfService';
-
-// RENAMED: PrivacyPolicy → DataNotice (avoids ad-blocker keyword filters)
 import DataNotice from '../pages/legal/DataNotice';
+
+// NEW — personnel / tasks / salaries
+import PersonnelList from '../pages/personnel/PersonnelList';
+import PersonnelProfile from '../pages/personnel/PersonnelProfile';
+import TaskList from '../pages/personnel/TaskList';
+import SalaryList from '../pages/personnel/SalaryList';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
     const { user, loading } = useAuth();
@@ -40,12 +44,9 @@ export default function AppRoutes() {
                 { path: 'forgot-password', element: <ForgotPassword /> },
             ],
         },
-
         { path: '/register', element: <RegisterMaster /> },
         { path: '/terms', element: <TermsOfService /> },
-        // Route URL stays user-friendly — only the FILE was renamed
         { path: '/privacy', element: <DataNotice /> },
-
         {
             element: <ProtectedRoute><DashboardLayout /></ProtectedRoute>,
             children: [
@@ -54,13 +55,23 @@ export default function AppRoutes() {
                 { path: '/incomes', element: <Incomes /> },
                 { path: '/expenses', element: <Expenses /> },
                 { path: '/investments', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><Investments /></ProtectedRoute> },
+
+                // Personnel / Tasks / Salaries
+                { path: '/personnel', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><PersonnelList /></ProtectedRoute> },
+                { path: '/personnel/me', element: <ProtectedRoute allowedRoles={['SUB_USER', 'MASTER', 'ADMIN']}><PersonnelProfile self /></ProtectedRoute> },
+                { path: '/personnel/:id', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><PersonnelProfile /></ProtectedRoute> },
+                { path: '/tasks', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><TaskList /></ProtectedRoute> },
+                { path: '/salaries', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><SalaryList /></ProtectedRoute> },
+
+                // Farm management
                 { path: '/farm/users', element: <ProtectedRoute allowedRoles={['MASTER']}><FarmUsers /></ProtectedRoute> },
                 { path: '/farm/templates', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><Templates /></ProtectedRoute> },
+
+                // Admin
                 { path: '/admin/users', element: <ProtectedRoute allowedRoles={['ADMIN']}><AdminUsers /></ProtectedRoute> },
                 { path: '/admin/farms', element: <ProtectedRoute allowedRoles={['ADMIN']}><AdminFarms /></ProtectedRoute> },
             ],
         },
-
         { path: '*', element: <Navigate to="/login" replace /> },
     ]);
 }
