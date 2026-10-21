@@ -9,6 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
+const DEPARTMENTS = [
+    'ADMINISTRATION','FISHERY','POULTRY','RABBITRY','CONSTRUCTION','CROPS','LIVESTOCK',
+    'FARM_MANAGEMENT','DAIRY','AGRO_FORESTRY','IRRIGATION','AGRICULTURAL_ENGINEERING','FOOD_PROCESSING',
+];
+
 export default function FarmUsers() {
     const { user } = useAuth();
     const { data: users, loading, refetch } = useFetch('/users/farm/users');
@@ -19,13 +24,15 @@ export default function FarmUsers() {
 
     const initialFormState = {
         email: '',
+        name: '',
         username: '',
         password: '',
         role: 'SUB_USER',
         gender: 'MALE',
         dateOfBirth: '',
         phoneNumber: '',
-        address: ''
+        address: '',
+        department: 'ADMINISTRATION',
     };
     const [formData, setFormData] = useState(initialFormState);
 
@@ -40,13 +47,15 @@ export default function FarmUsers() {
         setEditingId(u.userId);
         setFormData({
             email: u.email,
+            name: u.name || '',
             username: u.username || '',
             password: '',
             role: u.role,
             gender: u.gender || 'MALE',
             dateOfBirth: '',
             phoneNumber: u.phoneNumber || '',
-            address: ''
+            address: '',
+            department: u.department || 'ADMINISTRATION',
         });
         setError('');
         setShowModal(true);
@@ -62,10 +71,9 @@ export default function FarmUsers() {
                     username: formData.username,
                     gender: formData.gender,
                     phoneNumber: formData.phoneNumber,
-                    address: formData.address
+                    address: formData.address,
                 });
             } else {
-                // Validate DOB client-side for creation
                 if (formData.dateOfBirth) {
                     const birthDate = new Date(formData.dateOfBirth);
                     const today = new Date();
@@ -83,29 +91,25 @@ export default function FarmUsers() {
 
                 await api.post('/users/register/sub-user', {
                     ...formData,
-                    farmId: user.farmId
+                    farmId: user.farmId,
                 });
             }
             setShowModal(false);
             refetch();
         } catch (err) {
             const data = err.response?.data;
-            if (data?.errors) {
-                setError(Object.values(data.errors).join(', '));
-            } else {
-                setError(data?.message || 'Failed to save user.');
-            }
+            if (data?.errors) setError(Object.values(data.errors).join(', '));
+            else setError(data?.message || 'Failed to save user.');
         }
     };
 
     const handleDelete = async (id) => {
-        if (window.confirm('Are you sure you want to delete this sub-user?')) {
-            try {
-                await api.delete(`/users/master/sub-user/${id}`);
-                refetch();
-            } catch (err) {
-                alert('Failed to delete user.');
-            }
+        if (!window.confirm('Are you sure you want to delete this sub-user?')) return;
+        try {
+            await api.delete(`/users/master/sub-user/${id}`);
+            refetch();
+        } catch (err) {
+            alert('Failed to delete user.');
         }
     };
 
@@ -119,7 +123,7 @@ export default function FarmUsers() {
             </div>
 
             <Dialog open={showModal} onOpenChange={setShowModal}>
-                <DialogContent className="sm:max-w-[500px]">
+                <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>{editingId ? 'Edit Sub-User' : 'Create Sub-User'}</DialogTitle>
                     </DialogHeader>
@@ -128,23 +132,36 @@ export default function FarmUsers() {
 
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Email</label>
-                            <Input type="email" required value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                            <Input type="email" required value={formData.email}
+                                   onChange={e => setFormData({ ...formData, email: e.target.value })} />
                         </div>
+
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium">Full Name</label>
+                            <Input type="text" value={formData.name}
+                                   onChange={e => setFormData({ ...formData, name: e.target.value })}
+                                   placeholder="John Doe" />
+                        </div>
+
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Username (Optional)</label>
-                            <Input type="text" value={formData.username} onChange={e => setFormData({...formData, username: e.target.value})} />
+                            <Input type="text" value={formData.username}
+                                   onChange={e => setFormData({ ...formData, username: e.target.value })} />
                         </div>
 
                         {!editingId && (
                             <>
                                 <div className="space-y-2">
                                     <label className="text-sm font-medium">Password</label>
-                                    <Input type="password" required value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} />
+                                    <Input type="password" required value={formData.password}
+                                           onChange={e => setFormData({ ...formData, password: e.target.value })} />
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
                                         <label className="text-sm font-medium">Gender</label>
-                                        <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.gender} onChange={e => setFormData({...formData, gender: e.target.value})}>
+                                        <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                                value={formData.gender}
+                                                onChange={e => setFormData({ ...formData, gender: e.target.value })}>
                                             <option value="MALE">Male</option>
                                             <option value="FEMALE">Female</option>
                                             <option value="OTHER">Other</option>
@@ -152,19 +169,33 @@ export default function FarmUsers() {
                                     </div>
                                     <div className="space-y-2">
                                         <label className="text-sm font-medium">Date of Birth</label>
-                                        <Input type="date" required value={formData.dateOfBirth} onChange={e => setFormData({...formData, dateOfBirth: e.target.value})} />
+                                        <Input type="date" required value={formData.dateOfBirth}
+                                               onChange={e => setFormData({ ...formData, dateOfBirth: e.target.value })} />
                                     </div>
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Department</label>
+                                    <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                            value={formData.department}
+                                            onChange={e => setFormData({ ...formData, department: e.target.value })}>
+                                        {DEPARTMENTS.map(d => (
+                                            <option key={d} value={d}>{d.replace(/_/g, ' ')}</option>
+                                        ))}
+                                    </select>
                                 </div>
                             </>
                         )}
 
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Phone Number</label>
-                            <Input type="tel" required value={formData.phoneNumber} onChange={e => setFormData({...formData, phoneNumber: e.target.value})} />
+                            <Input type="tel" required value={formData.phoneNumber}
+                                   onChange={e => setFormData({ ...formData, phoneNumber: e.target.value })} />
                         </div>
+
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Address / Resident</label>
-                            <Input type="text" required value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} />
+                            <Input type="text" required value={formData.address}
+                                   onChange={e => setFormData({ ...formData, address: e.target.value })} />
                         </div>
 
                         <div className="flex justify-end pt-4">
@@ -190,26 +221,29 @@ export default function FarmUsers() {
                             <TableRow><TableCell colSpan={5} className="text-center py-8">Loading...</TableCell></TableRow>
                         ) : !users || users.length === 0 ? (
                             <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No users found</TableCell></TableRow>
-                        ) : (
-                            users.map(u => (
-                                <TableRow key={u.userId}>
-                                    <TableCell className="font-medium">{u.email}</TableCell>
-                                    <TableCell>{u.username || 'N/A'}</TableCell>
-                                    <TableCell>{u.phoneNumber || 'N/A'}</TableCell>
-                                    <TableCell>
-                                        <Badge variant={u.role === 'MASTER' ? 'default' : 'secondary'}>{u.role}</Badge>
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        {u.role === 'SUB_USER' && (
-                                            <div className="flex justify-end gap-2">
-                                                <Button variant="ghost" size="icon" onClick={() => openEditModal(u)}><Edit className="h-4 w-4" /></Button>
-                                                <Button variant="ghost" size="icon" className="text-red-500 hover:text-red-700" onClick={() => handleDelete(u.userId)}><Trash2 className="h-4 w-4" /></Button>
-                                            </div>
-                                        )}
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        )}
+                        ) : users.map(u => (
+                            <TableRow key={u.userId}>
+                                <TableCell className="font-medium">{u.email}</TableCell>
+                                <TableCell>{u.username || 'N/A'}</TableCell>
+                                <TableCell>{u.phoneNumber || 'N/A'}</TableCell>
+                                <TableCell>
+                                    <Badge variant={u.role === 'MASTER' ? 'default' : 'secondary'}>{u.role}</Badge>
+                                </TableCell>
+                                <TableCell className="text-right">
+                                    {u.role === 'SUB_USER' && (
+                                        <div className="flex justify-end gap-2">
+                                            <Button variant="ghost" size="icon" onClick={() => openEditModal(u)}>
+                                                <Edit className="h-4 w-4" />
+                                            </Button>
+                                            <Button variant="ghost" size="icon" className="text-red-500 hover:text-red-700"
+                                                    onClick={() => handleDelete(u.userId)}>
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    )}
+                                </TableCell>
+                            </TableRow>
+                        ))}
                     </TableBody>
                 </Table>
             </div>

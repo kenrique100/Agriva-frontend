@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useFetch } from '@/hooks/useFetch';
-import { useOwnPersonnel } from '@/hooks/usePersonnel';
-import { formatDate } from '@/utils/formatters';
-import { Plus, Play, Square, RotateCcw, Send, X as XIcon, CheckCircle2, XCircle } from 'lucide-react';
+import { formatDate, extractErrorMessage } from '@/utils/formatters';
+import {
+    Plus, Play, Pause, Square, RotateCcw, Send, X as XIcon,
+    CheckCircle2, XCircle, Upload,
+} from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import TaskStatusBadge from '@/components/personnel/TaskStatusBadge';
@@ -11,13 +13,10 @@ import TaskTimerBadge from '@/components/personnel/TaskTimerBadge';
 import TaskCreateDialog from './TaskCreateDialog';
 import TaskValidationDialog from './TaskValidationDialog';
 import api from '@/services/api';
-import { extractErrorMessage } from '@/utils/formatters';
 
 export default function TaskList() {
     const { user } = useAuth();
     const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
-    const { data: ownProfile } = useOwnPersonnel();
-    const ownPersonnelId = ownProfile?.personnel?.id;
 
     const { data: response, loading, refetch } = useFetch('/tasks');
     const tasks = response?.content || [];
@@ -25,6 +24,8 @@ export default function TaskList() {
     const [showCreate, setShowCreate] = useState(false);
     const [validatingTask, setValidatingTask] = useState(null);
     const [flash, setFlash] = useState(null);
+    const [uploading, setUploading] = useState(false);
+    const bulkInputRef = useRef(null);
 
     const doAction = async (taskId, action) => {
         try {
@@ -36,9 +37,24 @@ export default function TaskList() {
         }
     };
 
-    const canAct = (t) => {
-        if (isMaster) return true;
-        return t.personnelId === ownPersonnelId;
+    const handleBulk = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setUploading(true);
+        const body = new FormData();
+        body.append('file', file);
+        try {
+            const res = await api.post('/tasks/bulk', body);
+            const { totalRows, queued, failed } = res.data;
+            setFlash({ type: 'success', text: `Uploaded ${totalRows} rows — queued ${queued}, failed ${failed}` });
+            // Poll after processing
+            setTimeout(refetch, 5000);
+        } catch (err) {
+            setFlash({ type: 'error', text: extractErrorMessage(err, 'Bulk upload failed') });
+        } finally {
+            setUploading(false);
+            if (bulkInputRef.current) bulkInputRef.current.value = '';
+        }
     };
 
     return (
@@ -47,13 +63,21 @@ export default function TaskList() {
                 <div>
                     <h2 className="text-2xl font-bold tracking-tight">Tasks</h2>
                     <p className="text-sm text-gray-500 mt-1">
-                        {isMaster ? 'Assign, validate, and track tasks across your farm.' : 'Start, stop, and submit your assigned tasks.'}
+                        {isMaster
+                            ? 'Create, assign, validate, and track tasks across your farm.'
+                            : 'Start, pause, stop, and submit your assigned tasks.'}
                     </p>
                 </div>
                 {isMaster && (
-                    <Button onClick={() => setShowCreate(true)} className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto">
-                        <Plus className="w-4 h-4 mr-2" /> New Task
-                    </Button>
+                    <div className="flex gap-2 w-full sm:w-auto">
+                        <input type="file" accept=".xlsx,.xls" hidden ref={bulkInputRef} onChange={handleBulk} />
+                        <Button onClick={() => bulkInputRef.current?.click()} disabled={uploading} variant="outline" className="flex-1 sm:flex-none">
+                            <Upload className="w-4 h-4 mr-2" /> {uploading ? 'Uploading…' : 'Upload Excel'}
+                        </Button>
+                        <Button onClick={() => setShowCreate(true)} className="bg-primary-600 hover:bg-primary-700 flex-1 sm:flex-none">
+                            <Plus className="w-4 h-4 mr-2" /> New Task
+                        </Button>
+                    </div>
                 )}
             </div>
 
@@ -82,7 +106,9 @@ export default function TaskList() {
                         {loading ? (
                             <TableRow><TableCell colSpan={6} className="text-center py-8">Loading...</TableCell></TableRow>
                         ) : tasks.length === 0 ? (
-                            <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No tasks</TableCell></TableRow>
+                            <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                                {isMaster ? 'No tasks yet — create one or bulk-upload an Excel file' : 'No tasks assigned to you yet'}
+                            </TableCell></TableRow>
                         ) : tasks.map(t => (
                             <TableRow key={t.id}>
                                 <TableCell className="font-medium">
@@ -98,32 +124,50 @@ export default function TaskList() {
                                 <TableCell><TaskStatusBadge status={t.status} isValidated={t.isValidated} /></TableCell>
                                 <TableCell className="text-right">
                                     <div className="flex justify-end gap-1">
-                                        {canAct(t) && t.status === 'PENDING' && (
+                                        {t.status === 'PENDING' && (
                                             <Button variant="ghost" size="icon" title="Start" onClick={() => doAction(t.id, 'START')}>
                                                 <Play className="h-4 w-4 text-emerald-600" />
                                             </Button>
                                         )}
-                                        {canAct(t) && t.status === 'IN_PROGRESS' && !t.isSubmitted && (
-                                            <Button variant="ghost" size="icon" title="Stop" onClick={() => doAction(t.id, 'STOP')}>
-                                                <Square className="h-4 w-4 text-amber-600" />
-                                            </Button>
+                                        {t.status === 'IN_PROGRESS' && !t.isSubmitted && (
+                                            <>
+                                                <Button variant="ghost" size="icon" title="Pause" onClick={() => doAction(t.id, 'PAUSE')}>
+                                                    <Pause className="h-4 w-4 text-amber-600" />
+                                                </Button>
+                                                <Button variant="ghost" size="icon" title="Stop" onClick={() => doAction(t.id, 'STOP')}>
+                                                    <Square className="h-4 w-4 text-amber-700" />
+                                                </Button>
+                                                <Button variant="ghost" size="icon" title="Submit" onClick={() => doAction(t.id, 'SUBMIT')}>
+                                                    <Send className="h-4 w-4 text-primary-600" />
+                                                </Button>
+                                            </>
                                         )}
-                                        {canAct(t) && t.status === 'STOPPED' && (
-                                            <Button variant="ghost" size="icon" title="Continue" onClick={() => doAction(t.id, 'CONTINUE')}>
-                                                <RotateCcw className="h-4 w-4 text-blue-600" />
-                                            </Button>
+                                        {t.status === 'PAUSED' && (
+                                            <>
+                                                <Button variant="ghost" size="icon" title="Resume" onClick={() => doAction(t.id, 'RESUME')}>
+                                                    <Play className="h-4 w-4 text-emerald-600" />
+                                                </Button>
+                                                <Button variant="ghost" size="icon" title="Submit" onClick={() => doAction(t.id, 'SUBMIT')}>
+                                                    <Send className="h-4 w-4 text-primary-600" />
+                                                </Button>
+                                            </>
                                         )}
-                                        {canAct(t) && t.status === 'IN_PROGRESS' && !t.isSubmitted && (
-                                            <Button variant="ghost" size="icon" title="Submit" onClick={() => doAction(t.id, 'SUBMIT')}>
-                                                <Send className="h-4 w-4 text-primary-600" />
-                                            </Button>
+                                        {t.status === 'STOPPED' && (
+                                            <>
+                                                <Button variant="ghost" size="icon" title="Continue" onClick={() => doAction(t.id, 'CONTINUE')}>
+                                                    <RotateCcw className="h-4 w-4 text-blue-600" />
+                                                </Button>
+                                                <Button variant="ghost" size="icon" title="Submit" onClick={() => doAction(t.id, 'SUBMIT')}>
+                                                    <Send className="h-4 w-4 text-primary-600" />
+                                                </Button>
+                                            </>
                                         )}
-                                        {isMaster && t.isSubmitted && t.status === 'IN_PROGRESS' && (
+                                        {isMaster && t.status === 'SUBMITTED' && (
                                             <Button variant="ghost" size="icon" title="Validate" onClick={() => setValidatingTask(t)}>
                                                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                                             </Button>
                                         )}
-                                        {isMaster && !['COMPLETED','CANCELLED','UNCOMPLETED'].includes(t.status) && (
+                                        {isMaster && !['COMPLETED','CANCELLED','UNCOMPLETED','SUBMITTED'].includes(t.status) && (
                                             <Button variant="ghost" size="icon" title="Cancel" onClick={() => doAction(t.id, 'CANCEL')}>
                                                 <XCircle className="h-4 w-4 text-red-500" />
                                             </Button>

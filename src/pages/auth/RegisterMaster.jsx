@@ -4,7 +4,7 @@ import api from "../../services/api";
 import {
     Sprout, Mail, LockKeyhole, UserRound, Building2,
     CalendarDays, Phone, Globe2, MapPin, CheckCircle2,
-    Eye, EyeOff, ArrowRight, AlertCircle
+    Eye, EyeOff, ArrowRight, AlertCircle, Coins
 } from "lucide-react";
 
 import agrivaEmblem from "../../assets/agriva_emblem.png";
@@ -110,7 +110,7 @@ export default function RegisterMaster() {
         }
     };
 
-    const inputClasses = "w-full h-[43px] bg-[#f8faf8] border border-[#dce6de] rounded-lg text-[12px] text-[#23392a] placeholder-[#898d89] focus:border-[#16a34a] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#16a34a]/10 transition-colors duration-150";
+    const inputClasses = "w-full h-[43px] px-3.5 bg-[#f8faf8] border border-[#dce6de] rounded-lg text-[12px] text-[#23392a] placeholder-[#898d89] focus:border-[#16a34a] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#16a34a]/10 transition-colors duration-150 flex items-center";
     const labelClasses = "block text-[11px] font-bold text-[#34483a] mb-1.5";
     const iconWrapperClasses = "relative flex items-center";
     const iconClasses = "absolute left-3 w-[17px] h-[17px] text-[#819889] pointer-events-none";
@@ -244,13 +244,16 @@ export default function RegisterMaster() {
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-[17px]">
                                     <div className="flex flex-col gap-1.5">
                                         <label htmlFor="gender" className={labelClasses}>Gender</label>
-                                        <select id="gender" name="gender" value={form.gender} onChange={updateField} required className={inputClasses}>
-                                            <option value="">Select gender</option>
-                                            <option value="MALE">Male</option>
-                                            <option value="FEMALE">Female</option>
-                                            <option value="OTHER">Other</option>
-                                            <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
-                                        </select>
+                                        <div className={iconWrapperClasses}>
+                                            <UserRound size={17} className={iconClasses} />
+                                            <select id="gender" name="gender" value={form.gender} onChange={updateField} required className={`${inputClasses} pl-[37px]`}>
+                                                <option value="">Select gender</option>
+                                                <option value="MALE">Male</option>
+                                                <option value="FEMALE">Female</option>
+                                                <option value="OTHER">Other</option>
+                                                <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+                                            </select>
+                                        </div>
                                     </div>
                                     <div className="flex flex-col gap-1.5">
                                         <label htmlFor="dateOfBirth" className={labelClasses}>Date of Birth</label>
@@ -302,9 +305,12 @@ export default function RegisterMaster() {
                                     </div>
                                     <div className="flex flex-col gap-1.5">
                                         <label htmlFor="currency" className={labelClasses}>Preferred Currency</label>
-                                        <select id="currency" name="currency" value={form.currency} onChange={updateField} required className={inputClasses}>
-                                            {CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
-                                        </select>
+                                        <div className={iconWrapperClasses}>
+                                            <Coins size={17} className={iconClasses} />
+                                            <select id="currency" name="currency" value={form.currency} onChange={updateField} required className={`${inputClasses} pl-[37px]`}>
+                                                {CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
+                                            </select>
+                                        </div>
                                     </div>
                                 </div>
                             </fieldset>

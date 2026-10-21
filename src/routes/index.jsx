@@ -61,7 +61,9 @@ export default function AppRoutes() {
                 { path: '/personnel/me', element: <ProtectedRoute allowedRoles={['SUB_USER', 'MASTER', 'ADMIN']}><PersonnelProfile self /></ProtectedRoute> },
                 { path: '/personnel/:id', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><PersonnelProfile /></ProtectedRoute> },
                 { path: '/tasks', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><TaskList /></ProtectedRoute> },
-                { path: '/salaries', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><SalaryList /></ProtectedRoute> },
+
+                // FIX: Allow SUB_USER to access their own salaries
+                { path: '/salaries', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><SalaryList /></ProtectedRoute> },
 
                 // Farm management
                 { path: '/farm/users', element: <ProtectedRoute allowedRoles={['MASTER']}><FarmUsers /></ProtectedRoute> },

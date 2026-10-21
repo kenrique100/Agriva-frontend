@@ -14,6 +14,18 @@ const EXPENSE_SAMPLE = [
     ["NPK Fertilizer", 5, 3200, 3200, "FERTILIZERS", "2024-02-05", "XAF"]
 ];
 
+const TASK_HEADERS = ["personnel_email", "title", "description", "deadline", "expected_hours"];
+const TASK_SAMPLE = [
+    ["john@farm.com", "Harvest Plot A", "Bring harvester", "2026-12-31", 8],
+    ["mary@farm.com", "Feed the poultry", "Morning + evening", "2026-12-15", 4]
+];
+
+const SALARY_HEADERS = ["personnel_email", "amount", "payment_date"];
+const SALARY_SAMPLE = [
+    ["john@farm.com", 50000, "2026-10-21"],
+    ["mary@farm.com", 45000, "2026-10-21"]
+];
+
 const downloadExcel = (headers, data, filename, sheetName) => {
     const worksheet = XLSX.utils.aoa_to_sheet([headers, ...data]);
     const workbook = XLSX.utils.book_new();
@@ -28,47 +40,63 @@ export default function Templates() {
                 <h2 className="text-xl font-bold text-gray-900">Import Templates</h2>
                 <p className="text-sm text-gray-600 mt-1">
                     Download the sample files below to prepare your data for bulk upload.
-                    Please do not change the column headers or their order.
+                    Do not change the column headers or their order.
                 </p>
             </div>
 
             <div className="flex flex-col gap-4">
-                {/* Income Template */}
                 <div className="border rounded-md bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-1">
                         <div className="flex items-center gap-2 font-medium text-gray-900">
-                            <FileSpreadsheet className="h-4 w-4 text-green-600" />
-                            Income Template
+                            <FileSpreadsheet className="h-4 w-4 text-green-600" /> Income Template
                         </div>
-                        <p className="text-xs text-gray-500">
-                            Headers: {INCOME_HEADERS.join(', ')}
-                        </p>
+                        <p className="text-xs text-gray-500">Headers: {INCOME_HEADERS.join(', ')}</p>
                     </div>
-                    <Button
-                        variant="outline"
-                        className="shrink-0 bg-green-50 text-green-700 border-green-200 hover:bg-green-100 hover:text-green-800"
-                        onClick={() => downloadExcel(INCOME_HEADERS, INCOME_SAMPLE, "income_template.xlsx", "Income")}
-                    >
+                    <Button variant="outline"
+                            className="shrink-0 bg-green-50 text-green-700 border-green-200 hover:bg-green-100 hover:text-green-800"
+                            onClick={() => downloadExcel(INCOME_HEADERS, INCOME_SAMPLE, "income_template.xlsx", "Income")}>
                         <Download className="w-4 h-4 mr-2" /> Download
                     </Button>
                 </div>
 
-                {/* Expense Template */}
                 <div className="border rounded-md bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-1">
                         <div className="flex items-center gap-2 font-medium text-gray-900">
-                            <FileSpreadsheet className="h-4 w-4 text-red-600" />
-                            Expense Template
+                            <FileSpreadsheet className="h-4 w-4 text-red-600" /> Expense Template
                         </div>
-                        <p className="text-xs text-gray-500">
-                            Headers: {EXPENSE_HEADERS.join(', ')}
-                        </p>
+                        <p className="text-xs text-gray-500">Headers: {EXPENSE_HEADERS.join(', ')}</p>
                     </div>
-                    <Button
-                        variant="outline"
-                        className="shrink-0 bg-red-50 text-red-700 border-red-200 hover:bg-red-100 hover:text-red-800"
-                        onClick={() => downloadExcel(EXPENSE_HEADERS, EXPENSE_SAMPLE, "expense_template.xlsx", "Expenses")}
-                    >
+                    <Button variant="outline"
+                            className="shrink-0 bg-red-50 text-red-700 border-red-200 hover:bg-red-100 hover:text-red-800"
+                            onClick={() => downloadExcel(EXPENSE_HEADERS, EXPENSE_SAMPLE, "expense_template.xlsx", "Expenses")}>
+                        <Download className="w-4 h-4 mr-2" /> Download
+                    </Button>
+                </div>
+
+                <div className="border rounded-md bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                        <div className="flex items-center gap-2 font-medium text-gray-900">
+                            <FileSpreadsheet className="h-4 w-4 text-blue-600" /> Task Template
+                        </div>
+                        <p className="text-xs text-gray-500">Headers: {TASK_HEADERS.join(', ')}</p>
+                    </div>
+                    <Button variant="outline"
+                            className="shrink-0 bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 hover:text-blue-800"
+                            onClick={() => downloadExcel(TASK_HEADERS, TASK_SAMPLE, "task_template.xlsx", "Tasks")}>
+                        <Download className="w-4 h-4 mr-2" /> Download
+                    </Button>
+                </div>
+
+                <div className="border rounded-md bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                        <div className="flex items-center gap-2 font-medium text-gray-900">
+                            <FileSpreadsheet className="h-4 w-4 text-purple-600" /> Salary Template
+                        </div>
+                        <p className="text-xs text-gray-500">Headers: {SALARY_HEADERS.join(', ')}</p>
+                    </div>
+                    <Button variant="outline"
+                            className="shrink-0 bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100 hover:text-purple-800"
+                            onClick={() => downloadExcel(SALARY_HEADERS, SALARY_SAMPLE, "salary_template.xlsx", "Salaries")}>
                         <Download className="w-4 h-4 mr-2" /> Download
                     </Button>
                 </div>
@@ -77,9 +105,10 @@ export default function Templates() {
             <div className="bg-yellow-50 border border-yellow-200 rounded-md p-4 text-sm text-yellow-800">
                 <p className="font-semibold mb-1">Formatting Notes:</p>
                 <ul className="list-disc pl-5 space-y-1">
-                    <li>Dates must be strictly <code className="bg-yellow-100 px-1 py-0.5 rounded">YYYY-MM-DD</code> (e.g., 2024-05-15).</li>
-                    <li>Categories must match system enums (e.g., <code className="bg-yellow-100 px-1 py-0.5 rounded">CROP_SALES</code>, <code className="bg-yellow-100 py-0.5 px-1 rounded">SEEDS</code>).</li>
-                    <li>Currency should be a 3-letter code (e.g., <code className="bg-yellow-100 px-1 py-0.5 rounded">XAF</code>).</li>
+                    <li>Dates must be <code className="bg-yellow-100 px-1 py-0.5 rounded">YYYY-MM-DD</code> (e.g., 2026-12-31).</li>
+                    <li>Categories must match system enums (e.g., <code className="bg-yellow-100 px-1 py-0.5 rounded">CROP_SALES</code>, <code className="bg-yellow-100 px-1 py-0.5 rounded">SEEDS</code>).</li>
+                    <li>Currency must be a 3-letter code (e.g., <code className="bg-yellow-100 px-1 py-0.5 rounded">XAF</code>).</li>
+                    <li><code className="bg-yellow-100 px-1 py-0.5 rounded">personnel_email</code> must match an existing email on the farm.</li>
                 </ul>
             </div>
         </div>

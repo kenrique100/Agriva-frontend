@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
-    PieChart, Pie, Cell
+    PieChart, Pie, Cell, BarChart, Bar
 } from 'recharts';
 import { formatCurrency, formatDate } from '@/utils/formatters.js';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,12 +26,13 @@ export default function Dashboard() {
     const { data: activeInvestment } = useFetch('/investments/active');
     const { data: incomeRes, loading: loadingInc } = useFetch('/incomes?size=1000');
     const { data: expenseRes, loading: loadingExp } = useFetch('/expenses?size=1000');
+    const { data: productivityRes } = useFetch('/dashboard/productivity');
 
-    // FIX: correct admin URLs (was /admin/farms and /admin/users → 404)
     const { data: farmsRes, loading: loadingFarms } = useFetch(isAdmin ? '/users/admin/all-farms' : null);
     const { data: usersRes, loading: loadingUsers } = useFetch(isAdmin ? '/users/admin/all-users' : null);
 
     const loading = loadingDash || loadingInc || loadingExp || (isAdmin && (loadingFarms || loadingUsers));
+    const productivity = productivityRes?.users || [];
 
     const workingCurrency = activeInvestment?.currency || user?.preferredCurrency || 'XAF';
     const userName = user?.username || user?.email?.split('@')[0] || 'User';
@@ -79,7 +80,6 @@ export default function Dashboard() {
             color: COLORS[index % COLORS.length]
         })).sort((a, b) => b.value - a.value).slice(0, 6);
 
-        // FIX: FarmListResponse shape { farms: [...] } + field names farmId/farmName/totalIncomeAmount
         let topFarmsData = [];
         if (isAdmin && Array.isArray(farmsRes?.farms)) {
             topFarmsData = farmsRes.farms
@@ -109,7 +109,6 @@ export default function Dashboard() {
     );
     if (!dashboardData) return <div className="p-8 text-center text-red-500 font-medium">Failed to load dashboard data.</div>;
 
-    // FIX: correct counts
     const totalFarms = farmsRes?.totalFarms ?? farmsRes?.farms?.length ?? 0;
     const totalUsers = Array.isArray(usersRes) ? usersRes.length : 0;
     const gridCols = isAdmin ? "lg:grid-cols-4 xl:grid-cols-6" : "lg:grid-cols-5";
@@ -343,6 +342,61 @@ export default function Dashboard() {
                     </CardContent>
                 </Card>
             </div>
+
+            {/* Productivity — MASTER: all users; SUB_USER: only theirs */}
+            <Card className="border-0 shadow-sm">
+                <CardHeader>
+                    <CardTitle className="text-lg font-bold text-gray-800">
+                        Productivity — {isMaster ? 'All Personnel' : 'My Performance'}
+                    </CardTitle>
+                </CardHeader>
+                <CardContent>
+                    {productivity.length === 0 ? (
+                        <div className="text-center py-12 text-sm text-muted-foreground">No productivity data yet</div>
+                    ) : (
+                        <>
+                            <div className="h-[300px]">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={productivity} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                                        <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#f1f5f9" />
+                                        <XAxis dataKey="name" axisLine={false} tickLine={false}
+                                               tick={{ fill: '#64748b', fontSize: 12 }} />
+                                        <YAxis axisLine={false} tickLine={false}
+                                               tick={{ fill: '#64748b', fontSize: 12 }} />
+                                        <RechartsTooltip
+                                            formatter={(value) => [`${Number(value).toFixed(1)} h`, 'Hours worked']}
+                                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
+                                        <Bar dataKey="totalHoursWorked" fill="#10b981" radius={[6, 6, 0, 0]} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
+                                {productivity.map(p => (
+                                    <div key={p.personnelId} className="rounded-lg border bg-white p-4">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <span className="font-medium text-gray-900 text-sm truncate">{p.name}</span>
+                                            <Badge variant="outline" className="text-xs">
+                                                {p.productivityPercentage ? `${p.productivityPercentage.toFixed(0)}%` : '—'}
+                                            </Badge>
+                                        </div>
+                                        <div className="text-xs text-gray-500">
+                                            {p.department?.replace(/_/g, ' ') || '—'}
+                                        </div>
+                                        <div className="flex justify-between mt-3 text-xs">
+                                            <span className="text-gray-600">
+                                                <strong className="text-gray-900">{p.totalHoursWorked?.toFixed(1) || '0.0'}</strong> h worked
+                                            </span>
+                                            <span className="text-gray-600">
+                                                <strong className="text-gray-900">{p.workingDays || 0}</strong> days
+                                            </span>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </>
+                    )}
+                </CardContent>
+            </Card>
 
             {/* Tables */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
