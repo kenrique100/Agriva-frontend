@@ -19,11 +19,17 @@ import Templates from '../pages/templates/Templates';
 import TermsOfService from '../pages/legal/TermsOfService';
 import DataNotice from '../pages/legal/DataNotice';
 
-// NEW — personnel / tasks / salaries
+// Personnel / Tasks / Salaries
 import PersonnelList from '../pages/personnel/PersonnelList';
 import PersonnelProfile from '../pages/personnel/PersonnelProfile';
 import TaskList from '../pages/personnel/TaskList';
 import SalaryList from '../pages/personnel/SalaryList';
+
+// Crop Management (Split into 3 separate pages)
+import CropCycles from '../pages/crops/CropCycles';
+import Fields from '../pages/crops/Fields';
+import CropCatalog from '../pages/crops/CropCatalog';
+import CropCycleDetails from '../pages/crops/CropCycleDetails';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
     const { user, loading } = useAuth();
@@ -61,9 +67,14 @@ export default function AppRoutes() {
                 { path: '/personnel/me', element: <ProtectedRoute allowedRoles={['SUB_USER', 'MASTER', 'ADMIN']}><PersonnelProfile self /></ProtectedRoute> },
                 { path: '/personnel/:id', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><PersonnelProfile /></ProtectedRoute> },
                 { path: '/tasks', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><TaskList /></ProtectedRoute> },
-
-                // FIX: Allow SUB_USER to access their own salaries
                 { path: '/salaries', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><SalaryList /></ProtectedRoute> },
+
+                // Crop Management
+                { path: '/crops', element: <Navigate to="/crops/cycles" replace /> },
+                { path: '/crops/cycles', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><CropCycles /></ProtectedRoute> },
+                { path: '/crops/fields', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><Fields /></ProtectedRoute> },
+                { path: '/crops/catalog', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><CropCatalog /></ProtectedRoute> },
+                { path: '/crops/cycles/:id', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><CropCycleDetails /></ProtectedRoute> },
 
                 // Farm management
                 { path: '/farm/users', element: <ProtectedRoute allowedRoles={['MASTER']}><FarmUsers /></ProtectedRoute> },

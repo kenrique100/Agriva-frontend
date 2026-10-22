@@ -5,7 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import {
     LayoutDashboard, ArrowRightLeft, Users, Building2, LogOut, Menu, X,
     ChevronDown, ChevronRight, TrendingUp, TrendingDown, Briefcase,
-    FileSpreadsheet, UserCog, ClipboardList, Wallet, Sun, Moon, Monitor
+    FileSpreadsheet, UserCog, ClipboardList, Wallet, Sun, Moon, Monitor, Sprout, Map, BookOpen
 } from 'lucide-react';
 import agrivaEmblem from '../assets/agriva_emblem.png';
 
@@ -17,14 +17,18 @@ export default function DashboardLayout() {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [isTransactionsOpen, setIsTransactionsOpen] = useState(false);
     const [isPersonnelOpen, setIsPersonnelOpen] = useState(false);
+    const [isCropsOpen, setIsCropsOpen] = useState(false);
     const [isThemeOpen, setIsThemeOpen] = useState(false);
 
     useEffect(() => {
-        if (['/transactions', '/incomes', '/expenses', '/investments'].includes(location.pathname)) {
+        if (['/transactions', '/incomes', '/expenses', '/investments'].some(p => location.pathname.startsWith(p))) {
             setIsTransactionsOpen(true);
         }
         if (['/personnel', '/tasks', '/salaries'].some(p => location.pathname.startsWith(p))) {
             setIsPersonnelOpen(true);
+        }
+        if (location.pathname.startsWith('/crops')) {
+            setIsCropsOpen(true);
         }
     }, [location.pathname]);
 
@@ -41,7 +45,6 @@ export default function DashboardLayout() {
                 <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} />
             )}
 
-            {/* Sidebar */}
             <aside className={`
                 fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-gray-950 border-r border-gray-200 dark:border-gray-800 flex flex-col
                 transition-transform duration-300 ease-in-out
@@ -58,7 +61,6 @@ export default function DashboardLayout() {
                 </div>
 
                 <nav className="flex-1 px-4 py-4 space-y-1 overflow-y-auto">
-                    {/* Dashboard */}
                     <Link to="/dashboard" onClick={handleNavClick}
                           className={`flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${
                               isActive('/dashboard')
@@ -67,6 +69,45 @@ export default function DashboardLayout() {
                           }`}>
                         <LayoutDashboard className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" /> Dashboard
                     </Link>
+
+                    {/* Crop Management Dropdown */}
+                    <div>
+                        <div className={`w-full flex items-center justify-between text-sm font-medium rounded-lg transition-colors ${
+                            isActive('/crops')
+                                ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400'
+                                : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                        }`}>
+                            <Link to="/crops/cycles" onClick={handleNavClick} className="flex-1 flex items-center px-4 py-2.5">
+                                <Sprout className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" /> Crop Management
+                            </Link>
+                            <button onClick={(e) => { e.preventDefault(); setIsCropsOpen(!isCropsOpen); }}
+                                    className="p-2 mr-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+                                {isCropsOpen ? <ChevronDown className="h-4 w-4 text-gray-500" /> : <ChevronRight className="h-4 w-4 text-gray-500" />}
+                            </button>
+                        </div>
+                        {isCropsOpen && (
+                            <div className="mt-1 ml-4 pl-4 border-l border-gray-200 dark:border-gray-800 space-y-1">
+                                <Link to="/crops/cycles" onClick={handleNavClick}
+                                      className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
+                                          isActive('/crops/cycles') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                      }`}>
+                                    <Sprout className="mr-2 h-4 w-4" /> Active Cycles
+                                </Link>
+                                <Link to="/crops/fields" onClick={handleNavClick}
+                                      className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
+                                          isActive('/crops/fields') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                      }`}>
+                                    <Map className="mr-2 h-4 w-4" /> Fields
+                                </Link>
+                                <Link to="/crops/catalog" onClick={handleNavClick}
+                                      className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
+                                          isActive('/crops/catalog') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                      }`}>
+                                    <BookOpen className="mr-2 h-4 w-4" /> Crop Catalog
+                                </Link>
+                            </div>
+                        )}
+                    </div>
 
                     {/* Transactions Dropdown */}
                     <div>
@@ -87,26 +128,20 @@ export default function DashboardLayout() {
                             <div className="mt-1 ml-4 pl-4 border-l border-gray-200 dark:border-gray-800 space-y-1">
                                 <Link to="/incomes" onClick={handleNavClick}
                                       className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
-                                          isActive('/incomes')
-                                              ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30'
-                                              : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                          isActive('/incomes') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
                                       }`}>
                                     <TrendingUp className="mr-2 h-4 w-4" /> Incomes
                                 </Link>
                                 <Link to="/expenses" onClick={handleNavClick}
                                       className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
-                                          isActive('/expenses')
-                                              ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30'
-                                              : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                          isActive('/expenses') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
                                       }`}>
                                     <TrendingDown className="mr-2 h-4 w-4" /> Expenses
                                 </Link>
                                 {isMaster && (
                                     <Link to="/investments" onClick={handleNavClick}
                                           className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
-                                              isActive('/investments')
-                                                  ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30'
-                                                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                              isActive('/investments') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
                                           }`}>
                                         <Briefcase className="mr-2 h-4 w-4" /> Investments
                                     </Link>
@@ -135,27 +170,19 @@ export default function DashboardLayout() {
                                 <div className="mt-1 ml-4 pl-4 border-l border-gray-200 dark:border-gray-800 space-y-1">
                                     <Link to={isMaster ? '/personnel' : '/personnel/me'} onClick={handleNavClick}
                                           className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
-                                              isActive('/personnel')
-                                                  ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30'
-                                                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                              isActive('/personnel') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
                                           }`}>
                                         <Users className="mr-2 h-4 w-4" /> {isMaster ? 'All Personnel' : 'My Profile'}
                                     </Link>
                                     <Link to="/tasks" onClick={handleNavClick}
                                           className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
-                                              isActive('/tasks')
-                                                  ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30'
-                                                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                              isActive('/tasks') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
                                           }`}>
                                         <ClipboardList className="mr-2 h-4 w-4" /> Tasks
                                     </Link>
-
-                                    {/* Payroll / Salaries - Accessible by both Master and Sub-user */}
                                     <Link to="/salaries" onClick={handleNavClick}
                                           className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
-                                              isActive('/salaries')
-                                                  ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30'
-                                                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                              isActive('/salaries') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
                                           }`}>
                                         <Wallet className="mr-2 h-4 w-4" /> {isMaster ? 'Payroll' : 'My Salaries'}
                                     </Link>
@@ -164,15 +191,12 @@ export default function DashboardLayout() {
                         </div>
                     )}
 
-                    {/* Farm Management Section */}
                     <div className="pt-4 pb-1">
                         <p className="px-4 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-2">Farm Management</p>
                         {user?.role === 'MASTER' && (
                             <Link to="/farm/users" onClick={handleNavClick}
                                   className={`flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                                      isActive('/farm/users')
-                                          ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400'
-                                          : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                      isActive('/farm/users') ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
                                   }`}>
                                 <Users className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" /> Farm Users
                             </Link>
@@ -180,32 +204,25 @@ export default function DashboardLayout() {
                         {isMaster && (
                             <Link to="/farm/templates" onClick={handleNavClick}
                                   className={`flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                                      isActive('/farm/templates')
-                                          ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400'
-                                          : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                      isActive('/farm/templates') ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
                                   }`}>
                                 <FileSpreadsheet className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" /> Sample Templates
                             </Link>
                         )}
                     </div>
 
-                    {/* Admin Section */}
                     {isAdmin && (
                         <div className="pt-4 pb-1">
                             <p className="px-4 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-2">Admin</p>
                             <Link to="/admin/users" onClick={handleNavClick}
                                   className={`flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                                      isActive('/admin/users')
-                                          ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400'
-                                          : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                      isActive('/admin/users') ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
                                   }`}>
                                 <Users className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" /> All Users
                             </Link>
                             <Link to="/admin/farms" onClick={handleNavClick}
                                   className={`flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                                      isActive('/admin/farms')
-                                          ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400'
-                                          : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                      isActive('/admin/farms') ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
                                   }`}>
                                 <Building2 className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" /> All Farms
                             </Link>
@@ -220,7 +237,6 @@ export default function DashboardLayout() {
                 </div>
             </aside>
 
-            {/* Main Content Area */}
             <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
                 <header className="h-16 bg-white dark:bg-gray-950 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between px-4 sm:px-8 shrink-0 transition-colors duration-200">
                     <div className="flex items-center gap-4">
@@ -228,16 +244,14 @@ export default function DashboardLayout() {
                             <Menu className="h-6 w-6" />
                         </button>
                         <h1 className="text-lg sm:text-xl font-semibold text-gray-800 dark:text-gray-100 truncate ml-2 sm:ml-0 capitalize">
-                            {location.pathname.split('/').pop().replace(/-/g, ' ') || 'Dashboard'}
+                            {location.pathname.split('/').filter(Boolean).pop()?.replace(/-/g, ' ') || 'Dashboard'}
                         </h1>
                     </div>
 
-                    {/* Theme Switcher */}
                     <div className="relative">
                         <button
                             onClick={() => setIsThemeOpen(!isThemeOpen)}
                             className="flex items-center gap-2 p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors"
-                            title="Toggle Theme"
                         >
                             {theme === 'light' ? <Sun className="h-5 w-5" /> : theme === 'dark' ? <Moon className="h-5 w-5" /> : <Monitor className="h-5 w-5" />}
                         </button>
