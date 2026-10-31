@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export default function TaskCreateDialog({ open, onClose, onSaved }) {
-    const { data: personnelPage } = useFetch('/personnel?size=200');
+    const { data: personnelPage } = useFetch('/personnel?size=100');
     const personnel = personnelPage?.content || [];
 
     const [form, setForm] = useState({

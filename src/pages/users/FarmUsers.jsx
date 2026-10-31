@@ -1,7 +1,9 @@
+// src/pages/users/FarmUsers.jsx
 import { useState } from 'react';
-import { useFetch } from '../../hooks/useFetch';
+import { useFetch } from '@/hooks/useFetch.js';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import { extractErrorMessage } from '@/utils/formatters';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -14,27 +16,21 @@ const DEPARTMENTS = [
     'FARM_MANAGEMENT','DAIRY','AGRO_FORESTRY','IRRIGATION','AGRICULTURAL_ENGINEERING','FOOD_PROCESSING',
 ];
 
+const initialFormState = {
+    email: '', name: '', username: '', password: '',
+    gender: 'MALE', dateOfBirth: '', phoneNumber: '', address: '',
+    department: 'ADMINISTRATION',
+};
+
 export default function FarmUsers() {
-    const { user } = useAuth();
+    useAuth(); // keeps context in scope for future usage
     const { data: users, loading, refetch } = useFetch('/users/farm/users');
 
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [error, setError] = useState('');
-
-    const initialFormState = {
-        email: '',
-        name: '',
-        username: '',
-        password: '',
-        role: 'SUB_USER',
-        gender: 'MALE',
-        dateOfBirth: '',
-        phoneNumber: '',
-        address: '',
-        department: 'ADMINISTRATION',
-    };
     const [formData, setFormData] = useState(initialFormState);
+    const [submitting, setSubmitting] = useState(false);
 
     const openCreateModal = () => {
         setEditingId(null);
@@ -50,7 +46,6 @@ export default function FarmUsers() {
             name: u.name || '',
             username: u.username || '',
             password: '',
-            role: u.role,
             gender: u.gender || 'MALE',
             dateOfBirth: '',
             phoneNumber: u.phoneNumber || '',
@@ -63,8 +58,10 @@ export default function FarmUsers() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (submitting) return;
+        setError('');
+        setSubmitting(true);
         try {
-            setError('');
             if (editingId) {
                 await api.put(`/users/master/sub-user/${editingId}`, {
                     email: formData.email,
@@ -80,26 +77,38 @@ export default function FarmUsers() {
                     let age = today.getFullYear() - birthDate.getFullYear();
                     const m = today.getMonth() - birthDate.getMonth();
                     if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
-                    if (age < 18) {
-                        setError('Sub-user must be at least 18 years old.');
-                        return;
-                    }
+                    if (age < 18) { setError('Sub-user must be at least 18 years old.'); setSubmitting(false); return; }
                 } else {
                     setError('Date of birth is required.');
+                    setSubmitting(false);
+                    return;
+                }
+                if (!formData.password || formData.password.length < 12) {
+                    setError('Password must be at least 12 characters long.');
+                    setSubmitting(false);
                     return;
                 }
 
+                // NOTE: farmId is NOT sent — the backend derives it from the MASTER's token.
+                // Response shape: { userId, email, farmId }.
                 await api.post('/users/register/sub-user', {
-                    ...formData,
-                    farmId: user.farmId,
+                    email: formData.email,
+                    name: formData.name,
+                    username: formData.username,
+                    password: formData.password,
+                    gender: formData.gender,
+                    dateOfBirth: formData.dateOfBirth,
+                    phoneNumber: formData.phoneNumber,
+                    address: formData.address,
+                    department: formData.department,
                 });
             }
             setShowModal(false);
-            refetch();
+            await refetch();
         } catch (err) {
-            const data = err.response?.data;
-            if (data?.errors) setError(Object.values(data.errors).join(', '));
-            else setError(data?.message || 'Failed to save user.');
+            setError(extractErrorMessage(err, 'Failed to save user.'));
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -107,9 +116,9 @@ export default function FarmUsers() {
         if (!window.confirm('Are you sure you want to delete this sub-user?')) return;
         try {
             await api.delete(`/users/master/sub-user/${id}`);
-            refetch();
+            await refetch();
         } catch (err) {
-            alert('Failed to delete user.');
+            alert(extractErrorMessage(err, 'Failed to delete user.'));
         }
     };
 
@@ -122,7 +131,7 @@ export default function FarmUsers() {
                 </Button>
             </div>
 
-            <Dialog open={showModal} onOpenChange={setShowModal}>
+            <Dialog open={showModal} onOpenChange={(o) => !submitting && setShowModal(o)}>
                 <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>{editingId ? 'Edit Sub-User' : 'Create Sub-User'}</DialogTitle>
@@ -135,14 +144,11 @@ export default function FarmUsers() {
                             <Input type="email" required value={formData.email}
                                    onChange={e => setFormData({ ...formData, email: e.target.value })} />
                         </div>
-
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Full Name</label>
                             <Input type="text" value={formData.name}
-                                   onChange={e => setFormData({ ...formData, name: e.target.value })}
-                                   placeholder="John Doe" />
+                                   onChange={e => setFormData({ ...formData, name: e.target.value })} />
                         </div>
-
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Username (Optional)</label>
                             <Input type="text" value={formData.username}
@@ -153,8 +159,10 @@ export default function FarmUsers() {
                             <>
                                 <div className="space-y-2">
                                     <label className="text-sm font-medium">Password</label>
-                                    <Input type="password" required value={formData.password}
-                                           onChange={e => setFormData({ ...formData, password: e.target.value })} />
+                                    <Input type="password" required minLength={12}
+                                           value={formData.password}
+                                           onChange={e => setFormData({ ...formData, password: e.target.value })}
+                                           placeholder="At least 12 characters" />
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
@@ -191,7 +199,6 @@ export default function FarmUsers() {
                             <Input type="tel" required value={formData.phoneNumber}
                                    onChange={e => setFormData({ ...formData, phoneNumber: e.target.value })} />
                         </div>
-
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Address / Resident</label>
                             <Input type="text" required value={formData.address}
@@ -199,7 +206,7 @@ export default function FarmUsers() {
                         </div>
 
                         <div className="flex justify-end pt-4">
-                            <Button type="submit">Save</Button>
+                            <Button type="submit" disabled={submitting}>{submitting ? 'Saving…' : 'Save'}</Button>
                         </div>
                     </form>
                 </DialogContent>

@@ -40,7 +40,8 @@ export default function CropCycleDetails() {
 
     const markAsGrowing = async () => {
         try {
-            await api.patch(`/crops/cycles/${id}/status?status=GROWING`);
+            // Backend now expects { "status": "GROWING" } as the request body.
+            await api.patch(`/crops/cycles/${id}/status`, { status: 'GROWING' });
             refetchCycle();
         } catch (err) {
             setError(extractErrorMessage(err, 'Failed to update status'));
@@ -49,7 +50,7 @@ export default function CropCycleDetails() {
 
     return (
         <div className="space-y-6 max-w-5xl mx-auto">
-            <Button variant="ghost" size="sm" onClick={() => navigate('/crops')} className="-ml-2">
+            <Button variant="ghost" size="sm" onClick={() => navigate('/crops/cycles')} className="-ml-2">
                 <ArrowLeft className="h-4 w-4 mr-1" /> Back to Crop Management
             </Button>
 
@@ -140,10 +141,12 @@ export default function CropCycleDetails() {
             </div>
 
             {showLogActivity && (
-                <LogActivityDialog open={showLogActivity} onClose={() => setShowLogActivity(false)} cycleId={id} onSaved={() => { refetchActivities(); setShowLogActivity(false); }} />
+                <LogActivityDialog open={showLogActivity} onClose={() => setShowLogActivity(false)} cycleId={id}
+                                   onSaved={() => { refetchActivities(); setShowLogActivity(false); }} />
             )}
             {showLogHarvest && (
-                <LogHarvestDialog open={showLogHarvest} onClose={() => setShowLogHarvest(false)} cycleId={id} onSaved={() => { refetchCycle(); setShowLogHarvest(false); }} />
+                <LogHarvestDialog open={showLogHarvest} onClose={() => setShowLogHarvest(false)} cycleId={id}
+                                  onSaved={() => { refetchCycle(); setShowLogHarvest(false); }} />
             )}
         </div>
     );

@@ -1,11 +1,13 @@
+// src/pages/financials/Incomes.jsx
 import { useEffect, useRef, useState } from 'react';
 import { useFetch } from '@/hooks/useFetch.js';
 import api from '../../services/api';
 import {
     Plus, Edit, Trash2, FileText, X, CheckCircle2, AlertCircle,
-    MoreHorizontal, Eye, Upload, FileSpreadsheet
+    MoreHorizontal, Eye, Upload
 } from 'lucide-react';
-import { formatCurrency, formatDate, getFileUrl } from '@/utils/formatters.js';
+import { formatCurrency, formatDate } from '@/utils/formatters.js';
+import { openProtectedFile } from '@/utils/files.js';
 import { CURRENCIES } from '@/utils/currencies.js';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +32,9 @@ const extractErrorMessage = (err, fallback) => {
     if (typeof data.message === 'string' && data.message.trim()) return data.message;
     if (Array.isArray(data.errors) && data.errors.length) return data.errors.join(', ');
     if (typeof data === 'object' && !Array.isArray(data)) {
-        const parts = Object.entries(data).filter(([k, v]) => typeof v === 'string' && !['path', 'status', 'timestamp'].includes(k)).map(([k, v]) => `${k}: ${v}`);
+        const parts = Object.entries(data)
+            .filter(([k, v]) => typeof v === 'string' && !['path', 'status', 'timestamp'].includes(k))
+            .map(([k, v]) => `${k}: ${v}`);
         if (parts.length) return parts.join(', ');
     }
     return fallback;
@@ -78,11 +82,13 @@ export default function Incomes() {
     useEffect(() => () => { pollTimersRef.current.forEach(clearTimeout); pollTimersRef.current = []; }, []);
 
     const openCreateModal = () => {
-        setEditingId(null); setEditingTransactionId(null); setFormData(initialFormState); setReceiptFile(null); setShowModal(true);
+        setEditingId(null); setEditingTransactionId(null);
+        setFormData(initialFormState); setReceiptFile(null); setShowModal(true);
     };
 
     const openEditModal = (income) => {
-        setEditingId(income.id); setEditingTransactionId(income.transactionId ?? null);
+        setEditingId(income.id);
+        setEditingTransactionId(income.transactionId ?? null);
         setFormData({
             reason: income.reason, quantity: income.quantity, amountReceived: income.amountReceived,
             expectedAmount: income.expectedAmount, receipt: income.receipt || '',
@@ -94,13 +100,19 @@ export default function Incomes() {
     const handleFileChange = (e) => {
         const file = e.target.files?.[0];
         if (!file) { setReceiptFile(null); return; }
-        if (file.size > MAX_FILE_SIZE) { setFlash({ type: 'error', text: `File is too large (max ${MAX_FILE_SIZE / 1024 / 1024} MB).` }); e.target.value = ''; setReceiptFile(null); return; }
+        if (file.size > MAX_FILE_SIZE) {
+            setFlash({ type: 'error', text: `File is too large (max ${MAX_FILE_SIZE / 1024 / 1024} MB).` });
+            e.target.value = ''; setReceiptFile(null); return;
+        }
         setReceiptFile(file);
     };
 
     const scheduleRefetchPolling = (attempts = 8, intervalMs = 8000) => {
         let i = 0;
-        const tick = () => { refetch(); if (++i < attempts) { pollTimersRef.current.push(setTimeout(tick, intervalMs)); } };
+        const tick = () => {
+            refetch();
+            if (++i < attempts) pollTimersRef.current.push(setTimeout(tick, intervalMs));
+        };
         pollTimersRef.current.push(setTimeout(tick, intervalMs));
     };
 
@@ -108,7 +120,8 @@ export default function Incomes() {
         e.preventDefault();
         if (submitting) return;
         let payload;
-        try { payload = buildPayload(formData, editingTransactionId); } catch (ve) { setFlash({ type: 'error', text: ve.message }); return; }
+        try { payload = buildPayload(formData, editingTransactionId); }
+        catch (ve) { setFlash({ type: 'error', text: ve.message }); return; }
 
         setSubmitting(true);
         try {
@@ -118,25 +131,28 @@ export default function Incomes() {
 
             if (editingId) {
                 await api.put(`/incomes/${editingId}`, body);
-                setFlash({ type: 'success', text: 'Income updated.' }); refetch();
+                setFlash({ type: 'success', text: 'Income updated.' });
+                await refetch();
             } else {
                 await api.post('/incomes', body);
-                setFlash({ type: 'success', text: 'Income submitted. It will appear shortly.' }); scheduleRefetchPolling();
+                setFlash({ type: 'success', text: 'Income submitted. It will appear shortly.' });
+                scheduleRefetchPolling();
             }
-            setShowModal(false); setFormData(initialFormState); setReceiptFile(null); setEditingId(null); setEditingTransactionId(null);
+            setShowModal(false); setFormData(initialFormState); setReceiptFile(null);
+            setEditingId(null); setEditingTransactionId(null);
         } catch (err) {
             setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to save income.') });
-        } finally { setSubmitting(false); }
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     const handleBulkUpload = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-
         setIsUploading(true);
         const body = new FormData();
         body.append('file', file);
-
         try {
             const res = await api.post('/incomes/bulk', body);
             const { totalRows, queued, failed } = res.data;
@@ -152,7 +168,12 @@ export default function Incomes() {
 
     const handleDelete = async (id) => {
         if (!window.confirm('Are you sure you want to delete this income?')) return;
-        try { await api.delete(`/incomes/${id}`); refetch(); } catch (err) { setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to delete.') }); }
+        try {
+            await api.delete(`/incomes/${id}`);
+            await refetch();
+        } catch (err) {
+            setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to delete.') });
+        }
     };
 
     return (
@@ -178,7 +199,7 @@ export default function Incomes() {
                 </div>
             )}
 
-            {/* Details Modal & Form Modal (Same as previous code) */}
+            {/* Details modal */}
             <Dialog open={!!showDetails} onOpenChange={(open) => !open && setShowDetails(null)}>
                 <DialogContent className="sm:max-w-[425px]">
                     <DialogHeader><DialogTitle>Income Details</DialogTitle></DialogHeader>
@@ -191,13 +212,30 @@ export default function Incomes() {
                             <div><p className="text-muted-foreground text-xs uppercase font-semibold">Expected Amount</p><p className="font-medium">{formatCurrency(showDetails.expectedAmount, showDetails.currency)}</p></div>
                             <div><p className="text-muted-foreground text-xs uppercase font-semibold">Due Balance</p><p className={`font-medium ${Number(showDetails.dueBalance) > 0 ? 'text-amber-600' : 'text-green-600'}`}>{formatCurrency(showDetails.dueBalance, showDetails.currency)}</p></div>
                             <div><p className="text-muted-foreground text-xs uppercase font-semibold">Qty</p><p className="font-medium">{showDetails.quantity}</p></div>
-                            <div className="col-span-2"><p className="text-muted-foreground text-xs uppercase font-semibold">Receipt</p>{showDetails.receipt ? <a href={getFileUrl(showDetails.receipt)} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline flex items-center mt-1"><FileText className="w-4 h-4 mr-1" /> View Receipt</a> : <p className="text-gray-400 italic">None</p>}</div>
+
+                            {/* Protected file — must be fetched with the bearer token */}
+                            <div className="col-span-2">
+                                <p className="text-muted-foreground text-xs uppercase font-semibold">Receipt</p>
+                                {showDetails.receipt ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => openProtectedFile(showDetails.receipt)}
+                                        className="text-blue-600 hover:underline flex items-center mt-1"
+                                    >
+                                        <FileText className="w-4 h-4 mr-1" /> View Receipt
+                                    </button>
+                                ) : (
+                                    <p className="text-gray-400 italic">None</p>
+                                )}
+                            </div>
+
                             <div className="col-span-2 border-t pt-4 mt-2"><p className="text-muted-foreground text-xs">Added by {showDetails.createdByUsername || 'Unknown'} on {formatDate(showDetails.createdAt)}</p></div>
                         </div>
                     )}
                 </DialogContent>
             </Dialog>
 
+            {/* Create/Edit modal */}
             <Dialog open={showModal} onOpenChange={(open) => { if (!submitting) setShowModal(open); }}>
                 <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                     <DialogHeader><DialogTitle>{editingId ? 'Edit Income' : 'Add New Income'}</DialogTitle></DialogHeader>
@@ -207,8 +245,16 @@ export default function Incomes() {
                             <div className="space-y-2"><label className="text-sm font-medium">Date</label><Input type="date" required value={formData.incomeDate} onChange={e => setFormData({ ...formData, incomeDate: e.target.value })} /></div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2"><label className="text-sm font-medium">Category</label><select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value })}>{CATEGORIES.map(c => <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>)}</select></div>
-                            <div className="space-y-2"><label className="text-sm font-medium">Currency</label><select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.currency} onChange={e => setFormData({ ...formData, currency: e.target.value })}>{CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code} - {c.label}</option>)}</select></div>
+                            <div className="space-y-2"><label className="text-sm font-medium">Category</label>
+                                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value })}>
+                                    {CATEGORIES.map(c => <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>)}
+                                </select>
+                            </div>
+                            <div className="space-y-2"><label className="text-sm font-medium">Currency</label>
+                                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.currency} onChange={e => setFormData({ ...formData, currency: e.target.value })}>
+                                    {CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code} - {c.label}</option>)}
+                                </select>
+                            </div>
                         </div>
                         <div className="grid grid-cols-3 gap-4">
                             <div className="space-y-2"><label className="text-sm font-medium">Qty</label><Input type="number" min="1" required value={formData.quantity} onChange={e => setFormData({ ...formData, quantity: e.target.value })} /></div>
@@ -218,7 +264,14 @@ export default function Incomes() {
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Receipt (max 10 MB)</label>
                             <Input type="file" ref={fileInputRef} accept={ALLOWED_TYPES} onChange={handleFileChange} disabled={submitting} className="cursor-pointer" />
-                            {receiptFile && <div className="flex justify-between items-center text-xs bg-muted p-2 rounded"><span className="truncate">{receiptFile.name}</span><button type="button" onClick={() => { setReceiptFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}><X className="h-4 w-4 text-red-500" /></button></div>}
+                            {receiptFile && (
+                                <div className="flex justify-between items-center text-xs bg-muted p-2 rounded">
+                                    <span className="truncate">{receiptFile.name}</span>
+                                    <button type="button" onClick={() => { setReceiptFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}>
+                                        <X className="h-4 w-4 text-red-500" />
+                                    </button>
+                                </div>
+                            )}
                         </div>
                         <div className="flex justify-end gap-2 pt-4">
                             <Button type="button" variant="outline" onClick={() => setShowModal(false)} disabled={submitting}>Cancel</Button>
@@ -232,7 +285,12 @@ export default function Incomes() {
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Date</TableHead><TableHead>Reason</TableHead><TableHead className="hidden md:table-cell">Category</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="hidden md:table-cell">Receipt</TableHead><TableHead className="text-right w-[60px]">Actions</TableHead>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Reason</TableHead>
+                            <TableHead className="hidden md:table-cell">Category</TableHead>
+                            <TableHead className="text-right">Amount</TableHead>
+                            <TableHead className="hidden md:table-cell">Receipt</TableHead>
+                            <TableHead className="text-right w-[60px]">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -247,7 +305,11 @@ export default function Incomes() {
                                     <TableCell className="font-medium">{inc.reason}</TableCell>
                                     <TableCell className="hidden md:table-cell"><Badge variant="outline">{inc.category?.replace(/_/g, ' ')}</Badge></TableCell>
                                     <TableCell className="text-right font-semibold text-green-600">+{formatCurrency(inc.amountReceived, inc.currency)}</TableCell>
-                                    <TableCell className="hidden md:table-cell">{inc.receipt ? <span className="text-blue-600 text-sm flex items-center"><FileText className="w-4 h-4 mr-1" /> View</span> : <span className="text-gray-400 text-sm">N/A</span>}</TableCell>
+                                    <TableCell className="hidden md:table-cell">
+                                        {inc.receipt
+                                            ? <button type="button" onClick={(e) => { e.stopPropagation(); openProtectedFile(inc.receipt); }} className="text-blue-600 text-sm flex items-center hover:underline"><FileText className="w-4 h-4 mr-1" /> View</button>
+                                            : <span className="text-gray-400 text-sm">N/A</span>}
+                                    </TableCell>
                                     <TableCell className="text-right" onClick={e => e.stopPropagation()}>
                                         <div className="hidden sm:flex justify-end gap-1">
                                             <Button variant="ghost" size="icon" onClick={() => openEditModal(inc)}><Edit className="h-4 w-4" /></Button>

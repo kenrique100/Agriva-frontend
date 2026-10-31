@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useFields } from '@/hooks/useCrops';
 import { extractErrorMessage } from '@/utils/formatters';
-import { Plus, Map, Upload } from 'lucide-react';
+import { soilTypeLabel } from '@/utils/soilTypes';
+import { Plus, Upload } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import CreateFieldDialog from './CreateFieldDialog';
@@ -28,16 +29,14 @@ export default function Fields() {
     const handleBulkUpload = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-
         setUploading(true);
         const body = new FormData();
         body.append('file', file);
-
         try {
             const res = await api.post('/crops/fields/bulk', body);
             const { totalRows, created, failed } = res.data;
             setFlash({ type: 'success', text: `Uploaded ${totalRows} rows — Created: ${created}, Failed: ${failed}` });
-            refetch();
+            await refetch();
         } catch (err) {
             setFlash({ type: 'error', text: extractErrorMessage(err, 'Bulk upload failed') });
         } finally {
@@ -92,14 +91,20 @@ export default function Fields() {
                             <TableRow key={f.id}>
                                 <TableCell className="font-medium">{f.name}</TableCell>
                                 <TableCell>{f.sizeHectares || '—'}</TableCell>
-                                <TableCell>{f.soilType || '—'}</TableCell>
+                                <TableCell>{soilTypeLabel(f.soilType)}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
                 </Table>
             </div>
 
-            {showCreate && <CreateFieldDialog open={showCreate} onClose={() => setShowCreate(false)} onSaved={() => { refetch(); setShowCreate(false); }} />}
+            {showCreate && (
+                <CreateFieldDialog
+                    open={showCreate}
+                    onClose={() => setShowCreate(false)}
+                    onSaved={() => { refetch(); setShowCreate(false); }}
+                />
+            )}
         </div>
     );
 }

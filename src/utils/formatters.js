@@ -1,35 +1,30 @@
 export const formatCurrency = (amount, currency = 'XAF') => {
     if (amount === undefined || amount === null) return '';
     const currencyStr = typeof currency === 'string' ? currency : currency?.name || 'XAF';
-    return new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: currencyStr,
-    }).format(amount);
+    try {
+        return new Intl.NumberFormat('en-US', { style: 'currency', currency: currencyStr }).format(amount);
+    } catch {
+        return `${amount} ${currencyStr}`;
+    }
 };
 
 export const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
     return new Date(dateString).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
+        year: 'numeric', month: 'short', day: 'numeric',
     });
 };
 
 export const formatDateTime = (dateString) => {
     if (!dateString) return 'N/A';
     return new Date(dateString).toLocaleString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
+        year: 'numeric', month: 'short', day: 'numeric',
+        hour: '2-digit', minute: '2-digit',
     });
 };
 
 export const formatDuration = (isoDuration) => {
     if (!isoDuration) return '—';
-    // "PT72H" → "72h", "PT1H30M" → "1h 30m"
     const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(isoDuration);
     if (!match) return isoDuration;
     const [, h, m] = match;
@@ -47,6 +42,12 @@ export const getFileUrl = (filename) => {
 };
 
 export const extractErrorMessage = (err, fallback = 'Something went wrong') => {
+    const status = err?.response?.status;
+    if (status === 429) {
+        const retryAfter = err?.response?.headers?.['retry-after'];
+        return `Too many requests. Try again in ${retryAfter || 60}s.`;
+    }
+
     const data = err?.response?.data;
     if (!data) return err?.message || fallback;
     if (typeof data === 'string') return data;

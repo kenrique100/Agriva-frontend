@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import api from '@/services/api';
 import { extractErrorMessage } from '@/utils/formatters';
+import { SOIL_TYPES } from '@/utils/soilTypes';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,18 +35,35 @@ export default function CreateFieldDialog({ open, onClose, onSaved }) {
                 <DialogHeader><DialogTitle>Add New Field</DialogTitle></DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4 pt-4">
                     {error && <div className="text-red-600 text-sm bg-red-50 p-2 rounded">{error}</div>}
+
                     <div className="space-y-2">
                         <label className="text-sm font-medium">Field Name</label>
-                        <Input required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. North Plot" />
+                        <Input required value={form.name}
+                               onChange={e => setForm({ ...form, name: e.target.value })}
+                               placeholder="e.g. North Plot" />
                     </div>
+
                     <div className="space-y-2">
                         <label className="text-sm font-medium">Size (Hectares)</label>
-                        <Input type="number" step="0.01" value={form.sizeHectares} onChange={e => setForm({ ...form, sizeHectares: e.target.value })} />
+                        <Input type="number" step="0.01"
+                               value={form.sizeHectares}
+                               onChange={e => setForm({ ...form, sizeHectares: e.target.value })} />
                     </div>
+
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">Soil Type (Optional)</label>
-                        <Input value={form.soilType} onChange={e => setForm({ ...form, soilType: e.target.value })} placeholder="e.g. Loamy" />
+                        <label className="text-sm font-medium">Soil Type</label>
+                        <select
+                            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                            value={form.soilType}
+                            onChange={e => setForm({ ...form, soilType: e.target.value })}
+                        >
+                            <option value="">— Select soil type —</option>
+                            {SOIL_TYPES.map(s => (
+                                <option key={s.value} value={s.value}>{s.label}</option>
+                            ))}
+                        </select>
                     </div>
+
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>Cancel</Button>
                         <Button type="submit" disabled={submitting}>{submitting ? 'Saving…' : 'Save'}</Button>

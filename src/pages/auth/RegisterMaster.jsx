@@ -1,6 +1,9 @@
+// src/pages/auth/RegisterMaster.jsx
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../../services/api";
+import { useAuth } from "../../context/AuthContext";
+import { extractErrorMessage } from "@/utils/formatters";
 import {
     Sprout, Mail, LockKeyhole, UserRound, Building2,
     CalendarDays, Phone, Globe2, MapPin, CheckCircle2,
@@ -42,13 +45,16 @@ const initialForm = {
     currency: "XAF", userAgreement: false,
 };
 
+const MIN_PASSWORD_LENGTH = 12;
+
 export default function RegisterMaster() {
     const [form, setForm] = useState(initialForm);
     const [showPassword, setShowPassword] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
+    const { adoptSession } = useAuth();
+    const navigate = useNavigate();
 
-    // Auto-update currency when country changes
     useEffect(() => {
         const countryData = COUNTRIES.find(c => c.name === form.country);
         if (countryData) {
@@ -73,14 +79,17 @@ export default function RegisterMaster() {
             return;
         }
 
-        // Client-side age validation (18+)
+        if (!form.password || form.password.length < MIN_PASSWORD_LENGTH) {
+            setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`);
+            return;
+        }
+
         if (form.dateOfBirth) {
             const birthDate = new Date(form.dateOfBirth);
             const today = new Date();
             let age = today.getFullYear() - birthDate.getFullYear();
             const m = today.getMonth() - birthDate.getMonth();
             if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
-
             if (age < 18) {
                 setError("You must be at least 18 years old to register.");
                 return;
@@ -93,18 +102,12 @@ export default function RegisterMaster() {
         setSubmitting(true);
         try {
             const res = await api.post('/users/register/master', form);
-            const { token, email, username, role, farmId, farmName, preferredCurrency } = res.data;
-
-            localStorage.setItem('agriva_token', token);
-            localStorage.setItem('agriva_user', JSON.stringify({ email, username, role, farmId, farmName, preferredCurrency }));
-            window.location.href = '/dashboard';
+            // Backend returns AuthResponse (token + refreshToken + profile).
+            // adoptSession stores both tokens and updates the context.
+            adoptSession(res.data);
+            navigate('/dashboard', { replace: true });
         } catch (err) {
-            const data = err.response?.data;
-            if (data?.errors) {
-                setError(Object.values(data.errors).join(', '));
-            } else {
-                setError(data?.message || 'Registration failed. Please check your details.');
-            }
+            setError(extractErrorMessage(err, 'Registration failed. Please check your details.'));
         } finally {
             setSubmitting(false);
         }
@@ -220,12 +223,21 @@ export default function RegisterMaster() {
                                         <label htmlFor="password" className={labelClasses}>Password</label>
                                         <div className={iconWrapperClasses}>
                                             <LockKeyhole size={17} className={iconClasses} />
-                                            <input id="password" name="password" type={showPassword ? "text" : "password"} placeholder="Create a password" value={form.password} onChange={updateField} autoComplete="new-password" minLength={8} required className={`${inputClasses} pl-[37px] pr-[43px]`} />
+                                            <input
+                                                id="password" name="password"
+                                                type={showPassword ? "text" : "password"}
+                                                placeholder={`Create a password (min ${MIN_PASSWORD_LENGTH} chars)`}
+                                                value={form.password} onChange={updateField}
+                                                autoComplete="new-password"
+                                                minLength={MIN_PASSWORD_LENGTH}
+                                                required
+                                                className={`${inputClasses} pl-[37px] pr-[43px]`}
+                                            />
                                             <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-2 grid place-items-center w-8 h-8 rounded-md text-[#718477] hover:bg-[#eaf4ec] hover:text-[#15803d] transition-colors" aria-label={showPassword ? "Hide password" : "Show password"}>
                                                 {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                                             </button>
                                         </div>
-                                        <span className="text-[10px] text-[#77877b]">Use at least 8 characters.</span>
+                                        <span className="text-[10px] text-[#77877b]">Use at least {MIN_PASSWORD_LENGTH} characters.</span>
                                     </div>
                                     <div className="flex flex-col gap-1.5">
                                         <label htmlFor="farmName" className={labelClasses}>Farm Name</label>
@@ -251,7 +263,6 @@ export default function RegisterMaster() {
                                                 <option value="MALE">Male</option>
                                                 <option value="FEMALE">Female</option>
                                                 <option value="OTHER">Other</option>
-                                                <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
                                             </select>
                                         </div>
                                     </div>

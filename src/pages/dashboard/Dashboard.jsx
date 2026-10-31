@@ -24,8 +24,8 @@ export default function Dashboard() {
 
     const { data: dashboardData, loading: loadingDash } = useFetch('/dashboard/me');
     const { data: activeInvestment } = useFetch('/investments/active');
-    const { data: incomeRes, loading: loadingInc } = useFetch('/incomes?size=1000');
-    const { data: expenseRes, loading: loadingExp } = useFetch('/expenses?size=1000');
+    const { data: incomeRes, loading: loadingInc } = useFetch('/incomes?size=100');
+    const { data: expenseRes, loading: loadingExp } = useFetch('/expenses?size=100');
     const { data: productivityRes } = useFetch('/dashboard/productivity');
 
     const { data: farmsRes, loading: loadingFarms } = useFetch(isAdmin ? '/users/admin/all-farms' : null);

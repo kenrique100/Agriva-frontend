@@ -1,3 +1,4 @@
+// src/pages/financials/Expenses.jsx
 import { useEffect, useRef, useState } from 'react';
 import { useFetch } from '@/hooks/useFetch.js';
 import api from '../../services/api';
@@ -5,7 +6,8 @@ import {
     Plus, Edit, Trash2, FileText, X, CheckCircle2, AlertCircle,
     MoreHorizontal, Eye, AlertTriangle, Wallet, Upload
 } from 'lucide-react';
-import { formatCurrency, formatDate, getFileUrl } from '@/utils/formatters.js';
+import { formatCurrency, formatDate } from '@/utils/formatters.js';
+import { openProtectedFile } from '@/utils/files.js';
 import { CURRENCIES } from '@/utils/currencies.js';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +32,9 @@ const extractErrorMessage = (err, fallback) => {
     if (typeof data.message === 'string' && data.message.trim()) return data.message;
     if (Array.isArray(data.errors) && data.errors.length) return data.errors.join(', ');
     if (typeof data === 'object' && !Array.isArray(data)) {
-        const parts = Object.entries(data).filter(([k, v]) => typeof v === 'string' && !['path', 'status', 'timestamp'].includes(k)).map(([k, v]) => `${k}: ${v}`);
+        const parts = Object.entries(data)
+            .filter(([k, v]) => typeof v === 'string' && !['path', 'status', 'timestamp'].includes(k))
+            .map(([k, v]) => `${k}: ${v}`);
         if (parts.length) return parts.join(', ');
     }
     return fallback;
@@ -84,11 +88,13 @@ export default function Expenses() {
     useEffect(() => () => { pollTimersRef.current.forEach(clearTimeout); pollTimersRef.current = []; }, []);
 
     const openCreateModal = () => {
-        setEditingId(null); setEditingTransactionId(null); setFormData(initialFormState); setReceiptFile(null); setShowModal(true);
+        setEditingId(null); setEditingTransactionId(null);
+        setFormData(initialFormState); setReceiptFile(null); setShowModal(true);
     };
 
     const openEditModal = (expense) => {
-        setEditingId(expense.id); setEditingTransactionId(expense.transactionId ?? null);
+        setEditingId(expense.id);
+        setEditingTransactionId(expense.transactionId ?? null);
         setFormData({
             reason: expense.reason, qtyPurchased: expense.qtyPurchased, amountPaid: expense.amountPaid,
             expectedAmount: expense.expectedAmount, receipt: expense.receipt || '',
@@ -100,13 +106,19 @@ export default function Expenses() {
     const handleFileChange = (e) => {
         const file = e.target.files?.[0];
         if (!file) { setReceiptFile(null); return; }
-        if (file.size > MAX_FILE_SIZE) { setFlash({ type: 'error', text: `File is too large.` }); e.target.value = ''; setReceiptFile(null); return; }
+        if (file.size > MAX_FILE_SIZE) {
+            setFlash({ type: 'error', text: `File is too large.` });
+            e.target.value = ''; setReceiptFile(null); return;
+        }
         setReceiptFile(file);
     };
 
     const scheduleRefetchPolling = (attempts = 8, intervalMs = 8000) => {
         let i = 0;
-        const tick = () => { refetch(); refetchActiveInvestment(); if (++i < attempts) { pollTimersRef.current.push(setTimeout(tick, intervalMs)); } };
+        const tick = () => {
+            refetch(); refetchActiveInvestment();
+            if (++i < attempts) pollTimersRef.current.push(setTimeout(tick, intervalMs));
+        };
         pollTimersRef.current.push(setTimeout(tick, intervalMs));
     };
 
@@ -114,7 +126,8 @@ export default function Expenses() {
         e.preventDefault();
         if (submitting || !canRecordExpense) return;
         let payload;
-        try { payload = buildPayload(formData, editingTransactionId); } catch (ve) { setFlash({ type: 'error', text: ve.message }); return; }
+        try { payload = buildPayload(formData, editingTransactionId); }
+        catch (ve) { setFlash({ type: 'error', text: ve.message }); return; }
 
         if (!editingId && payload.amountPaid > remaining) {
             setFlash({ type: 'error', text: `Amount exceeds remaining balance (${formatCurrency(remaining, activeInvestment.currency)}).` });
@@ -129,25 +142,28 @@ export default function Expenses() {
 
             if (editingId) {
                 await api.put(`/expenses/${editingId}`, body);
-                setFlash({ type: 'success', text: 'Expense updated.' }); refetch(); refetchActiveInvestment();
+                setFlash({ type: 'success', text: 'Expense updated.' });
+                await refetch(); await refetchActiveInvestment();
             } else {
                 await api.post('/expenses', body);
-                setFlash({ type: 'success', text: 'Expense submitted.' }); scheduleRefetchPolling();
+                setFlash({ type: 'success', text: 'Expense submitted.' });
+                scheduleRefetchPolling();
             }
-            setShowModal(false); setFormData(initialFormState); setReceiptFile(null); setEditingId(null); setEditingTransactionId(null);
+            setShowModal(false); setFormData(initialFormState); setReceiptFile(null);
+            setEditingId(null); setEditingTransactionId(null);
         } catch (err) {
             setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to save expense.') });
-        } finally { setSubmitting(false); }
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     const handleBulkUpload = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-
         setIsUploading(true);
         const body = new FormData();
         body.append('file', file);
-
         try {
             const res = await api.post('/expenses/bulk', body);
             const { totalRows, queued, failed } = res.data;
@@ -163,7 +179,8 @@ export default function Expenses() {
 
     const handleDelete = async (id) => {
         if (!window.confirm('Delete this expense?')) return;
-        try { await api.delete(`/expenses/${id}`); refetch(); refetchActiveInvestment(); } catch (err) { setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to delete.') }); }
+        try { await api.delete(`/expenses/${id}`); await refetch(); await refetchActiveInvestment(); }
+        catch (err) { setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to delete.') }); }
     };
 
     const overBudgetInForm = canRecordExpense && formData.amountPaid !== '' && Number(formData.amountPaid) > remaining;
@@ -183,7 +200,7 @@ export default function Expenses() {
                 </div>
             </div>
 
-            {/* Active Investment Banners */}
+            {/* Active investment banners */}
             {!hasActive && (
                 <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
                     <div className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><div><div className="font-semibold">No active investment</div><div className="mt-1">Go to <strong>Investments</strong> and activate one before recording expenses.</div></div></div>
@@ -208,7 +225,7 @@ export default function Expenses() {
                 </div>
             )}
 
-            {/* Details Modal & Form Modal (Same as previous) */}
+            {/* Details modal */}
             <Dialog open={!!showDetails} onOpenChange={(open) => !open && setShowDetails(null)}>
                 <DialogContent className="sm:max-w-[425px]">
                     <DialogHeader><DialogTitle>Expense Details</DialogTitle></DialogHeader>
@@ -221,13 +238,30 @@ export default function Expenses() {
                             <div><p className="text-muted-foreground text-xs uppercase font-semibold">Expected Amount</p><p className="font-medium">{formatCurrency(showDetails.expectedAmount, showDetails.currency)}</p></div>
                             <div><p className="text-muted-foreground text-xs uppercase font-semibold">Due Balance</p><p className={`font-medium ${Number(showDetails.dueBalance) > 0 ? 'text-amber-600' : 'text-green-600'}`}>{formatCurrency(showDetails.dueBalance, showDetails.currency)}</p></div>
                             <div><p className="text-muted-foreground text-xs uppercase font-semibold">Qty Purchased</p><p className="font-medium">{showDetails.qtyPurchased}</p></div>
-                            <div className="col-span-2"><p className="text-muted-foreground text-xs uppercase font-semibold">Receipt</p>{showDetails.receipt ? <a href={getFileUrl(showDetails.receipt)} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline flex items-center mt-1"><FileText className="w-4 h-4 mr-1" /> View Receipt</a> : <p className="text-gray-400 italic">None</p>}</div>
+
+                            {/* Protected file — must be fetched with the bearer token */}
+                            <div className="col-span-2">
+                                <p className="text-muted-foreground text-xs uppercase font-semibold">Receipt</p>
+                                {showDetails.receipt ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => openProtectedFile(showDetails.receipt)}
+                                        className="text-blue-600 hover:underline flex items-center mt-1"
+                                    >
+                                        <FileText className="w-4 h-4 mr-1" /> View Receipt
+                                    </button>
+                                ) : (
+                                    <p className="text-gray-400 italic">None</p>
+                                )}
+                            </div>
+
                             <div className="col-span-2 border-t pt-4 mt-2"><p className="text-muted-foreground text-xs">Added by {showDetails.createdByUsername || 'Unknown'} on {formatDate(showDetails.createdAt)}</p></div>
                         </div>
                     )}
                 </DialogContent>
             </Dialog>
 
+            {/* Create/Edit modal */}
             <Dialog open={showModal} onOpenChange={(open) => { if (!submitting) setShowModal(open); }}>
                 <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                     <DialogHeader><DialogTitle>{editingId ? 'Edit Expense' : 'Add New Expense'}</DialogTitle></DialogHeader>
@@ -237,8 +271,16 @@ export default function Expenses() {
                             <div className="space-y-2"><label className="text-sm font-medium">Date</label><Input type="date" required value={formData.expenseDate} onChange={e => setFormData({ ...formData, expenseDate: e.target.value })} /></div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2"><label className="text-sm font-medium">Category</label><select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value })}>{CATEGORIES.map(c => <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>)}</select></div>
-                            <div className="space-y-2"><label className="text-sm font-medium">Currency</label><select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.currency} onChange={e => setFormData({ ...formData, currency: e.target.value })}>{CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code} - {c.label}</option>)}</select></div>
+                            <div className="space-y-2"><label className="text-sm font-medium">Category</label>
+                                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value })}>
+                                    {CATEGORIES.map(c => <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>)}
+                                </select>
+                            </div>
+                            <div className="space-y-2"><label className="text-sm font-medium">Currency</label>
+                                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.currency} onChange={e => setFormData({ ...formData, currency: e.target.value })}>
+                                    {CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code} - {c.label}</option>)}
+                                </select>
+                            </div>
                         </div>
                         <div className="grid grid-cols-3 gap-4">
                             <div className="space-y-2"><label className="text-sm font-medium">Qty</label><Input type="number" min="1" required value={formData.qtyPurchased} onChange={e => setFormData({ ...formData, qtyPurchased: e.target.value })} /></div>
@@ -249,7 +291,14 @@ export default function Expenses() {
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Receipt (max 10 MB)</label>
                             <Input type="file" ref={fileInputRef} accept={ALLOWED_TYPES} onChange={handleFileChange} disabled={submitting} className="cursor-pointer" />
-                            {receiptFile && <div className="flex justify-between items-center text-xs bg-muted p-2 rounded"><span className="truncate">{receiptFile.name}</span><button type="button" onClick={() => { setReceiptFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}><X className="h-4 w-4 text-red-500" /></button></div>}
+                            {receiptFile && (
+                                <div className="flex justify-between items-center text-xs bg-muted p-2 rounded">
+                                    <span className="truncate">{receiptFile.name}</span>
+                                    <button type="button" onClick={() => { setReceiptFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}>
+                                        <X className="h-4 w-4 text-red-500" />
+                                    </button>
+                                </div>
+                            )}
                         </div>
                         <div className="flex justify-end gap-2 pt-4">
                             <Button type="button" variant="outline" onClick={() => setShowModal(false)} disabled={submitting}>Cancel</Button>
@@ -263,7 +312,12 @@ export default function Expenses() {
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Date</TableHead><TableHead>Reason</TableHead><TableHead className="hidden md:table-cell">Category</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="hidden md:table-cell">Receipt</TableHead><TableHead className="text-right w-[60px]">Actions</TableHead>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Reason</TableHead>
+                            <TableHead className="hidden md:table-cell">Category</TableHead>
+                            <TableHead className="text-right">Amount</TableHead>
+                            <TableHead className="hidden md:table-cell">Receipt</TableHead>
+                            <TableHead className="text-right w-[60px]">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -281,7 +335,11 @@ export default function Expenses() {
                                         -{formatCurrency(exp.amountPaid, exp.currency)}
                                         {Number(exp.dueBalance) > 0 && <span className="block text-xs font-normal text-amber-600">Due: {formatCurrency(exp.dueBalance, exp.currency)}</span>}
                                     </TableCell>
-                                    <TableCell className="hidden md:table-cell">{exp.receipt ? <span className="text-blue-600 text-sm flex items-center"><FileText className="w-4 h-4 mr-1" /> View</span> : <span className="text-gray-400 text-sm">N/A</span>}</TableCell>
+                                    <TableCell className="hidden md:table-cell">
+                                        {exp.receipt
+                                            ? <button type="button" onClick={(e) => { e.stopPropagation(); openProtectedFile(exp.receipt); }} className="text-blue-600 text-sm flex items-center hover:underline"><FileText className="w-4 h-4 mr-1" /> View</button>
+                                            : <span className="text-gray-400 text-sm">N/A</span>}
+                                    </TableCell>
                                     <TableCell className="text-right" onClick={e => e.stopPropagation()}>
                                         <div className="hidden sm:flex justify-end gap-1">
                                             <Button variant="ghost" size="icon" onClick={() => openEditModal(exp)}><Edit className="h-4 w-4" /></Button>

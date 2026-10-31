@@ -1,74 +1,112 @@
-import { createContext, useContext, useState, useEffect, useRef } from 'react';
-import api from '../services/api';
+import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import api, {
+    persistSession,
+    clearPersistedSession,
+    TOKEN_KEY,
+    REFRESH_KEY,
+    USER_KEY,
+} from '../services/api';
 
 const AuthContext = createContext(null);
 
+const EMPTY_USER = null;
+
+const mergeProfile = (profile, stored) => ({
+    userId:             profile.userId ?? stored.userId,
+    email:              profile.email ?? stored.email,
+    username:           profile.username ?? stored.username,
+    role:               profile.role ?? stored.role,
+    farmId:             profile.farmId ?? stored.farmId,
+    farmName:           profile.farmName ?? stored.farmName ?? null,
+    preferredCurrency:  profile.preferredCurrency ?? stored.preferredCurrency ?? 'XAF',
+});
+
 export const AuthProvider = ({ children }) => {
-    const [user, setUser] = useState(null);
+    const [user, setUser] = useState(EMPTY_USER);
     const [loading, setLoading] = useState(true);
     const bootstrapRan = useRef(false);
+
+    const writeUser = useCallback((next) => {
+        setUser(next);
+        if (next) localStorage.setItem(USER_KEY, JSON.stringify(next));
+        else localStorage.removeItem(USER_KEY);
+    }, []);
 
     useEffect(() => {
         if (bootstrapRan.current) return;
         bootstrapRan.current = true;
 
-        const bootstrap = async () => {
-            const token = localStorage.getItem('agriva_token');
-            const storedRaw = localStorage.getItem('agriva_user');
+        (async () => {
+            const token   = localStorage.getItem(TOKEN_KEY);
+            const refresh = localStorage.getItem(REFRESH_KEY);
 
-            if (!token || !storedRaw) {
+            if (!token || !refresh) {
                 setLoading(false);
                 return;
             }
 
             let stored = {};
-            try { stored = JSON.parse(storedRaw); } catch { stored = {}; }
+            try { stored = JSON.parse(localStorage.getItem(USER_KEY) || '{}'); }
+            catch { stored = {}; }
 
             try {
-                const response = await api.get('/users/me');
-                const profile = response.data;
-                const userData = {
-                    email: profile.email,
-                    username: profile.username,
-                    role: profile.role,
-                    farmId: profile.farmId,
-                    farmName: stored.farmName || null,
-                    preferredCurrency: profile.preferredCurrency,
-                };
-                localStorage.setItem('agriva_user', JSON.stringify(userData));
-                setUser(userData);
-            } catch (err) {
-                localStorage.removeItem('agriva_token');
-                localStorage.removeItem('agriva_user');
+                // /users/me returns AuthenticatedUserInfo (no currency/farmName)
+                const { data } = await api.get('/users/me');
+                writeUser(mergeProfile(data, stored));
+            } catch {
+                clearPersistedSession();
                 setUser(null);
             } finally {
                 setLoading(false);
             }
-        };
-        bootstrap();
-    }, []);
+        })();
+    }, [writeUser]);
 
+    /** Normal login flow. */
     const login = async (emailOrUsername, password) => {
-        const response = await api.post('/users/login', { emailOrUsername, password });
-        const { token, email, username, role, farmId, farmName, preferredCurrency } = response.data;
-        const userData = { email, username, role, farmId, farmName, preferredCurrency };
-        localStorage.setItem('agriva_token', token);
-        localStorage.setItem('agriva_user', JSON.stringify(userData));
-        setUser(userData);
-        return response.data;
+        const { data } = await api.post('/users/login', { emailOrUsername, password });
+        const stored = persistSession(data);
+        setUser(stored);
+        return stored;
+    };
+
+    /**
+     * Adopt an already-obtained session (e.g. right after /register/master).
+     * Avoids an extra /login round-trip.
+     */
+    const adoptSession = (auth) => {
+        const stored = persistSession(auth);
+        setUser(stored);
+        return stored;
     };
 
     const logout = async () => {
-        try { await api.post('/users/logout'); } catch (e) { /* ignore */ }
+        try { await api.post('/users/logout'); }
+        catch { /* best-effort: server may be down */ }
         finally {
-            localStorage.removeItem('agriva_token');
-            localStorage.removeItem('agriva_user');
+            clearPersistedSession();
             setUser(null);
         }
     };
 
+    /** Re-fetch identity — useful after PUT /users/me or role changes. */
+    const refreshUser = async () => {
+        try {
+            const { data } = await api.get('/users/me');
+            const stored = (() => {
+                try { return JSON.parse(localStorage.getItem(USER_KEY) || '{}'); }
+                catch { return {}; }
+            })();
+            const merged = mergeProfile(data, stored);
+            writeUser(merged);
+            return merged;
+        } catch {
+            return null;
+        }
+    };
+
     return (
-        <AuthContext.Provider value={{ user, login, logout, loading }}>
+        <AuthContext.Provider value={{ user, login, adoptSession, logout, refreshUser, loading }}>
             {children}
         </AuthContext.Provider>
     );

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { AlertTriangle, Wallet } from "lucide-react";
 
 export default function SalaryCreateDialog({ open, onClose, onSaved }) {
-    const { data: personnelPage } = useFetch('/personnel?size=200');
+    const { data: personnelPage } = useFetch('/personnel?size=100');
     const { data: activeInvestment } = useActiveInvestment();
     const personnel = personnelPage?.content || [];
     const hasActive = !!activeInvestment?.id;

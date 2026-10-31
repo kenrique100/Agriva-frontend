@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useFields, useCropCatalog, useCropCycles, useCycleStagingStats } from '@/hooks/useCrops';
 import { formatDate, extractErrorMessage } from '@/utils/formatters';
+import { soilTypeLabel } from '@/utils/soilTypes';
 import { Plus, Map, Sprout, Calendar, ChevronRight, Upload } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -35,7 +36,6 @@ export default function CropManagement() {
     const [showCycleDialog, setShowCycleDialog] = useState(false);
     const [flash, setFlash] = useState(null);
 
-    // Bulk upload states
     const [uploadingField, setUploadingField] = useState(false);
     const [uploadingCrop, setUploadingCrop] = useState(false);
     const [uploadingCycle, setUploadingCycle] = useState(false);
@@ -50,7 +50,6 @@ export default function CropManagement() {
         return () => clearTimeout(t);
     }, [flash]);
 
-    // Polling for Kafka Cycles
     useEffect(() => {
         if (stagingStats?.PENDING > 0 || stagingStats?.RETRYING > 0) {
             const interval = setInterval(() => {
@@ -65,7 +64,9 @@ export default function CropManagement() {
         const file = e.target.files?.[0];
         if (!file) return;
 
-        const setUploading = type === 'field' ? setUploadingField : type === 'crop' ? setUploadingCrop : setUploadingCycle;
+        const setUploading = type === 'field' ? setUploadingField
+            : type === 'crop' ? setUploadingCrop
+                : setUploadingCycle;
         setUploading(true);
 
         const body = new FormData();
@@ -80,7 +81,7 @@ export default function CropManagement() {
                 setTimeout(() => { refetchCycles(); refetchStats(); }, 5000);
             } else {
                 setFlash({ type: 'success', text: `Uploaded ${totalRows} rows — Created: ${created}, Failed: ${failed}` });
-                type === 'field' ? refetchFields() : refetchCrops();
+                type === 'field' ? await refetchFields() : await refetchCrops();
             }
         } catch (err) {
             setFlash({ type: 'error', text: extractErrorMessage(err, 'Bulk upload failed') });
@@ -215,7 +216,7 @@ export default function CropManagement() {
                                     <TableRow key={f.id}>
                                         <TableCell className="font-medium">{f.name}</TableCell>
                                         <TableCell>{f.sizeHectares || '—'}</TableCell>
-                                        <TableCell>{f.soilType || '—'}</TableCell>
+                                        <TableCell>{soilTypeLabel(f.soilType)}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>

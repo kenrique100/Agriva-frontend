@@ -2,8 +2,9 @@ import { useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '@/services/api';
 import { useFetch } from '@/hooks/useFetch';
+import { useAuth } from '@/context/AuthContext';
 import { formatDate, formatCurrency, formatDuration, extractErrorMessage } from '@/utils/formatters';
-import { Edit, ArrowLeft, Users, ClipboardList, Wallet, Clock, AlertCircle, Camera, Trash2, Mail, Phone, Calendar, MapPin, Briefcase, FileText } from 'lucide-react';
+import { Edit, ArrowLeft, ClipboardList, Wallet, Clock, AlertCircle, Camera, Trash2, Mail, Phone, Calendar, Briefcase, FileText, UserX } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -13,15 +14,20 @@ import TaskStatusBadge from '@/components/personnel/TaskStatusBadge';
 import SalaryStatusBadge from '@/components/personnel/SalaryStatusBadge';
 import PersonnelStatusDialog from './PersonnelStatusDialog';
 import PersonnelFormDialog from './PersonnelFormDialog';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 
 export default function PersonnelProfile({ self = false }) {
     const { id } = useParams();
     const navigate = useNavigate();
+    const { user, logout } = useAuth();
     const url = self ? '/personnel/me' : (id ? `/personnel/${id}` : null);
     const { data, loading, error, refetch } = useFetch(url);
 
     const [showEdit, setShowEdit] = useState(false);
     const [showStatus, setShowStatus] = useState(false);
+    const [showDeleteAccount, setShowDeleteAccount] = useState(false);
+    const [deletingAccount, setDeletingAccount] = useState(false);
+    const [accountError, setAccountError] = useState('');
     const [uploadingImage, setUploadingImage] = useState(false);
     const fileInputRef = useRef(null);
 
@@ -31,23 +37,20 @@ export default function PersonnelProfile({ self = false }) {
 
     const { personnel, statusHistory, tasks, salaryPayments } = data;
     const workedHours = personnel.totalHoursWorkedLast30Days || 0;
+    const role = user?.role;
+    const isMasterRole = role === 'MASTER';
 
     const handleImageUpload = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-
-        if (file.size > 5 * 1024 * 1024) {
-            alert('File is too large. Max 5MB.');
-            return;
-        }
+        if (file.size > 5 * 1024 * 1024) { alert('File is too large. Max 5MB.'); return; }
 
         setUploadingImage(true);
         const body = new FormData();
         body.append('file', file);
-
         try {
             await api.post(`/personnel/${personnel.id}/picture`, body);
-            refetch();
+            await refetch();
         } catch (err) {
             alert(extractErrorMessage(err, 'Failed to upload picture'));
         } finally {
@@ -60,7 +63,7 @@ export default function PersonnelProfile({ self = false }) {
         if (!window.confirm('Remove your profile picture?')) return;
         try {
             await api.delete(`/personnel/${personnel.id}/picture`);
-            refetch();
+            await refetch();
         } catch (err) {
             alert(extractErrorMessage(err, 'Failed to delete picture'));
         }
@@ -69,14 +72,26 @@ export default function PersonnelProfile({ self = false }) {
     const viewPdf = async (salaryId) => {
         try {
             const res = await api.get(`/salaries/${salaryId}/receipt/pdf`, {
-                params: { preview: true },
-                responseType: 'blob',
+                params: { preview: true }, responseType: 'blob',
             });
             const blob = new Blob([res.data], { type: 'application/pdf' });
-            const pdfUrl = window.URL.createObjectURL(blob);
-            window.open(pdfUrl, '_blank');
+            window.open(window.URL.createObjectURL(blob), '_blank');
         } catch (err) {
             alert(extractErrorMessage(err, 'Failed to load PDF'));
+        }
+    };
+
+    const handleDeleteAccount = async () => {
+        setDeletingAccount(true);
+        setAccountError('');
+        try {
+            await api.delete('/users/me', { params: { confirmation: 'DELETE_MY_ACCOUNT' } });
+            await logout();
+            navigate('/login', { replace: true });
+        } catch (err) {
+            setAccountError(extractErrorMessage(err, 'Failed to delete account'));
+        } finally {
+            setDeletingAccount(false);
         }
     };
 
@@ -88,12 +103,10 @@ export default function PersonnelProfile({ self = false }) {
                 </Button>
             )}
 
-            {/* Profile Header Card */}
+            {/* Header card (unchanged) */}
             <div className="bg-white dark:bg-gray-950 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
                 <div className="p-6 sm:p-8">
                     <div className="flex flex-col sm:flex-row items-start gap-6">
-
-                        {/* Avatar & Upload */}
                         <div className="relative group shrink-0">
                             <div className="h-24 w-24 rounded-full bg-gradient-to-br from-primary-100 to-primary-200 dark:from-primary-900 dark:to-primary-800 flex items-center justify-center overflow-hidden ring-4 ring-white dark:ring-gray-950 shadow-sm">
                                 {personnel.profilePictureUrl ? (
@@ -104,8 +117,6 @@ export default function PersonnelProfile({ self = false }) {
                                     </span>
                                 )}
                             </div>
-
-                            {/* Hover Actions */}
                             <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                 <button onClick={() => fileInputRef.current?.click()} disabled={uploadingImage} className="p-2 text-white hover:text-primary-300 transition-colors" title="Upload new picture">
                                     <Camera className="h-5 w-5" />
@@ -119,7 +130,6 @@ export default function PersonnelProfile({ self = false }) {
                             <input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleImageUpload} />
                         </div>
 
-                        {/* Info */}
                         <div className="flex-1 w-full">
                             <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
                                 <div>
@@ -143,7 +153,6 @@ export default function PersonnelProfile({ self = false }) {
                                 </div>
                             </div>
 
-                            {/* Extended Details Grid */}
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-y-6 gap-x-4 mt-6 pt-6 border-t border-gray-100 dark:border-gray-800">
                                 <div>
                                     <p className="text-xs text-gray-500 dark:text-gray-400 uppercase font-semibold flex items-center gap-1"><Briefcase className="h-3 w-3" /> Department</p>
@@ -175,7 +184,6 @@ export default function PersonnelProfile({ self = false }) {
                                 </div>
                             </div>
 
-                            {/* Status Banners */}
                             {personnel.status === 'ON_LEAVE' && personnel.statusExpiration && (
                                 <div className="mt-6 p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg text-sm text-amber-900 dark:text-amber-200 flex items-center">
                                     <Clock className="h-4 w-4 mr-2" /> On leave until <strong className="ml-1">{formatDate(personnel.statusExpiration)}</strong>
@@ -192,18 +200,18 @@ export default function PersonnelProfile({ self = false }) {
                 </div>
             </div>
 
-            {/* Tabs Section */}
+            {/* Tabs section (unchanged) */}
             <div className="bg-white dark:bg-gray-950 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
                 <Tabs defaultValue="tasks">
                     <div className="px-6 pt-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/20">
                         <TabsList className="w-full justify-start bg-transparent p-0 h-auto gap-6">
-                            <TabsTrigger value="tasks" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 pb-3 pt-2 text-sm font-medium text-gray-500 data-[state=active]:text-primary-700 dark:text-gray-400 dark:data-[state=active]:text-primary-400">
+                            <TabsTrigger value="tasks" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 pb-3 pt-2 text-sm font-medium">
                                 <ClipboardList className="h-4 w-4 mr-2" /> Tasks ({tasks?.length || 0})
                             </TabsTrigger>
-                            <TabsTrigger value="salaries" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 pb-3 pt-2 text-sm font-medium text-gray-500 data-[state=active]:text-primary-700 dark:text-gray-400 dark:data-[state=active]:text-primary-400">
+                            <TabsTrigger value="salaries" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 pb-3 pt-2 text-sm font-medium">
                                 <Wallet className="h-4 w-4 mr-2" /> Salaries ({salaryPayments?.length || 0})
                             </TabsTrigger>
-                            <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 pb-3 pt-2 text-sm font-medium text-gray-500 data-[state=active]:text-primary-700 dark:text-gray-400 dark:data-[state=active]:text-primary-400">
+                            <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 pb-3 pt-2 text-sm font-medium">
                                 <Clock className="h-4 w-4 mr-2" /> Status History
                             </TabsTrigger>
                         </TabsList>
@@ -227,9 +235,7 @@ export default function PersonnelProfile({ self = false }) {
                                     <TableRow key={t.id}>
                                         <TableCell className="font-medium">{t.title}</TableCell>
                                         <TableCell className="text-sm">{formatDate(t.deadline)}</TableCell>
-                                        <TableCell className="text-sm">
-                                            {t.actualHours?.toFixed(1) || '0'} / {t.expectedHours || '—'} h
-                                        </TableCell>
+                                        <TableCell className="text-sm">{t.actualHours?.toFixed(1) || '0'} / {t.expectedHours || '—'} h</TableCell>
                                         <TableCell><TaskStatusBadge status={t.status} isValidated={t.isValidated} /></TableCell>
                                         <TableCell className="text-right text-sm text-gray-500">{formatDate(t.createdAt)}</TableCell>
                                     </TableRow>
@@ -296,11 +302,59 @@ export default function PersonnelProfile({ self = false }) {
                 </Tabs>
             </div>
 
+            {/* Self-delete account — MASTER or SUB_USER only (ADMIN self-delete disabled in UI) */}
+            {self && role !== 'ADMIN' && (
+                <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900 rounded-2xl p-6">
+                    <div className="flex items-start gap-3">
+                        <UserX className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+                        <div className="flex-1">
+                            <h3 className="font-bold text-red-900 dark:text-red-200">Delete Account</h3>
+                            <p className="text-sm text-red-800 dark:text-red-300 mt-1">
+                                {isMasterRole
+                                    ? 'This permanently deletes your farm and every user, record, and file associated with it.'
+                                    : 'This permanently deletes your account. Your historical records will be retained for audit.'}
+                                {' '}This action cannot be undone.
+                            </p>
+                            {accountError && (
+                                <div className="text-red-700 text-sm mt-2">{accountError}</div>
+                            )}
+                            <Button
+                                variant="destructive"
+                                className="mt-4"
+                                onClick={() => setShowDeleteAccount(true)}
+                            >
+                                <Trash2 className="h-4 w-4 mr-2" /> Delete My Account
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {showEdit && (
-                <PersonnelFormDialog open={showEdit} onClose={() => setShowEdit(false)} personnel={personnel} onSaved={() => { refetch(); setShowEdit(false); }} />
+                <PersonnelFormDialog open={showEdit} onClose={() => setShowEdit(false)}
+                                     personnel={personnel}
+                                     onSaved={() => { refetch(); setShowEdit(false); }} />
             )}
             {showStatus && (
-                <PersonnelStatusDialog open={showStatus} onClose={() => setShowStatus(false)} personnelId={personnel.id} currentStatus={personnel.status} onSaved={() => { refetch(); setShowStatus(false); }} />
+                <PersonnelStatusDialog open={showStatus} onClose={() => setShowStatus(false)}
+                                       personnelId={personnel.id} currentStatus={personnel.status}
+                                       onSaved={() => { refetch(); setShowStatus(false); }} />
+            )}
+            {showDeleteAccount && (
+                <ConfirmDialog
+                    open={showDeleteAccount}
+                    onClose={() => setShowDeleteAccount(false)}
+                    onConfirm={handleDeleteAccount}
+                    submitting={deletingAccount}
+                    title={isMasterRole ? 'Delete farm and account' : 'Delete account'}
+                    description={
+                        isMasterRole
+                            ? 'This will permanently delete your farm and every user, record, and file associated with it.'
+                            : 'This will permanently delete your account.'
+                    }
+                    confirmText="DELETE_MY_ACCOUNT"
+                    buttonLabel="Delete My Account"
+                />
             )}
         </div>
     );
