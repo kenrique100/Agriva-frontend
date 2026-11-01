@@ -1,10 +1,10 @@
-// src/pages/financials/Expenses.jsx
 import { useEffect, useRef, useState } from 'react';
 import { useFetch } from '@/hooks/useFetch.js';
 import api from '../../services/api';
 import {
     Plus, Edit, Trash2, FileText, X, CheckCircle2, AlertCircle,
-    MoreHorizontal, Eye, AlertTriangle, Wallet, Upload
+    MoreHorizontal, Eye, AlertTriangle, Wallet, Upload,
+    ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/utils/formatters.js';
 import { openProtectedFile } from '@/utils/files.js';
@@ -19,6 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 const CATEGORIES = ["SEEDS", "FERTILIZERS", "PESTICIDES", "ANIMAL_FEED", "LABOR_WAGES", "TRANSPORT", "UTILITIES", "EQUIPMENT_MAINTENANCE", "MISCELLANEOUS"];
 const ALLOWED_TYPES = ".pdf,.docx,.png,.jpeg,.jpg";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const PAGE_SIZE = 20;
 
 const initialFormState = {
     reason: '', qtyPurchased: 1, amountPaid: '', expectedAmount: '',
@@ -60,15 +61,34 @@ const buildPayload = (formData, transactionId) => {
 };
 
 export default function Expenses() {
-    const { data: response, loading, refetch } = useFetch('/expenses');
+    // ---- Cursor pagination ----
+    const [cursor, setCursor] = useState(null);
+    const [cursorHistory, setCursorHistory] = useState([]);
+    const pageNumber = cursorHistory.length + 1;
+
+    const cursorUrl = `/expenses/cursor?size=${PAGE_SIZE}` +
+        (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
+
+    const { data: response, loading, refetch } = useFetch(cursorUrl);
+
     const expenses = response?.content || [];
+    const hasNext = response?.hasNext === true;
+    const nextCursor = response?.nextCursor || null;
+
+    const refetchRef = useRef(refetch);
+    useEffect(() => { refetchRef.current = refetch; }, [refetch]);
+
+    // ---- Active investment side panel ----
     const { data: activeInvestment, refetch: refetchActiveInvestment } = useFetch('/investments/active');
+    const refetchActiveRef = useRef(refetchActiveInvestment);
+    useEffect(() => { refetchActiveRef.current = refetchActiveInvestment; }, [refetchActiveInvestment]);
 
     const hasActive = !!activeInvestment?.id;
     const remaining = Number(activeInvestment?.remainingAmount ?? 0);
     const activeExhausted = hasActive && remaining <= 0;
     const canRecordExpense = hasActive && !activeExhausted;
 
+    // ---- Modal / upload state ----
     const [showModal, setShowModal] = useState(false);
     const [showDetails, setShowDetails] = useState(null);
     const [editingId, setEditingId] = useState(null);
@@ -83,24 +103,62 @@ export default function Expenses() {
     const bulkInputRef = useRef(null);
     const pollTimersRef = useRef([]);
 
-    useEffect(() => { if (!showModal && fileInputRef.current) fileInputRef.current.value = ''; }, [showModal]);
-    useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(null), 5000); return () => clearTimeout(t); }, [flash]);
-    useEffect(() => () => { pollTimersRef.current.forEach(clearTimeout); pollTimersRef.current = []; }, []);
+    useEffect(() => {
+        if (!showModal && fileInputRef.current) fileInputRef.current.value = '';
+    }, [showModal]);
+
+    useEffect(() => {
+        if (!flash) return;
+        const t = setTimeout(() => setFlash(null), 5000);
+        return () => clearTimeout(t);
+    }, [flash]);
+
+    useEffect(() => () => {
+        pollTimersRef.current.forEach(clearTimeout);
+        pollTimersRef.current = [];
+    }, []);
+
+    const goNext = () => {
+        if (!hasNext || !nextCursor) return;
+        setCursorHistory(h => [...h, cursor]);
+        setCursor(nextCursor);
+    };
+
+    const goPrev = () => {
+        if (cursorHistory.length === 0) return;
+        const prev = cursorHistory[cursorHistory.length - 1];
+        setCursorHistory(h => h.slice(0, -1));
+        setCursor(prev);
+    };
+
+    const goFirstPage = () => {
+        setCursorHistory([]);
+        setCursor(null);
+    };
 
     const openCreateModal = () => {
-        setEditingId(null); setEditingTransactionId(null);
-        setFormData(initialFormState); setReceiptFile(null); setShowModal(true);
+        setEditingId(null);
+        setEditingTransactionId(null);
+        setFormData(initialFormState);
+        setReceiptFile(null);
+        setShowModal(true);
     };
 
     const openEditModal = (expense) => {
         setEditingId(expense.id);
         setEditingTransactionId(expense.transactionId ?? null);
         setFormData({
-            reason: expense.reason, qtyPurchased: expense.qtyPurchased, amountPaid: expense.amountPaid,
-            expectedAmount: expense.expectedAmount, receipt: expense.receipt || '',
-            category: expense.category, expenseDate: expense.expenseDate, currency: expense.currency || 'XAF',
+            reason: expense.reason,
+            qtyPurchased: expense.qtyPurchased,
+            amountPaid: expense.amountPaid,
+            expectedAmount: expense.expectedAmount,
+            receipt: expense.receipt || '',
+            category: expense.category,
+            expenseDate: expense.expenseDate,
+            currency: expense.currency || 'XAF',
         });
-        setReceiptFile(null); setShowModal(true);
+        setReceiptFile(null);
+        setShowModal(true);
     };
 
     const handleFileChange = (e) => {
@@ -108,16 +166,23 @@ export default function Expenses() {
         if (!file) { setReceiptFile(null); return; }
         if (file.size > MAX_FILE_SIZE) {
             setFlash({ type: 'error', text: `File is too large.` });
-            e.target.value = ''; setReceiptFile(null); return;
+            e.target.value = '';
+            setReceiptFile(null);
+            return;
         }
         setReceiptFile(file);
     };
 
+    // Same pattern as Incomes — piggybacks on the refetchRef so it always
+    // hits the CURRENT url (which after submit was reset to page 1).
     const scheduleRefetchPolling = (attempts = 8, intervalMs = 8000) => {
         let i = 0;
         const tick = () => {
-            refetch(); refetchActiveInvestment();
-            if (++i < attempts) pollTimersRef.current.push(setTimeout(tick, intervalMs));
+            refetchRef.current?.();
+            refetchActiveRef.current?.();
+            if (++i < attempts) {
+                pollTimersRef.current.push(setTimeout(tick, intervalMs));
+            }
         };
         pollTimersRef.current.push(setTimeout(tick, intervalMs));
     };
@@ -125,6 +190,7 @@ export default function Expenses() {
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (submitting || !canRecordExpense) return;
+
         let payload;
         try { payload = buildPayload(formData, editingTransactionId); }
         catch (ve) { setFlash({ type: 'error', text: ve.message }); return; }
@@ -143,14 +209,19 @@ export default function Expenses() {
             if (editingId) {
                 await api.put(`/expenses/${editingId}`, body);
                 setFlash({ type: 'success', text: 'Expense updated.' });
-                await refetch(); await refetchActiveInvestment();
+                refetchRef.current?.();
+                refetchActiveRef.current?.();
             } else {
                 await api.post('/expenses', body);
                 setFlash({ type: 'success', text: 'Expense submitted.' });
+                goFirstPage();
                 scheduleRefetchPolling();
             }
-            setShowModal(false); setFormData(initialFormState); setReceiptFile(null);
-            setEditingId(null); setEditingTransactionId(null);
+            setShowModal(false);
+            setFormData(initialFormState);
+            setReceiptFile(null);
+            setEditingId(null);
+            setEditingTransactionId(null);
         } catch (err) {
             setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to save expense.') });
         } finally {
@@ -168,6 +239,7 @@ export default function Expenses() {
             const res = await api.post('/expenses/bulk', body);
             const { totalRows, queued, failed } = res.data;
             setFlash({ type: 'success', text: `Uploaded: ${totalRows} rows. Queued: ${queued}, Failed: ${failed}.` });
+            goFirstPage();
             scheduleRefetchPolling();
         } catch (err) {
             setFlash({ type: 'error', text: extractErrorMessage(err, 'Bulk upload failed.') });
@@ -179,8 +251,17 @@ export default function Expenses() {
 
     const handleDelete = async (id) => {
         if (!window.confirm('Delete this expense?')) return;
-        try { await api.delete(`/expenses/${id}`); await refetch(); await refetchActiveInvestment(); }
-        catch (err) { setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to delete.') }); }
+        try {
+            await api.delete(`/expenses/${id}`);
+            if (expenses.length === 1 && cursor !== null) {
+                goPrev();
+            } else {
+                refetchRef.current?.();
+            }
+            refetchActiveRef.current?.();
+        } catch (err) {
+            setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to delete.') });
+        }
     };
 
     const overBudgetInForm = canRecordExpense && formData.amountPaid !== '' && Number(formData.amountPaid) > remaining;
@@ -200,7 +281,7 @@ export default function Expenses() {
                 </div>
             </div>
 
-            {/* Active investment banners */}
+            {/* Active investment banners (unchanged) */}
             {!hasActive && (
                 <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
                     <div className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><div><div className="font-semibold">No active investment</div><div className="mt-1">Go to <strong>Investments</strong> and activate one before recording expenses.</div></div></div>
@@ -225,7 +306,7 @@ export default function Expenses() {
                 </div>
             )}
 
-            {/* Details modal */}
+            {/* Details modal (unchanged) */}
             <Dialog open={!!showDetails} onOpenChange={(open) => !open && setShowDetails(null)}>
                 <DialogContent className="sm:max-w-[425px]">
                     <DialogHeader><DialogTitle>Expense Details</DialogTitle></DialogHeader>
@@ -238,30 +319,23 @@ export default function Expenses() {
                             <div><p className="text-muted-foreground text-xs uppercase font-semibold">Expected Amount</p><p className="font-medium">{formatCurrency(showDetails.expectedAmount, showDetails.currency)}</p></div>
                             <div><p className="text-muted-foreground text-xs uppercase font-semibold">Due Balance</p><p className={`font-medium ${Number(showDetails.dueBalance) > 0 ? 'text-amber-600' : 'text-green-600'}`}>{formatCurrency(showDetails.dueBalance, showDetails.currency)}</p></div>
                             <div><p className="text-muted-foreground text-xs uppercase font-semibold">Qty Purchased</p><p className="font-medium">{showDetails.qtyPurchased}</p></div>
-
-                            {/* Protected file — must be fetched with the bearer token */}
                             <div className="col-span-2">
                                 <p className="text-muted-foreground text-xs uppercase font-semibold">Receipt</p>
                                 {showDetails.receipt ? (
-                                    <button
-                                        type="button"
-                                        onClick={() => openProtectedFile(showDetails.receipt)}
-                                        className="text-blue-600 hover:underline flex items-center mt-1"
-                                    >
+                                    <button type="button" onClick={() => openProtectedFile(showDetails.receipt)} className="text-blue-600 hover:underline flex items-center mt-1">
                                         <FileText className="w-4 h-4 mr-1" /> View Receipt
                                     </button>
                                 ) : (
                                     <p className="text-gray-400 italic">None</p>
                                 )}
                             </div>
-
                             <div className="col-span-2 border-t pt-4 mt-2"><p className="text-muted-foreground text-xs">Added by {showDetails.createdByUsername || 'Unknown'} on {formatDate(showDetails.createdAt)}</p></div>
                         </div>
                     )}
                 </DialogContent>
             </Dialog>
 
-            {/* Create/Edit modal */}
+            {/* Create / Edit modal (unchanged) */}
             <Dialog open={showModal} onOpenChange={(open) => { if (!submitting) setShowModal(open); }}>
                 <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                     <DialogHeader><DialogTitle>{editingId ? 'Edit Expense' : 'Add New Expense'}</DialogTitle></DialogHeader>
@@ -308,6 +382,7 @@ export default function Expenses() {
                 </DialogContent>
             </Dialog>
 
+            {/* Table */}
             <div className="rounded-md border bg-white shadow-sm overflow-x-auto">
                 <Table>
                     <TableHeader>
@@ -324,7 +399,9 @@ export default function Expenses() {
                         {loading ? (
                             <TableRow><TableCell colSpan={6} className="text-center py-8">Loading...</TableCell></TableRow>
                         ) : expenses.length === 0 ? (
-                            <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No records found</TableCell></TableRow>
+                            <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                                {cursor ? 'No records on this page' : 'No records found'}
+                            </TableCell></TableRow>
                         ) : (
                             expenses.map(exp => (
                                 <TableRow key={exp.id} className="cursor-pointer hover:bg-gray-50" onClick={() => setShowDetails(exp)}>
@@ -361,6 +438,34 @@ export default function Expenses() {
                         )}
                     </TableBody>
                 </Table>
+            </div>
+
+            {/* Pagination controls */}
+            <div className="flex items-center justify-between">
+                <p className="text-sm text-muted-foreground">
+                    Page <span className="font-semibold text-foreground">{pageNumber}</span>
+                    {expenses.length > 0 && (
+                        <> · showing <span className="font-semibold text-foreground">{expenses.length}</span> record{expenses.length === 1 ? '' : 's'}</>
+                    )}
+                </p>
+                <div className="flex items-center gap-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={goPrev}
+                        disabled={cursorHistory.length === 0 || loading}
+                    >
+                        <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={goNext}
+                        disabled={!hasNext || loading}
+                    >
+                        Next <ChevronRight className="h-4 w-4 ml-1" />
+                    </Button>
+                </div>
             </div>
         </div>
     );
