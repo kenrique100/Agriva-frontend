@@ -5,7 +5,8 @@ import { useTheme } from '../context/ThemeContext';
 import {
     LayoutDashboard, ArrowRightLeft, Users, Building2, LogOut, Menu, X,
     ChevronDown, ChevronRight, TrendingUp, TrendingDown, Briefcase,
-    FileSpreadsheet, UserCog, ClipboardList, Wallet, Sun, Moon, Monitor, Sprout, Map, BookOpen
+    FileSpreadsheet, UserCog, ClipboardList, Wallet, Sun, Moon, Monitor,
+    Sprout, Map, BookOpen, Settings as SettingsIcon
 } from 'lucide-react';
 import agrivaEmblem from '../assets/agriva_emblem.png';
 
@@ -230,7 +231,16 @@ export default function DashboardLayout() {
                     )}
                 </nav>
 
+                {/* Account section — Settings + Logout */}
                 <div className="p-4 border-t border-gray-200 dark:border-gray-800">
+                    <Link to="/settings" onClick={handleNavClick}
+                          className={`w-full flex items-center px-4 py-2 text-sm font-medium rounded-lg mb-2 transition-colors ${
+                              isActive('/settings')
+                                  ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400'
+                                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                          }`}>
+                        <SettingsIcon className="mr-3 h-5 w-5" /> Settings
+                    </Link>
                     <button onClick={logout} className="w-full flex items-center px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors">
                         <LogOut className="mr-3 h-5 w-5" /> Logout
                     </button>

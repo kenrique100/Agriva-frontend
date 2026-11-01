@@ -1,30 +1,40 @@
 import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api, {
     persistSession,
     clearPersistedSession,
+    setAuthFailureHandler,
     TOKEN_KEY,
     REFRESH_KEY,
     USER_KEY,
 } from '../services/api';
 
 const AuthContext = createContext(null);
-
 const EMPTY_USER = null;
 
 const mergeProfile = (profile, stored) => ({
-    userId:             profile.userId ?? stored.userId,
-    email:              profile.email ?? stored.email,
-    username:           profile.username ?? stored.username,
-    role:               profile.role ?? stored.role,
-    farmId:             profile.farmId ?? stored.farmId,
-    farmName:           profile.farmName ?? stored.farmName ?? null,
-    preferredCurrency:  profile.preferredCurrency ?? stored.preferredCurrency ?? 'XAF',
+    userId:            profile.userId ?? stored.userId,
+    email:             profile.email ?? stored.email,
+    username:          profile.username ?? stored.username,
+    role:              profile.role ?? stored.role,
+    farmId:            profile.farmId ?? stored.farmId,
+    farmName:          profile.farmName ?? stored.farmName ?? null,
+    preferredCurrency: profile.preferredCurrency ?? stored.preferredCurrency ?? 'XAF',
 });
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(EMPTY_USER);
     const [loading, setLoading] = useState(true);
     const bootstrapRan = useRef(false);
+    const navigate = useNavigate();
+
+    // Wire 401-refresh failure → clear + navigate (audit B4)
+    useEffect(() => {
+        setAuthFailureHandler(() => {
+            setUser(null);
+            navigate('/login', { replace: true });
+        });
+    }, [navigate]);
 
     const writeUser = useCallback((next) => {
         setUser(next);
@@ -39,18 +49,13 @@ export const AuthProvider = ({ children }) => {
         (async () => {
             const token   = localStorage.getItem(TOKEN_KEY);
             const refresh = localStorage.getItem(REFRESH_KEY);
-
-            if (!token || !refresh) {
-                setLoading(false);
-                return;
-            }
+            if (!token || !refresh) { setLoading(false); return; }
 
             let stored = {};
             try { stored = JSON.parse(localStorage.getItem(USER_KEY) || '{}'); }
             catch { stored = {}; }
 
             try {
-                // /users/me returns AuthenticatedUserInfo (no currency/farmName)
                 const { data } = await api.get('/users/me');
                 writeUser(mergeProfile(data, stored));
             } catch {
@@ -62,7 +67,6 @@ export const AuthProvider = ({ children }) => {
         })();
     }, [writeUser]);
 
-    /** Normal login flow. */
     const login = async (emailOrUsername, password) => {
         const { data } = await api.post('/users/login', { emailOrUsername, password });
         const stored = persistSession(data);
@@ -70,10 +74,6 @@ export const AuthProvider = ({ children }) => {
         return stored;
     };
 
-    /**
-     * Adopt an already-obtained session (e.g. right after /register/master).
-     * Avoids an extra /login round-trip.
-     */
     const adoptSession = (auth) => {
         const stored = persistSession(auth);
         setUser(stored);
@@ -81,15 +81,12 @@ export const AuthProvider = ({ children }) => {
     };
 
     const logout = async () => {
-        try { await api.post('/users/logout'); }
-        catch { /* best-effort: server may be down */ }
-        finally {
-            clearPersistedSession();
-            setUser(null);
-        }
+        // Best-effort: let the server revoke first, THEN clear local state.
+        try { await api.post('/users/logout'); } catch { /* server may be down */ }
+        clearPersistedSession();
+        setUser(null);
     };
 
-    /** Re-fetch identity — useful after PUT /users/me or role changes. */
     const refreshUser = async () => {
         try {
             const { data } = await api.get('/users/me');

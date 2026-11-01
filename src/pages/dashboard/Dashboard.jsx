@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
-    PieChart, Pie, Cell, BarChart, Bar
+    PieChart, Pie, Cell, ComposedChart, Bar, Line, Legend
 } from 'recharts';
 import { formatCurrency, formatDate } from '@/utils/formatters.js';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,6 +50,7 @@ export default function Dashboard() {
 
         const incTotal = Number(dashboardData.farm?.totalIncome || 0);
         const expTotal = Number(dashboardData.farm?.totalExpense || 0);
+        // SUB_USER receives null from backend — fall back to 0 for display only.
         const invTotal = Number(dashboardData.farm?.totalInvestment || 0);
         const difference = incTotal - expTotal;
 
@@ -111,7 +112,7 @@ export default function Dashboard() {
 
     const totalFarms = farmsRes?.totalFarms ?? farmsRes?.farms?.length ?? 0;
     const totalUsers = Array.isArray(usersRes) ? usersRes.length : 0;
-    const gridCols = isAdmin ? "lg:grid-cols-4 xl:grid-cols-6" : "lg:grid-cols-5";
+    const gridCols = isAdmin ? "lg:grid-cols-4 xl:grid-cols-6" : (isMaster ? "lg:grid-cols-5" : "lg:grid-cols-3");
 
     return (
         <div className="space-y-8 max-w-[1600px] mx-auto pb-10">
@@ -198,6 +199,7 @@ export default function Dashboard() {
                         </Card>
                     </>
                 )}
+
                 <Card className="border-0 shadow-sm bg-white">
                     <CardContent className="p-5">
                         <div className="flex justify-between items-start">
@@ -211,6 +213,7 @@ export default function Dashboard() {
                         </div>
                     </CardContent>
                 </Card>
+
                 <Card className="border-0 shadow-sm bg-white">
                     <CardContent className="p-5">
                         <div className="flex justify-between items-start">
@@ -224,49 +227,61 @@ export default function Dashboard() {
                         </div>
                     </CardContent>
                 </Card>
-                <Card className="border-0 shadow-sm bg-white">
-                    <CardContent className="p-5">
-                        <div className="flex justify-between items-start">
-                            <div>
-                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Investment</p>
-                                <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(totalInvestment, workingCurrency)}</h3>
+
+                {/* Total Investment — MASTER/ADMIN only (backend returns null to SUB_USER) */}
+                {isMaster && (
+                    <Card className="border-0 shadow-sm bg-white">
+                        <CardContent className="p-5">
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Investment</p>
+                                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(totalInvestment, workingCurrency)}</h3>
+                                </div>
+                                <div className="h-10 w-10 bg-indigo-50 rounded-xl flex items-center justify-center">
+                                    <Wallet className="h-5 w-5 text-indigo-600" />
+                                </div>
                             </div>
-                            <div className="h-10 w-10 bg-indigo-50 rounded-xl flex items-center justify-center">
-                                <Wallet className="h-5 w-5 text-indigo-600" />
+                        </CardContent>
+                    </Card>
+                )}
+
+                {/* Net Gain — MASTER/ADMIN only */}
+                {isMaster && (
+                    <Card className={`border-0 shadow-sm bg-white ${netGain > 0 ? 'bg-gradient-to-br from-emerald-50' : ''}`}>
+                        <CardContent className="p-5">
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Net Gain</p>
+                                    <h3 className={`text-2xl font-bold ${netGain > 0 ? 'text-emerald-600' : 'text-gray-400'}`}>
+                                        {formatCurrency(netGain, workingCurrency)}
+                                    </h3>
+                                </div>
+                                <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${netGain > 0 ? 'bg-emerald-100' : 'bg-gray-100'}`}>
+                                    <TrendingUp className={`h-5 w-5 ${netGain > 0 ? 'text-emerald-600' : 'text-gray-400'}`} />
+                                </div>
                             </div>
-                        </div>
-                    </CardContent>
-                </Card>
-                <Card className={`border-0 shadow-sm bg-white ${netGain > 0 ? 'bg-gradient-to-br from-emerald-50' : ''}`}>
-                    <CardContent className="p-5">
-                        <div className="flex justify-between items-start">
-                            <div>
-                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Net Gain</p>
-                                <h3 className={`text-2xl font-bold ${netGain > 0 ? 'text-emerald-600' : 'text-gray-400'}`}>
-                                    {formatCurrency(netGain, workingCurrency)}
-                                </h3>
+                        </CardContent>
+                    </Card>
+                )}
+
+                {/* Net Loss — MASTER/ADMIN only */}
+                {isMaster && (
+                    <Card className={`border-0 shadow-sm bg-white ${netLoss > 0 ? 'bg-gradient-to-br from-red-50' : ''}`}>
+                        <CardContent className="p-5">
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Net Loss</p>
+                                    <h3 className={`text-2xl font-bold ${netLoss > 0 ? 'text-red-600' : 'text-gray-400'}`}>
+                                        {formatCurrency(netLoss, workingCurrency)}
+                                    </h3>
+                                </div>
+                                <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${netLoss > 0 ? 'bg-red-100' : 'bg-gray-100'}`}>
+                                    <TrendingDown className={`h-5 w-5 ${netLoss > 0 ? 'text-red-600' : 'text-gray-400'}`} />
+                                </div>
                             </div>
-                            <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${netGain > 0 ? 'bg-emerald-100' : 'bg-gray-100'}`}>
-                                <TrendingUp className={`h-5 w-5 ${netGain > 0 ? 'text-emerald-600' : 'text-gray-400'}`} />
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-                <Card className={`border-0 shadow-sm bg-white ${netLoss > 0 ? 'bg-gradient-to-br from-red-50' : ''}`}>
-                    <CardContent className="p-5">
-                        <div className="flex justify-between items-start">
-                            <div>
-                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Net Loss</p>
-                                <h3 className={`text-2xl font-bold ${netLoss > 0 ? 'text-red-600' : 'text-gray-400'}`}>
-                                    {formatCurrency(netLoss, workingCurrency)}
-                                </h3>
-                            </div>
-                            <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${netLoss > 0 ? 'bg-red-100' : 'bg-gray-100'}`}>
-                                <TrendingDown className={`h-5 w-5 ${netLoss > 0 ? 'text-red-600' : 'text-gray-400'}`} />
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
+                        </CardContent>
+                    </Card>
+                )}
             </div>
 
             {/* Charts */}
@@ -343,7 +358,7 @@ export default function Dashboard() {
                 </Card>
             </div>
 
-            {/* Productivity — MASTER: all users; SUB_USER: only theirs */}
+            {/* Productivity — actual vs expected bars + % line */}
             <Card className="border-0 shadow-sm">
                 <CardHeader>
                     <CardTitle className="text-lg font-bold text-gray-800">
@@ -355,19 +370,33 @@ export default function Dashboard() {
                         <div className="text-center py-12 text-sm text-muted-foreground">No productivity data yet</div>
                     ) : (
                         <>
-                            <div className="h-[300px]">
+                            <div className="h-[320px]">
                                 <ResponsiveContainer width="100%" height="100%">
-                                    <BarChart data={productivity} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                                    <ComposedChart data={productivity} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                                         <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#f1f5f9" />
                                         <XAxis dataKey="name" axisLine={false} tickLine={false}
                                                tick={{ fill: '#64748b', fontSize: 12 }} />
-                                        <YAxis axisLine={false} tickLine={false}
+                                        <YAxis yAxisId="left" axisLine={false} tickLine={false}
+                                               tick={{ fill: '#64748b', fontSize: 12 }}
+                                               label={{ value: 'Hours', angle: -90, position: 'insideLeft', style: { fontSize: 11, fill: '#64748b' } }} />
+                                        <YAxis yAxisId="right" orientation="right" domain={[0, 120]} unit="%"
+                                               axisLine={false} tickLine={false}
                                                tick={{ fill: '#64748b', fontSize: 12 }} />
                                         <RechartsTooltip
-                                            formatter={(value) => [`${Number(value).toFixed(1)} h`, 'Hours worked']}
-                                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
-                                        <Bar dataKey="totalHoursWorked" fill="#10b981" radius={[6, 6, 0, 0]} />
-                                    </BarChart>
+                                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                                            formatter={(value, name) => {
+                                                if (name === 'Actual (h)' || name === 'Expected (h)') {
+                                                    return [`${Number(value).toFixed(1)} h`, name];
+                                                }
+                                                return [`${Number(value).toFixed(0)} %`, name];
+                                            }}
+                                        />
+                                        <Legend wrapperStyle={{ fontSize: 12 }} />
+                                        <Bar yAxisId="left" dataKey="totalHoursWorked" name="Actual (h)" fill="#10b981" radius={[6, 6, 0, 0]} />
+                                        <Bar yAxisId="left" dataKey="expectedHours" name="Expected (h)" fill="#cbd5e1" radius={[6, 6, 0, 0]} />
+                                        <Line yAxisId="right" type="monotone" dataKey="productivityPercentage" name="Productivity %"
+                                              stroke="#6366f1" strokeWidth={2.5} dot={{ r: 4 }} />
+                                    </ComposedChart>
                                 </ResponsiveContainer>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">

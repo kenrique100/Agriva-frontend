@@ -18,6 +18,7 @@ import AdminFarms from '../pages/admin/AdminFarms';
 import Templates from '../pages/templates/Templates';
 import TermsOfService from '../pages/legal/TermsOfService';
 import DataNotice from '../pages/legal/DataNotice';
+import Settings from '../pages/settings/Settings';           // ← NEW
 
 // Personnel / Tasks / Salaries
 import PersonnelList from '../pages/personnel/PersonnelList';
@@ -61,6 +62,9 @@ export default function AppRoutes() {
                 { path: '/incomes', element: <Incomes /> },
                 { path: '/expenses', element: <Expenses /> },
                 { path: '/investments', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><Investments /></ProtectedRoute> },
+
+                // Settings — every authenticated role
+                { path: '/settings', element: <Settings /> },
 
                 // Personnel / Tasks / Salaries
                 { path: '/personnel', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><PersonnelList /></ProtectedRoute> },

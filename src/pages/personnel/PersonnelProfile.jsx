@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import PersonnelStatusBadge from '@/components/personnel/PersonnelStatusBadge';
 import TaskStatusBadge from '@/components/personnel/TaskStatusBadge';
 import SalaryStatusBadge from '@/components/personnel/SalaryStatusBadge';
+import ProtectedImage from '@/components/personnel/ProtectedImage';
 import PersonnelStatusDialog from './PersonnelStatusDialog';
 import PersonnelFormDialog from './PersonnelFormDialog';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
@@ -103,19 +104,22 @@ export default function PersonnelProfile({ self = false }) {
                 </Button>
             )}
 
-            {/* Header card (unchanged) */}
             <div className="bg-white dark:bg-gray-950 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
                 <div className="p-6 sm:p-8">
                     <div className="flex flex-col sm:flex-row items-start gap-6">
                         <div className="relative group shrink-0">
                             <div className="h-24 w-24 rounded-full bg-gradient-to-br from-primary-100 to-primary-200 dark:from-primary-900 dark:to-primary-800 flex items-center justify-center overflow-hidden ring-4 ring-white dark:ring-gray-950 shadow-sm">
-                                {personnel.profilePictureUrl ? (
-                                    <img src={personnel.profilePictureUrl} alt={personnel.name} className="h-full w-full object-cover" />
-                                ) : (
-                                    <span className="text-3xl font-bold text-primary-700 dark:text-primary-300">
-                                        {personnel.name?.charAt(0).toUpperCase()}
-                                    </span>
-                                )}
+                                {/* ProtectedImage fetches with the JWT and uses a blob: URL */}
+                                <ProtectedImage
+                                    src={personnel.profilePictureUrl}
+                                    alt={personnel.name}
+                                    className="h-full w-full object-cover"
+                                    fallback={
+                                        <span className="text-3xl font-bold text-primary-700 dark:text-primary-300">
+                                            {personnel.name?.charAt(0).toUpperCase()}
+                                        </span>
+                                    }
+                                />
                             </div>
                             <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                 <button onClick={() => fileInputRef.current?.click()} disabled={uploadingImage} className="p-2 text-white hover:text-primary-300 transition-colors" title="Upload new picture">
@@ -200,7 +204,6 @@ export default function PersonnelProfile({ self = false }) {
                 </div>
             </div>
 
-            {/* Tabs section (unchanged) */}
             <div className="bg-white dark:bg-gray-950 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
                 <Tabs defaultValue="tasks">
                     <div className="px-6 pt-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/20">
@@ -302,7 +305,6 @@ export default function PersonnelProfile({ self = false }) {
                 </Tabs>
             </div>
 
-            {/* Self-delete account — MASTER or SUB_USER only (ADMIN self-delete disabled in UI) */}
             {self && role !== 'ADMIN' && (
                 <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900 rounded-2xl p-6">
                     <div className="flex items-start gap-3">
