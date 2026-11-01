@@ -3,7 +3,7 @@ import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
-    LayoutDashboard, ArrowRightLeft, Users, Building2, LogOut, Menu, X,
+    LayoutDashboard, ArrowRightLeft, Users, User, Building2, LogOut, Menu, X,
     ChevronDown, ChevronRight, TrendingUp, TrendingDown, Briefcase,
     FileSpreadsheet, UserCog, ClipboardList, Wallet, Sun, Moon, Monitor,
     Sprout, Map, BookOpen, Settings as SettingsIcon
@@ -36,9 +36,13 @@ export default function DashboardLayout() {
     const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
     const isAdmin  = user?.role === 'ADMIN';
     const isSubUser = user?.role === 'SUB_USER';
+    // MASTER and SUB_USER both have a personnel record → can view "My Profile".
+    // ADMIN has no personnel record → "My Profile" is hidden.
+    const hasOwnProfile = user?.role === 'MASTER' || user?.role === 'SUB_USER';
 
     const handleNavClick = () => setIsMobileMenuOpen(false);
     const isActive = (prefix) => location.pathname === prefix || location.pathname.startsWith(prefix + '/');
+    const isExactActive = (path) => location.pathname === path;
 
     return (
         <div className="flex h-screen bg-gray-50 dark:bg-gray-900 overflow-hidden transition-colors duration-200">
@@ -169,12 +173,22 @@ export default function DashboardLayout() {
                             </div>
                             {isPersonnelOpen && (
                                 <div className="mt-1 ml-4 pl-4 border-l border-gray-200 dark:border-gray-800 space-y-1">
-                                    <Link to={isMaster ? '/personnel' : '/personnel/me'} onClick={handleNavClick}
-                                          className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
-                                              isActive('/personnel') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
-                                          }`}>
-                                        <Users className="mr-2 h-4 w-4" /> {isMaster ? 'All Personnel' : 'My Profile'}
-                                    </Link>
+                                    {isMaster && (
+                                        <Link to="/personnel" onClick={handleNavClick}
+                                              className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
+                                                  isExactActive('/personnel') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                              }`}>
+                                            <Users className="mr-2 h-4 w-4" /> All Personnel
+                                        </Link>
+                                    )}
+                                    {hasOwnProfile && (
+                                        <Link to="/personnel/me" onClick={handleNavClick}
+                                              className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
+                                                  isExactActive('/personnel/me') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                              }`}>
+                                            <User className="mr-2 h-4 w-4" /> My Profile
+                                        </Link>
+                                    )}
                                     <Link to="/tasks" onClick={handleNavClick}
                                           className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
                                               isActive('/tasks') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
