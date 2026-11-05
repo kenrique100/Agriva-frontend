@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import api from '@/services/api';
 import { extractErrorMessage } from '@/utils/formatters';
 import { SOIL_TYPES } from '@/utils/soilTypes';
@@ -6,24 +6,45 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export default function CreateFieldDialog({ open, onClose, onSaved }) {
+export default function CreateFieldDialog({ open, onClose, onSaved, field }) {
     const [form, setForm] = useState({ name: '', sizeHectares: '', soilType: '' });
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
+
+    useEffect(() => {
+        if (open) {
+            if (field) {
+                setForm({
+                    name: field.name,
+                    sizeHectares: field.sizeHectares || '',
+                    soilType: field.soilType || '',
+                });
+            } else {
+                setForm({ name: '', sizeHectares: '', soilType: '' });
+            }
+            setError('');
+        }
+    }, [open, field]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setSubmitting(true);
         setError('');
         try {
-            await api.post('/crops/fields', {
+            const payload = {
                 name: form.name,
                 sizeHectares: form.sizeHectares ? parseFloat(form.sizeHectares) : null,
                 soilType: form.soilType || null,
-            });
+            };
+
+            if (field) {
+                await api.put(`/crops/fields/${field.id}`, payload);
+            } else {
+                await api.post('/crops/fields', payload);
+            }
             onSaved();
         } catch (err) {
-            setError(extractErrorMessage(err, 'Failed to create field'));
+            setError(extractErrorMessage(err, `Failed to ${field ? 'update' : 'create'} field`));
         } finally {
             setSubmitting(false);
         }
@@ -32,7 +53,9 @@ export default function CreateFieldDialog({ open, onClose, onSaved }) {
     return (
         <Dialog open={open} onOpenChange={(o) => !submitting && !o && onClose()}>
             <DialogContent className="sm:max-w-[400px]">
-                <DialogHeader><DialogTitle>Add New Field</DialogTitle></DialogHeader>
+                <DialogHeader>
+                    <DialogTitle>{field ? 'Edit Field' : 'Add New Field'}</DialogTitle>
+                </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4 pt-4">
                     {error && <div className="text-red-600 text-sm bg-red-50 p-2 rounded">{error}</div>}
 

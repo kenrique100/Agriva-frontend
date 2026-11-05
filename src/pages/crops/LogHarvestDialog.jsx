@@ -1,29 +1,51 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import api from '@/services/api';
 import { extractErrorMessage } from '@/utils/formatters';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export default function LogHarvestDialog({ open, onClose, cycleId, onSaved }) {
+export default function LogHarvestDialog({ open, onClose, cycleId, onSaved, harvest }) {
     const [form, setForm] = useState({ harvestDate: new Date().toISOString().split('T')[0], quantity: '', unit: 'KG', qualityGrade: '' });
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
+
+    useEffect(() => {
+        if (open) {
+            if (harvest) {
+                setForm({
+                    harvestDate: harvest.harvestDate,
+                    quantity: harvest.quantity,
+                    unit: harvest.unit,
+                    qualityGrade: harvest.qualityGrade || '',
+                });
+            } else {
+                setForm({ harvestDate: new Date().toISOString().split('T')[0], quantity: '', unit: 'KG', qualityGrade: '' });
+            }
+            setError('');
+        }
+    }, [open, harvest]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setSubmitting(true);
         setError('');
         try {
-            await api.post(`/crops/cycles/${cycleId}/harvest`, {
+            const payload = {
                 harvestDate: form.harvestDate,
                 quantity: parseFloat(form.quantity),
                 unit: form.unit,
                 qualityGrade: form.qualityGrade || null,
-            });
+            };
+
+            if (harvest) {
+                await api.put(`/crops/cycles/${cycleId}/harvests/${harvest.id}`, payload);
+            } else {
+                await api.post(`/crops/cycles/${cycleId}/harvest`, payload);
+            }
             onSaved();
         } catch (err) {
-            setError(extractErrorMessage(err, 'Failed to log harvest'));
+            setError(extractErrorMessage(err, `Failed to ${harvest ? 'update' : 'log'} harvest`));
         } finally {
             setSubmitting(false);
         }
@@ -32,7 +54,9 @@ export default function LogHarvestDialog({ open, onClose, cycleId, onSaved }) {
     return (
         <Dialog open={open} onOpenChange={(o) => !submitting && !o && onClose()}>
             <DialogContent className="sm:max-w-[400px]">
-                <DialogHeader><DialogTitle>Record Harvest</DialogTitle></DialogHeader>
+                <DialogHeader>
+                    <DialogTitle>{harvest ? 'Edit Harvest' : 'Record Harvest'}</DialogTitle>
+                </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4 pt-4">
                     {error && <div className="text-red-600 text-sm bg-red-50 p-2 rounded">{error}</div>}
 
@@ -64,7 +88,7 @@ export default function LogHarvestDialog({ open, onClose, cycleId, onSaved }) {
 
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>Cancel</Button>
-                        <Button type="submit" disabled={submitting}>{submitting ? 'Saving…' : 'Record Harvest'}</Button>
+                        <Button type="submit" disabled={submitting}>{submitting ? 'Saving…' : 'Save'}</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
