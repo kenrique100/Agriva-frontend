@@ -2,20 +2,29 @@ import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useFeatureFlags } from '../context/FeatureFlagContext';
 import {
     LayoutDashboard, ArrowRightLeft, Users, User, Building2, LogOut, Menu, X,
     ChevronDown, ChevronRight, TrendingUp, TrendingDown, Briefcase,
     FileSpreadsheet, UserCog, ClipboardList, Wallet, Sun, Moon, Monitor,
-    Sprout, Map, BookOpen, Settings as SettingsIcon
+    Sprout, Map, BookOpen, Settings as SettingsIcon,
+    Wheat, Package, Calculator, FlaskConical, Warehouse, Utensils, Upload,
+    Fish, Waves, Egg, Home,
 } from 'lucide-react';
 import agrivaEmblem from '../assets/agriva_emblem.png';
 
 export default function DashboardLayout() {
     const { user, logout } = useAuth();
     const { theme, setTheme } = useTheme();
+    const { isEnabled } = useFeatureFlags();
     const location = useLocation();
 
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+    const [isFeedingOpen, setIsFeedingOpen] = useState(false);
+    const [isFisheryOpen, setIsFisheryOpen] = useState(false);
+    const [isPoultryOpen, setIsPoultryOpen] = useState(false);
+
     const [isTransactionsOpen, setIsTransactionsOpen] = useState(false);
     const [isPersonnelOpen, setIsPersonnelOpen] = useState(false);
     const [isCropsOpen, setIsCropsOpen] = useState(false);
@@ -31,14 +40,25 @@ export default function DashboardLayout() {
         if (location.pathname.startsWith('/crops')) {
             setIsCropsOpen(true);
         }
+        if (location.pathname.startsWith('/feeding')) {
+            setIsFeedingOpen(true);
+        }
+        if (location.pathname.startsWith('/fishery')) {
+            setIsFisheryOpen(true);
+        }
+        if (location.pathname.startsWith('/poultry')) {
+            setIsPoultryOpen(true);
+        }
     }, [location.pathname]);
 
     const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
     const isAdmin  = user?.role === 'ADMIN';
     const isSubUser = user?.role === 'SUB_USER';
-    // MASTER and SUB_USER both have a personnel record → can view "My Profile".
-    // ADMIN has no personnel record → "My Profile" is hidden.
     const hasOwnProfile = user?.role === 'MASTER' || user?.role === 'SUB_USER';
+
+    const feedingEnabled = isEnabled('feeding');
+    const fisheryEnabled = isEnabled('fishery');
+    const poultryEnabled = isEnabled('poultry');
 
     const handleNavClick = () => setIsMobileMenuOpen(false);
     const isActive = (prefix) => location.pathname === prefix || location.pathname.startsWith(prefix + '/');
@@ -75,7 +95,133 @@ export default function DashboardLayout() {
                         <LayoutDashboard className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" /> Dashboard
                     </Link>
 
-                    {/* Crop Management Dropdown */}
+                    {feedingEnabled && (
+                        <div>
+                            <div className={`w-full flex items-center justify-between text-sm font-medium rounded-lg transition-colors ${
+                                isActive('/feeding')
+                                    ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400'
+                                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                            }`}>
+                                <Link to="/feeding/ingredients" onClick={handleNavClick} className="flex-1 flex items-center px-4 py-2.5">
+                                    <Wheat className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" /> Feed Management
+                                </Link>
+                                <button onClick={(e) => { e.preventDefault(); setIsFeedingOpen(!isFeedingOpen); }}
+                                        className="p-2 mr-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+                                    {isFeedingOpen ? <ChevronDown className="h-4 w-4 text-gray-500" /> : <ChevronRight className="h-4 w-4 text-gray-500" />}
+                                </button>
+                            </div>
+                            {isFeedingOpen && (
+                                <div className="mt-1 ml-4 pl-4 border-l border-gray-200 dark:border-gray-800 space-y-1">
+                                    {isEnabled('feeding', 'ingredients') && (
+                                        <Link to="/feeding/ingredients" onClick={handleNavClick}
+                                              className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
+                                                  isActive('/feeding/ingredients') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                              }`}>
+                                            <Package className="mr-2 h-4 w-4" /> Ingredients
+                                        </Link>
+                                    )}
+                                    {isEnabled('feeding', 'forecast') && (
+                                        <Link to="/feeding/forecasts" onClick={handleNavClick}
+                                              className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
+                                                  isActive('/feeding/forecasts') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                              }`}>
+                                            <Calculator className="mr-2 h-4 w-4" /> Forecasts
+                                        </Link>
+                                    )}
+                                    {isEnabled('feeding', 'formulation') && (
+                                        <Link to="/feeding/formulations" onClick={handleNavClick}
+                                              className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
+                                                  isActive('/feeding/formulations') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                              }`}>
+                                            <FlaskConical className="mr-2 h-4 w-4" /> Formulations
+                                        </Link>
+                                    )}
+                                    {isEnabled('feeding', 'production') && (
+                                        <Link to="/feeding/productions" onClick={handleNavClick}
+                                              className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
+                                                  isActive('/feeding/productions') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                              }`}>
+                                            <Warehouse className="mr-2 h-4 w-4" /> Productions &amp; Store
+                                        </Link>
+                                    )}
+                                    {isEnabled('feeding', 'consumption') && (
+                                        <Link to="/feeding/feedings" onClick={handleNavClick}
+                                              className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
+                                                  isActive('/feeding/feedings') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                              }`}>
+                                            <Utensils className="mr-2 h-4 w-4" /> Feedings
+                                        </Link>
+                                    )}
+                                    {isEnabled('feeding', 'bulk') && (
+                                        <Link to="/feeding/bulk" onClick={handleNavClick}
+                                              className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
+                                                  isActive('/feeding/bulk') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                              }`}>
+                                            <Upload className="mr-2 h-4 w-4" /> Bulk Uploads
+                                        </Link>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {fisheryEnabled && (
+                        <div>
+                            <div className={`w-full flex items-center justify-between text-sm font-medium rounded-lg transition-colors ${
+                                isActive('/fishery')
+                                    ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400'
+                                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                            }`}>
+                                <Link to="/fishery/ponds" onClick={handleNavClick} className="flex-1 flex items-center px-4 py-2.5">
+                                    <Fish className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" /> Fishery
+                                </Link>
+                                <button onClick={(e) => { e.preventDefault(); setIsFisheryOpen(!isFisheryOpen); }}
+                                        className="p-2 mr-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+                                    {isFisheryOpen ? <ChevronDown className="h-4 w-4 text-gray-500" /> : <ChevronRight className="h-4 w-4 text-gray-500" />}
+                                </button>
+                            </div>
+                            {isFisheryOpen && (
+                                <div className="mt-1 ml-4 pl-4 border-l border-gray-200 dark:border-gray-800 space-y-1">
+                                    <Link to="/fishery/ponds" onClick={handleNavClick}
+                                          className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
+                                              isActive('/fishery/ponds') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                          }`}>
+                                        <Waves className="mr-2 h-4 w-4" /> Ponds
+                                    </Link>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    
+                    {poultryEnabled && (
+                        <div>
+                            <div className={`w-full flex items-center justify-between text-sm font-medium rounded-lg transition-colors ${
+                                isActive('/poultry')
+                                    ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400'
+                                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                            }`}>
+                                <Link to="/poultry/houses" onClick={handleNavClick} className="flex-1 flex items-center px-4 py-2.5">
+                                    <Egg className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" /> Poultry
+                                </Link>
+                                <button onClick={(e) => { e.preventDefault(); setIsPoultryOpen(!isPoultryOpen); }}
+                                        className="p-2 mr-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+                                    {isPoultryOpen ? <ChevronDown className="h-4 w-4 text-gray-500" /> : <ChevronRight className="h-4 w-4 text-gray-500" />}
+                                </button>
+                            </div>
+                            {isPoultryOpen && (
+                                <div className="mt-1 ml-4 pl-4 border-l border-gray-200 dark:border-gray-800 space-y-1">
+                                    <Link to="/poultry/houses" onClick={handleNavClick}
+                                          className={`flex items-center px-4 py-2 text-sm rounded-lg transition-colors ${
+                                              isActive('/poultry/houses') ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                          }`}>
+                                        <Home className="mr-2 h-4 w-4" /> Houses
+                                    </Link>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Crop Management (existing) */}
                     <div>
                         <div className={`w-full flex items-center justify-between text-sm font-medium rounded-lg transition-colors ${
                             isActive('/crops')
@@ -114,7 +260,7 @@ export default function DashboardLayout() {
                         )}
                     </div>
 
-                    {/* Transactions Dropdown */}
+                    {/* Transactions (existing) */}
                     <div>
                         <div className={`w-full flex items-center justify-between text-sm font-medium rounded-lg transition-colors ${
                             ['/transactions', '/incomes', '/expenses', '/investments'].some(p => isActive(p))
@@ -155,7 +301,7 @@ export default function DashboardLayout() {
                         )}
                     </div>
 
-                    {/* Personnel Dropdown */}
+                    {/* Personnel (existing) */}
                     {(isMaster || isSubUser) && (
                         <div>
                             <div className={`w-full flex items-center justify-between text-sm font-medium rounded-lg transition-colors ${
@@ -245,7 +391,6 @@ export default function DashboardLayout() {
                     )}
                 </nav>
 
-                {/* Account section — Settings + Logout */}
                 <div className="p-4 border-t border-gray-200 dark:border-gray-800">
                     <Link to="/settings" onClick={handleNavClick}
                           className={`w-full flex items-center px-4 py-2 text-sm font-medium rounded-lg mb-2 transition-colors ${

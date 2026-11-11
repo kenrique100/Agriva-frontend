@@ -1,9 +1,11 @@
 import { useMemo } from 'react';
 import { useFetch } from '@/hooks/useFetch.js';
 import { useAuth } from '../../context/AuthContext';
+import { useFeatureFlags } from '@/context/FeatureFlagContext';
 import {
     Search, Bell, ChevronDown, Calendar, Sun, TrendingUp, TrendingDown,
-    Users, Leaf, DollarSign, ArrowRight, Wallet, MapPin, Activity, Award
+    Users, Leaf, DollarSign, ArrowRight, Wallet, MapPin, Activity, Award,
+    Warehouse, Waves, Egg,
 } from 'lucide-react';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
@@ -19,19 +21,40 @@ const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b'
 
 export default function Dashboard() {
     const { user } = useAuth();
+    const { isEnabled } = useFeatureFlags();
     const isAdmin = user?.role === 'ADMIN';
     const isMaster = user?.role === 'MASTER' || isAdmin;
 
+    // Financials
     const { data: dashboardData, loading: loadingDash } = useFetch('/dashboard/me');
     const { data: activeInvestment } = useFetch('/investments/active');
     const { data: incomeRes, loading: loadingInc } = useFetch('/incomes?size=100');
     const { data: expenseRes, loading: loadingExp } = useFetch('/expenses?size=100');
     const { data: productivityRes } = useFetch('/dashboard/productivity');
 
+    // Admin
     const { data: farmsRes, loading: loadingFarms } = useFetch(isAdmin ? '/users/admin/all-farms' : null);
     const { data: usersRes, loading: loadingUsers } = useFetch(isAdmin ? '/users/admin/all-users' : null);
 
-    const loading = loadingDash || loadingInc || loadingExp || (isAdmin && (loadingFarms || loadingUsers));
+    // Farm Operations — gated by feature flags so disabled modules don't fire requests
+    const showFeedStore = isEnabled('feeding', 'production');
+    const showPonds     = isEnabled('fishery');
+    const showPoultry   = isEnabled('poultry');
+
+    const { data: feedStore, loading: loadingStore } = useFetch(
+        showFeedStore ? '/feeding/store' : null
+    );
+    const { data: pondsPage, loading: loadingPonds } = useFetch(
+        showPonds ? '/fishery/ponds?page=0&size=1' : null
+    );
+    const { data: housesPage, loading: loadingHouses } = useFetch(
+        showPoultry ? '/poultry/houses?page=0&size=1' : null
+    );
+
+    const loading =
+        loadingDash || loadingInc || loadingExp ||
+        (isAdmin && (loadingFarms || loadingUsers));
+
     const productivity = productivityRes?.users || [];
 
     const workingCurrency = activeInvestment?.currency || user?.preferredCurrency || 'XAF';
@@ -50,7 +73,6 @@ export default function Dashboard() {
 
         const incTotal = Number(dashboardData.farm?.totalIncome || 0);
         const expTotal = Number(dashboardData.farm?.totalExpense || 0);
-        // SUB_USER receives null from backend — fall back to 0 for display only.
         const invTotal = Number(dashboardData.farm?.totalInvestment || 0);
         const difference = incTotal - expTotal;
 
@@ -114,6 +136,15 @@ export default function Dashboard() {
     const totalUsers = Array.isArray(usersRes) ? usersRes.length : 0;
     const gridCols = isAdmin ? "lg:grid-cols-4 xl:grid-cols-6" : (isMaster ? "lg:grid-cols-5" : "lg:grid-cols-3");
 
+    // Farm-ops card values
+    const storeKg     = Number(feedStore?.quantityOnHandKg ?? 0);
+    const storeBags   = Number(feedStore?.fullBags ?? 0);
+    const storeBagKg  = Number(feedStore?.bagSizeKg ?? 50);
+    const pondsCount  = pondsPage?.totalElements ?? 0;
+    const housesCount = housesPage?.totalElements ?? 0;
+
+    const showOpsSection = showFeedStore || showPonds || showPoultry;
+
     return (
         <div className="space-y-8 max-w-[1600px] mx-auto pb-10">
             {/* Top Bar */}
@@ -167,7 +198,93 @@ export default function Dashboard() {
                 </div>
             </div>
 
-            {/* KPIs */}
+            {showOpsSection && (
+                <div>
+                    <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">
+                        Farm Operations
+                    </h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                        {showFeedStore && (
+                            <Card className="border-0 shadow-sm bg-white">
+                                <CardContent className="p-5">
+                                    <div className="flex justify-between items-start">
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                                                Feed Store
+                                            </p>
+                                            <h3 className="text-2xl font-bold text-gray-900">
+                                                {loadingStore
+                                                    ? '…'
+                                                    : `${storeKg.toLocaleString(undefined, { maximumFractionDigits: 2 })} kg`}
+                                            </h3>
+                                            {!loadingStore && storeBags > 0 && (
+                                                <p className="text-xs text-gray-500 mt-1">
+                                                    {storeBags} bag{storeBags === 1 ? '' : 's'} × {storeBagKg} kg
+                                                </p>
+                                            )}
+                                            {!loadingStore && storeKg === 0 && (
+                                                <p className="text-xs text-amber-600 mt-1 font-medium">
+                                                    Empty — no production yet
+                                                </p>
+                                            )}
+                                        </div>
+                                        <div className="h-10 w-10 bg-emerald-50 rounded-xl flex items-center justify-center">
+                                            <Warehouse className="h-5 w-5 text-emerald-600" />
+                                        </div>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        )}
+
+                        {showPonds && (
+                            <Card className="border-0 shadow-sm bg-white">
+                                <CardContent className="p-5">
+                                    <div className="flex justify-between items-start">
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                                                Active Ponds
+                                            </p>
+                                            <h3 className="text-2xl font-bold text-gray-900">
+                                                {loadingPonds ? '…' : pondsCount.toLocaleString()}
+                                            </h3>
+                                            <p className="text-xs text-gray-500 mt-1">
+                                                {pondsCount === 1 ? 'pond on this farm' : 'ponds on this farm'}
+                                            </p>
+                                        </div>
+                                        <div className="h-10 w-10 bg-blue-50 rounded-xl flex items-center justify-center">
+                                            <Waves className="h-5 w-5 text-blue-600" />
+                                        </div>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        )}
+
+                        {showPoultry && (
+                            <Card className="border-0 shadow-sm bg-white">
+                                <CardContent className="p-5">
+                                    <div className="flex justify-between items-start">
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                                                Poultry Houses
+                                            </p>
+                                            <h3 className="text-2xl font-bold text-gray-900">
+                                                {loadingHouses ? '…' : housesCount.toLocaleString()}
+                                            </h3>
+                                            <p className="text-xs text-gray-500 mt-1">
+                                                {housesCount === 1 ? 'house on this farm' : 'houses on this farm'}
+                                            </p>
+                                        </div>
+                                        <div className="h-10 w-10 bg-orange-50 rounded-xl flex items-center justify-center">
+                                            <Egg className="h-5 w-5 text-orange-600" />
+                                        </div>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        )}
+                    </div>
+                </div>
+            )}
+
             <div className={`grid grid-cols-1 md:grid-cols-2 ${gridCols} gap-5`}>
                 {isAdmin && (
                     <>
@@ -228,7 +345,6 @@ export default function Dashboard() {
                     </CardContent>
                 </Card>
 
-                {/* Total Investment — MASTER/ADMIN only (backend returns null to SUB_USER) */}
                 {isMaster && (
                     <Card className="border-0 shadow-sm bg-white">
                         <CardContent className="p-5">
@@ -245,7 +361,6 @@ export default function Dashboard() {
                     </Card>
                 )}
 
-                {/* Net Gain — MASTER/ADMIN only */}
                 {isMaster && (
                     <Card className={`border-0 shadow-sm bg-white ${netGain > 0 ? 'bg-gradient-to-br from-emerald-50' : ''}`}>
                         <CardContent className="p-5">
@@ -264,7 +379,6 @@ export default function Dashboard() {
                     </Card>
                 )}
 
-                {/* Net Loss — MASTER/ADMIN only */}
                 {isMaster && (
                     <Card className={`border-0 shadow-sm bg-white ${netLoss > 0 ? 'bg-gradient-to-br from-red-50' : ''}`}>
                         <CardContent className="p-5">
@@ -284,7 +398,7 @@ export default function Dashboard() {
                 )}
             </div>
 
-            {/* Charts */}
+            {/* Charts — unchanged */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <Card className="lg:col-span-2 border-0 shadow-sm">
                     <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -358,7 +472,7 @@ export default function Dashboard() {
                 </Card>
             </div>
 
-            {/* Productivity — actual vs expected bars + % line */}
+            {/* Productivity — unchanged */}
             <Card className="border-0 shadow-sm">
                 <CardHeader>
                     <CardTitle className="text-lg font-bold text-gray-800">
@@ -427,7 +541,7 @@ export default function Dashboard() {
                 </CardContent>
             </Card>
 
-            {/* Tables */}
+            {/* Tables — unchanged */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <Card className="border-0 shadow-sm">
                     <CardHeader className="flex flex-row items-center justify-between pb-4 border-b border-gray-100">

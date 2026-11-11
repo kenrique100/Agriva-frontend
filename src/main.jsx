@@ -3,16 +3,19 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App.jsx'
 import { AuthProvider } from './context/AuthContext'
+import { FeatureFlagProvider } from './context/FeatureFlagContext'
 import './index.css'
-import {ThemeProvider} from "@/context/ThemeContext.jsx";
+import { ThemeProvider } from "@/context/ThemeContext.jsx";
 
 ReactDOM.createRoot(document.getElementById('root')).render(
     <React.StrictMode>
         <BrowserRouter>
             <ThemeProvider>
-                <AuthProvider>
-                    <App />
-                </AuthProvider>
+                <FeatureFlagProvider>
+                    <AuthProvider>
+                        <App />
+                    </AuthProvider>
+                </FeatureFlagProvider>
             </ThemeProvider>
         </BrowserRouter>
     </React.StrictMode>,

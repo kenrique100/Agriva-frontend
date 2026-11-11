@@ -18,19 +18,38 @@ import AdminFarms from '../pages/admin/AdminFarms';
 import Templates from '../pages/templates/Templates';
 import TermsOfService from '../pages/legal/TermsOfService';
 import DataNotice from '../pages/legal/DataNotice';
-import Settings from '../pages/settings/Settings';           // ← NEW
+import Settings from '../pages/settings/Settings';
 
-// Personnel / Tasks / Salaries
 import PersonnelList from '../pages/personnel/PersonnelList';
 import PersonnelProfile from '../pages/personnel/PersonnelProfile';
 import TaskList from '../pages/personnel/TaskList';
 import SalaryList from '../pages/personnel/SalaryList';
 
-// Crop Management (Split into 3 separate pages)
 import CropCycles from '../pages/crops/CropCycles';
 import Fields from '../pages/crops/Fields';
 import CropCatalog from '../pages/crops/CropCatalog';
 import CropCycleDetails from '../pages/crops/CropCycleDetails';
+
+// Feed Management — M2…M5, M8, M11 real
+import Ingredients from '../pages/feeding/Ingredients';
+import Forecasts from '../pages/feeding/Forecasts';
+import ForecastDetails from '../pages/feeding/ForecastDetails';
+import Formulations from '../pages/feeding/Formulations';
+import FormulationDetails from '../pages/feeding/FormulationDetails';
+import Productions from '../pages/feeding/Productions';
+import Feedings from '../pages/feeding/Feedings';
+import BulkFeedingUploads from '../pages/feeding/BulkFeedingUploads';
+
+// Fishery — M6 real
+import Ponds from '../pages/fishery/Ponds';
+import PondDetail from '../pages/fishery/PondDetail';
+
+// Poultry — M7 real
+import PoultryHouses from '../pages/poultry/PoultryHouses';
+import PoultryHouseDetail from '../pages/poultry/PoultryHouseDetail';
+import PoultryBatchDetail from '../pages/poultry/PoultryBatchDetail';
+
+import ComingSoon from '../pages/shared/ComingSoon';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
     const { user, loading } = useAuth();
@@ -39,6 +58,9 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
     if (allowedRoles && !allowedRoles.includes(user.role)) return <Navigate to="/dashboard" replace />;
     return children;
 };
+
+const VIEW_ROLES = ['MASTER', 'SUB_USER', 'ADMIN'];
+const WRITE_ROLES = ['MASTER', 'ADMIN'];
 
 export default function AppRoutes() {
     return useRoutes([
@@ -63,28 +85,45 @@ export default function AppRoutes() {
                 { path: '/expenses', element: <Expenses /> },
                 { path: '/investments', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><Investments /></ProtectedRoute> },
 
-                // Settings — every authenticated role
                 { path: '/settings', element: <Settings /> },
 
-                // Personnel / Tasks / Salaries
                 { path: '/personnel', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><PersonnelList /></ProtectedRoute> },
                 { path: '/personnel/me', element: <ProtectedRoute allowedRoles={['SUB_USER', 'MASTER', 'ADMIN']}><PersonnelProfile self /></ProtectedRoute> },
                 { path: '/personnel/:id', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><PersonnelProfile /></ProtectedRoute> },
                 { path: '/tasks', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><TaskList /></ProtectedRoute> },
                 { path: '/salaries', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><SalaryList /></ProtectedRoute> },
 
-                // Crop Management
                 { path: '/crops', element: <Navigate to="/crops/cycles" replace /> },
                 { path: '/crops/cycles', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><CropCycles /></ProtectedRoute> },
                 { path: '/crops/fields', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><Fields /></ProtectedRoute> },
                 { path: '/crops/catalog', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><CropCatalog /></ProtectedRoute> },
                 { path: '/crops/cycles/:id', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><CropCycleDetails /></ProtectedRoute> },
 
-                // Farm management
+                // FEED MANAGEMENT — M2…M5, M8, M11 real
+                { path: '/feeding', element: <Navigate to="/feeding/ingredients" replace /> },
+                { path: '/feeding/ingredients', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Ingredients /></ProtectedRoute> },
+                { path: '/feeding/forecasts', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Forecasts /></ProtectedRoute> },
+                { path: '/feeding/forecasts/:id', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><ForecastDetails /></ProtectedRoute> },
+                { path: '/feeding/formulations', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Formulations /></ProtectedRoute> },
+                { path: '/feeding/formulations/:id', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><FormulationDetails /></ProtectedRoute> },
+                { path: '/feeding/productions', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Productions /></ProtectedRoute> },
+                { path: '/feeding/feedings', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Feedings /></ProtectedRoute> },
+                { path: '/feeding/bulk', element: <ProtectedRoute allowedRoles={WRITE_ROLES}><BulkFeedingUploads /></ProtectedRoute> },
+
+                // FISHERY — M6 real
+                { path: '/fishery', element: <Navigate to="/fishery/ponds" replace /> },
+                { path: '/fishery/ponds', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Ponds /></ProtectedRoute> },
+                { path: '/fishery/ponds/:id', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><PondDetail /></ProtectedRoute> },
+
+                // POULTRY — M7 real
+                { path: '/poultry', element: <Navigate to="/poultry/houses" replace /> },
+                { path: '/poultry/houses', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><PoultryHouses /></ProtectedRoute> },
+                { path: '/poultry/houses/:id', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><PoultryHouseDetail /></ProtectedRoute> },
+                { path: '/poultry/batches/:id', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><PoultryBatchDetail /></ProtectedRoute> },
+
                 { path: '/farm/users', element: <ProtectedRoute allowedRoles={['MASTER']}><FarmUsers /></ProtectedRoute> },
                 { path: '/farm/templates', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><Templates /></ProtectedRoute> },
 
-                // Admin
                 { path: '/admin/users', element: <ProtectedRoute allowedRoles={['ADMIN']}><AdminUsers /></ProtectedRoute> },
                 { path: '/admin/farms', element: <ProtectedRoute allowedRoles={['ADMIN']}><AdminFarms /></ProtectedRoute> },
             ],
