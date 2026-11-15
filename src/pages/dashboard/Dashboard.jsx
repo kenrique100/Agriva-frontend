@@ -19,6 +19,18 @@ import { Button } from "@/components/ui/button";
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b'];
 
+const fmtOrMixed = (value, currency, mixed) => {
+    if (mixed) {
+        return (
+            <span className="inline-flex items-center gap-1 text-sm font-semibold text-amber-600"
+                  title="Totals span multiple currencies and cannot be summed">
+                Mixed currencies
+            </span>
+        );
+    }
+    return formatCurrency(value ?? 0, currency);
+};
+
 export default function Dashboard() {
     const { user } = useAuth();
     const { isEnabled } = useFeatureFlags();
@@ -61,6 +73,7 @@ export default function Dashboard() {
     const userName = user?.username || user?.email?.split('@')[0] || 'User';
     const farmName = user?.farmName || dashboardData?.farmName || 'Your Farm';
     const userInitial = userName.charAt(0).toUpperCase();
+    const isMixed = !!dashboardData?.farm?.mixedCurrency;
 
     const {
         totalIncome, totalExpense, netGain, netLoss, totalInvestment,
@@ -71,10 +84,17 @@ export default function Dashboard() {
         const incomes = incomeRes.content || [];
         const expenses = expenseRes.content || [];
 
-        const incTotal = Number(dashboardData.farm?.totalIncome || 0);
-        const expTotal = Number(dashboardData.farm?.totalExpense || 0);
-        const invTotal = Number(dashboardData.farm?.totalInvestment || 0);
-        const difference = incTotal - expTotal;
+        const mixed = !!dashboardData?.farm?.mixedCurrency;
+        const incTotal = mixed ? null : Number(dashboardData.farm?.totalIncome || 0);
+        const expTotal = mixed ? null : Number(dashboardData.farm?.totalExpense || 0);
+        const invTotal = mixed ? null : Number(dashboardData.farm?.totalInvestment || 0);
+
+        let netGain = 0, netLoss = 0;
+        if (!mixed) {
+            const difference = incTotal - expTotal;
+            netGain = difference > 0 ? difference : 0;
+            netLoss = difference < 0 ? -difference : 0;
+        }
 
         const monthMap = {};
         const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -115,8 +135,7 @@ export default function Dashboard() {
             totalIncome: incTotal,
             totalExpense: expTotal,
             totalInvestment: invTotal,
-            netGain: difference > 0 ? difference : 0,
-            netLoss: difference < 0 ? -difference : 0,
+            netGain, netLoss,
             monthlyData, expenseBreakdownData, topFarmsData,
             recentTransactions: dashboardData.transactions?.slice(0, 5) || []
         };
@@ -136,13 +155,11 @@ export default function Dashboard() {
     const totalUsers = Array.isArray(usersRes) ? usersRes.length : 0;
     const gridCols = isAdmin ? "lg:grid-cols-4 xl:grid-cols-6" : (isMaster ? "lg:grid-cols-5" : "lg:grid-cols-3");
 
-    // Farm-ops card values
     const storeKg     = Number(feedStore?.quantityOnHandKg ?? 0);
     const storeBags   = Number(feedStore?.fullBags ?? 0);
     const storeBagKg  = Number(feedStore?.bagSizeKg ?? 50);
     const pondsCount  = pondsPage?.totalElements ?? 0;
     const housesCount = housesPage?.totalElements ?? 0;
-
     const showOpsSection = showFeedStore || showPonds || showPoultry;
 
     return (
@@ -209,9 +226,7 @@ export default function Dashboard() {
                                 <CardContent className="p-5">
                                     <div className="flex justify-between items-start">
                                         <div>
-                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-                                                Feed Store
-                                            </p>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Feed Store</p>
                                             <h3 className="text-2xl font-bold text-gray-900">
                                                 {loadingStore
                                                     ? '…'
@@ -241,9 +256,7 @@ export default function Dashboard() {
                                 <CardContent className="p-5">
                                     <div className="flex justify-between items-start">
                                         <div>
-                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-                                                Active Ponds
-                                            </p>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Active Ponds</p>
                                             <h3 className="text-2xl font-bold text-gray-900">
                                                 {loadingPonds ? '…' : pondsCount.toLocaleString()}
                                             </h3>
@@ -264,9 +277,7 @@ export default function Dashboard() {
                                 <CardContent className="p-5">
                                     <div className="flex justify-between items-start">
                                         <div>
-                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-                                                Poultry Houses
-                                            </p>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Poultry Houses</p>
                                             <h3 className="text-2xl font-bold text-gray-900">
                                                 {loadingHouses ? '…' : housesCount.toLocaleString()}
                                             </h3>
@@ -322,7 +333,9 @@ export default function Dashboard() {
                         <div className="flex justify-between items-start">
                             <div>
                                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Income</p>
-                                <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(totalIncome, workingCurrency)}</h3>
+                                <h3 className="text-2xl font-bold text-gray-900">
+                                    {fmtOrMixed(totalIncome, workingCurrency, isMixed)}
+                                </h3>
                             </div>
                             <div className="h-10 w-10 bg-emerald-50 rounded-xl flex items-center justify-center">
                                 <DollarSign className="h-5 w-5 text-emerald-600" />
@@ -336,7 +349,9 @@ export default function Dashboard() {
                         <div className="flex justify-between items-start">
                             <div>
                                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Expenses</p>
-                                <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(totalExpense, workingCurrency)}</h3>
+                                <h3 className="text-2xl font-bold text-gray-900">
+                                    {fmtOrMixed(totalExpense, workingCurrency, isMixed)}
+                                </h3>
                             </div>
                             <div className="h-10 w-10 bg-red-50 rounded-xl flex items-center justify-center">
                                 <TrendingDown className="h-5 w-5 text-red-600" />
@@ -351,7 +366,9 @@ export default function Dashboard() {
                             <div className="flex justify-between items-start">
                                 <div>
                                     <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Investment</p>
-                                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(totalInvestment, workingCurrency)}</h3>
+                                    <h3 className="text-2xl font-bold text-gray-900">
+                                        {fmtOrMixed(totalInvestment, workingCurrency, isMixed)}
+                                    </h3>
                                 </div>
                                 <div className="h-10 w-10 bg-indigo-50 rounded-xl flex items-center justify-center">
                                     <Wallet className="h-5 w-5 text-indigo-600" />
@@ -362,17 +379,17 @@ export default function Dashboard() {
                 )}
 
                 {isMaster && (
-                    <Card className={`border-0 shadow-sm bg-white ${netGain > 0 ? 'bg-gradient-to-br from-emerald-50' : ''}`}>
+                    <Card className={`border-0 shadow-sm bg-white ${!isMixed && netGain > 0 ? 'bg-gradient-to-br from-emerald-50' : ''}`}>
                         <CardContent className="p-5">
                             <div className="flex justify-between items-start">
                                 <div>
                                     <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Net Gain</p>
-                                    <h3 className={`text-2xl font-bold ${netGain > 0 ? 'text-emerald-600' : 'text-gray-400'}`}>
-                                        {formatCurrency(netGain, workingCurrency)}
+                                    <h3 className={`text-2xl font-bold ${!isMixed && netGain > 0 ? 'text-emerald-600' : 'text-gray-400'}`}>
+                                        {fmtOrMixed(netGain, workingCurrency, isMixed)}
                                     </h3>
                                 </div>
-                                <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${netGain > 0 ? 'bg-emerald-100' : 'bg-gray-100'}`}>
-                                    <TrendingUp className={`h-5 w-5 ${netGain > 0 ? 'text-emerald-600' : 'text-gray-400'}`} />
+                                <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${!isMixed && netGain > 0 ? 'bg-emerald-100' : 'bg-gray-100'}`}>
+                                    <TrendingUp className={`h-5 w-5 ${!isMixed && netGain > 0 ? 'text-emerald-600' : 'text-gray-400'}`} />
                                 </div>
                             </div>
                         </CardContent>
@@ -380,17 +397,17 @@ export default function Dashboard() {
                 )}
 
                 {isMaster && (
-                    <Card className={`border-0 shadow-sm bg-white ${netLoss > 0 ? 'bg-gradient-to-br from-red-50' : ''}`}>
+                    <Card className={`border-0 shadow-sm bg-white ${!isMixed && netLoss > 0 ? 'bg-gradient-to-br from-red-50' : ''}`}>
                         <CardContent className="p-5">
                             <div className="flex justify-between items-start">
                                 <div>
                                     <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Net Loss</p>
-                                    <h3 className={`text-2xl font-bold ${netLoss > 0 ? 'text-red-600' : 'text-gray-400'}`}>
-                                        {formatCurrency(netLoss, workingCurrency)}
+                                    <h3 className={`text-2xl font-bold ${!isMixed && netLoss > 0 ? 'text-red-600' : 'text-gray-400'}`}>
+                                        {fmtOrMixed(netLoss, workingCurrency, isMixed)}
                                     </h3>
                                 </div>
-                                <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${netLoss > 0 ? 'bg-red-100' : 'bg-gray-100'}`}>
-                                    <TrendingDown className={`h-5 w-5 ${netLoss > 0 ? 'text-red-600' : 'text-gray-400'}`} />
+                                <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${!isMixed && netLoss > 0 ? 'bg-red-100' : 'bg-gray-100'}`}>
+                                    <TrendingDown className={`h-5 w-5 ${!isMixed && netLoss > 0 ? 'text-red-600' : 'text-gray-400'}`} />
                                 </div>
                             </div>
                         </CardContent>
@@ -398,7 +415,7 @@ export default function Dashboard() {
                 )}
             </div>
 
-            {/* Charts — unchanged */}
+            {/* Charts */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <Card className="lg:col-span-2 border-0 shadow-sm">
                     <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -452,7 +469,9 @@ export default function Dashboard() {
                                 </PieChart>
                             </ResponsiveContainer>
                             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                                <span className="text-xl font-extrabold text-gray-900">{formatCurrency(totalExpense, workingCurrency)}</span>
+                                <span className="text-xl font-extrabold text-gray-900">
+                                    {fmtOrMixed(totalExpense, workingCurrency, isMixed)}
+                                </span>
                                 <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">Total Spent</span>
                             </div>
                         </div>
@@ -472,7 +491,7 @@ export default function Dashboard() {
                 </Card>
             </div>
 
-            {/* Productivity — unchanged */}
+            {/* Productivity */}
             <Card className="border-0 shadow-sm">
                 <CardHeader>
                     <CardTitle className="text-lg font-bold text-gray-800">
@@ -541,7 +560,7 @@ export default function Dashboard() {
                 </CardContent>
             </Card>
 
-            {/* Tables — unchanged */}
+            {/* Tables */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <Card className="border-0 shadow-sm">
                     <CardHeader className="flex flex-row items-center justify-between pb-4 border-b border-gray-100">

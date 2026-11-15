@@ -12,24 +12,12 @@ import ConsumerTypeBadge from './ConsumerTypeBadge';
 const fmtKg  = (v) => (v == null ? '—' : `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 4 })} kg`);
 const fmtNum = (v) => (v == null ? '—' : Number(v).toLocaleString());
 
-/** Pond detail route for FISHERY rows, House detail route for POULTRY rows. */
 function consumerLink(type, id) {
     if (type === 'FISHERY') return `/fishery/ponds/${id}`;
     if (type === 'POULTRY') return `/poultry/houses/${id}`;
     return null;
 }
 
-/**
- * Presentational table used both by the main Feedings page and by the
- * embedded "Feedings" tab on Pond / House detail pages.
- *
- * @param {Array}     feedings          list of FeedingEventResponse
- * @param {boolean}   loading
- * @param {string}    error
- * @param {boolean}   showConsumer      hide consumer column when embedded
- * @param {string}    emptyDescription
- * @param {node}      emptyAction       optional CTA rendered below empty state
- */
 export default function FeedingsTable({
                                           feedings,
                                           loading,
@@ -40,45 +28,92 @@ export default function FeedingsTable({
                                       }) {
     const columnCount = showConsumer ? 6 : 5;
 
+    const renderStatus = () => {
+        if (loading) return <div className="text-center py-8 text-sm text-muted-foreground">Loading…</div>;
+        if (error) return <div className="text-center py-8 text-sm text-red-500">{error}</div>;
+        if (!feedings || feedings.length === 0) {
+            return (
+                <EmptyState
+                    icon={Utensils}
+                    title="No feedings recorded"
+                    description={emptyDescription}
+                    action={emptyAction}
+                />
+            );
+        }
+        return null;
+    };
+
+    const status = renderStatus();
+
     return (
-        <div className="rounded-md border bg-white shadow-sm overflow-x-auto">
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>Date</TableHead>
-                        {showConsumer && <TableHead>Consumer</TableHead>}
-                        <TableHead className="text-right">Headcount</TableHead>
-                        <TableHead className="text-right">Quantity</TableHead>
-                        <TableHead>Stage</TableHead>
-                        <TableHead>Notes</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {loading ? (
+        <>
+            <div className="md:hidden space-y-2">
+                {status ?? feedings.map((f) => {
+                    const link = consumerLink(f.consumerType, f.consumerId);
+                    return (
+                        <div key={f.id} className="rounded-lg border bg-white p-4 shadow-sm">
+                            <div className="flex items-center justify-between mb-2">
+                                <span className="text-xs text-muted-foreground">{formatDate(f.fedAt)}</span>
+                                <span className="text-sm font-semibold">{fmtKg(f.quantityKg)}</span>
+                            </div>
+
+                            {showConsumer && (
+                                <div className="flex items-center gap-2 mb-2">
+                                    <ConsumerTypeBadge type={f.consumerType} />
+                                    {link ? (
+                                        <Link to={link}
+                                              className="font-medium text-sm hover:text-primary-600 truncate">
+                                            {f.consumerDisplayName}
+                                        </Link>
+                                    ) : (
+                                        <span className="font-medium text-sm truncate">{f.consumerDisplayName}</span>
+                                    )}
+                                </div>
+                            )}
+
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                                <div>
+                                    <span className="text-muted-foreground">Headcount: </span>
+                                    <span className="font-medium">{fmtNum(f.consumerHeadcount)}</span>
+                                </div>
+                                <div className="text-right">
+                                    {f.consumerStage ? (
+                                        <Badge variant="outline" className="text-[10px] font-mono">
+                                            {f.consumerStage}
+                                        </Badge>
+                                    ) : (
+                                        <span className="text-muted-foreground">—</span>
+                                    )}
+                                </div>
+                            </div>
+
+                            {f.notes && (
+                                <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{f.notes}</p>
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+
+            <div className="hidden md:block rounded-md border bg-white shadow-sm overflow-x-auto">
+                <Table>
+                    <TableHeader>
                         <TableRow>
-                            <TableCell colSpan={columnCount} className="text-center py-8">
-                                Loading…
-                            </TableCell>
+                            <TableHead>Date</TableHead>
+                            {showConsumer && <TableHead>Consumer</TableHead>}
+                            <TableHead className="text-right">Headcount</TableHead>
+                            <TableHead className="text-right">Quantity</TableHead>
+                            <TableHead>Stage</TableHead>
+                            <TableHead>Notes</TableHead>
                         </TableRow>
-                    ) : error ? (
-                        <TableRow>
-                            <TableCell colSpan={columnCount} className="text-center py-8 text-red-500">
-                                {error}
-                            </TableCell>
-                        </TableRow>
-                    ) : !feedings || feedings.length === 0 ? (
-                        <TableRow>
-                            <TableCell colSpan={columnCount} className="p-0">
-                                <EmptyState
-                                    icon={Utensils}
-                                    title="No feedings recorded"
-                                    description={emptyDescription}
-                                    action={emptyAction}
-                                />
-                            </TableCell>
-                        </TableRow>
-                    ) : (
-                        feedings.map((f) => {
+                    </TableHeader>
+                    <TableBody>
+                        {status ? (
+                            <TableRow>
+                                <TableCell colSpan={columnCount} className="p-0">{status}</TableCell>
+                            </TableRow>
+                        ) : feedings.map((f) => {
                             const link = consumerLink(f.consumerType, f.consumerId);
                             return (
                                 <TableRow key={f.id}>
@@ -131,10 +166,10 @@ export default function FeedingsTable({
                                     </TableCell>
                                 </TableRow>
                             );
-                        })
-                    )}
-                </TableBody>
-            </Table>
-        </div>
+                        })}
+                    </TableBody>
+                </Table>
+            </div>
+        </>
     );
 }

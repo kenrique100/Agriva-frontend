@@ -4,10 +4,10 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useFeatureFlags } from '../context/FeatureFlagContext';
 import {
-    LayoutDashboard, ArrowRightLeft, Users, User, Building2, LogOut, Menu, X,
+    LayoutDashboard, ArrowRightLeft, Users, User, X,
     ChevronDown, ChevronRight, TrendingUp, TrendingDown, Briefcase,
-    FileSpreadsheet, UserCog, ClipboardList, Wallet, Sun, Moon, Monitor,
-    Sprout, Map, BookOpen, Settings as SettingsIcon,
+    UserCog, ClipboardList, Wallet,
+    Sprout, Map, BookOpen,
     Wheat, Package, Calculator, FlaskConical, Warehouse, Utensils, Upload,
     Fish, Waves, Egg, Home,
 } from 'lucide-react';
@@ -69,9 +69,8 @@ export default function DashboardLayout() {
             {isMobileMenuOpen && (
                 <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} />
             )}
-
             <aside className={`
-                fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-gray-950 border-r border-gray-200 dark:border-gray-800 flex flex-col
+                fixed inset-y-0 left-0 z-50 w-56 sm:w-64 bg-white dark:bg-gray-950 border-r border-gray-200 dark:border-gray-800 flex flex-col
                 transition-transform duration-300 ease-in-out
                 lg:static lg:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
             `}>
@@ -192,7 +191,7 @@ export default function DashboardLayout() {
                             )}
                         </div>
                     )}
-                    
+
                     {poultryEnabled && (
                         <div>
                             <div className={`w-full flex items-center justify-between text-sm font-medium rounded-lg transition-colors ${
@@ -221,7 +220,7 @@ export default function DashboardLayout() {
                         </div>
                     )}
 
-                    {/* Crop Management (existing) */}
+                    {/* Crop Management */}
                     <div>
                         <div className={`w-full flex items-center justify-between text-sm font-medium rounded-lg transition-colors ${
                             isActive('/crops')
@@ -260,7 +259,7 @@ export default function DashboardLayout() {
                         )}
                     </div>
 
-                    {/* Transactions (existing) */}
+                    {/* Transactions */}
                     <div>
                         <div className={`w-full flex items-center justify-between text-sm font-medium rounded-lg transition-colors ${
                             ['/transactions', '/incomes', '/expenses', '/investments'].some(p => isActive(p))
@@ -301,7 +300,7 @@ export default function DashboardLayout() {
                         )}
                     </div>
 
-                    {/* Personnel (existing) */}
+                    {/* Personnel */}
                     {(isMaster || isSubUser) && (
                         <div>
                             <div className={`w-full flex items-center justify-between text-sm font-medium rounded-lg transition-colors ${
@@ -354,100 +353,13 @@ export default function DashboardLayout() {
 
                     <div className="pt-4 pb-1">
                         <p className="px-4 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-2">Farm Management</p>
-                        {user?.role === 'MASTER' && (
-                            <Link to="/farm/users" onClick={handleNavClick}
-                                  className={`flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                                      isActive('/farm/users') ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
-                                  }`}>
-                                <Users className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" /> Farm Users
-                            </Link>
-                        )}
-                        {isMaster && (
-                            <Link to="/farm/templates" onClick={handleNavClick}
-                                  className={`flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                                      isActive('/farm/templates') ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
-                                  }`}>
-                                <FileSpreadsheet className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" /> Sample Templates
-                            </Link>
-                        )}
                     </div>
-
-                    {isAdmin && (
-                        <div className="pt-4 pb-1">
-                            <p className="px-4 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-2">Admin</p>
-                            <Link to="/admin/users" onClick={handleNavClick}
-                                  className={`flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                                      isActive('/admin/users') ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
-                                  }`}>
-                                <Users className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" /> All Users
-                            </Link>
-                            <Link to="/admin/farms" onClick={handleNavClick}
-                                  className={`flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                                      isActive('/admin/farms') ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
-                                  }`}>
-                                <Building2 className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" /> All Farms
-                            </Link>
-                        </div>
-                    )}
                 </nav>
-
-                <div className="p-4 border-t border-gray-200 dark:border-gray-800">
-                    <Link to="/settings" onClick={handleNavClick}
-                          className={`w-full flex items-center px-4 py-2 text-sm font-medium rounded-lg mb-2 transition-colors ${
-                              isActive('/settings')
-                                  ? 'bg-primary-50 dark:bg-primary-950/30 text-primary-700 dark:text-primary-400'
-                                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
-                          }`}>
-                        <SettingsIcon className="mr-3 h-5 w-5" /> Settings
-                    </Link>
-                    <button onClick={logout} className="w-full flex items-center px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors">
-                        <LogOut className="mr-3 h-5 w-5" /> Logout
-                    </button>
-                </div>
             </aside>
 
-            <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
-                <header className="h-16 bg-white dark:bg-gray-950 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between px-4 sm:px-8 shrink-0 transition-colors duration-200">
-                    <div className="flex items-center gap-4">
-                        <button onClick={() => setIsMobileMenuOpen(true)} className="lg:hidden text-gray-500 dark:text-gray-400 p-2 -ml-2">
-                            <Menu className="h-6 w-6" />
-                        </button>
-                        <h1 className="text-lg sm:text-xl font-semibold text-gray-800 dark:text-gray-100 truncate ml-2 sm:ml-0 capitalize">
-                            {location.pathname.split('/').filter(Boolean).pop()?.replace(/-/g, ' ') || 'Dashboard'}
-                        </h1>
-                    </div>
-
-                    <div className="relative">
-                        <button
-                            onClick={() => setIsThemeOpen(!isThemeOpen)}
-                            className="flex items-center gap-2 p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors"
-                        >
-                            {theme === 'light' ? <Sun className="h-5 w-5" /> : theme === 'dark' ? <Moon className="h-5 w-5" /> : <Monitor className="h-5 w-5" />}
-                        </button>
-
-                        {isThemeOpen && (
-                            <>
-                                <div className="fixed inset-0 z-40" onClick={() => setIsThemeOpen(false)} />
-                                <div className="absolute right-0 mt-2 w-36 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
-                                    <button onClick={() => { setTheme('light'); setIsThemeOpen(false); }} className={`w-full flex items-center px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${theme === 'light' ? 'text-primary-600 dark:text-primary-400 font-medium' : 'text-gray-700 dark:text-gray-200'}`}>
-                                        <Sun className="mr-2 h-4 w-4" /> Light
-                                    </button>
-                                    <button onClick={() => { setTheme('dark'); setIsThemeOpen(false); }} className={`w-full flex items-center px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${theme === 'dark' ? 'text-primary-600 dark:text-primary-400 font-medium' : 'text-gray-700 dark:text-gray-200'}`}>
-                                        <Moon className="mr-2 h-4 w-4" /> Dark
-                                    </button>
-                                    <button onClick={() => { setTheme('system'); setIsThemeOpen(false); }} className={`w-full flex items-center px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${theme === 'system' ? 'text-primary-600 dark:text-primary-400 font-medium' : 'text-gray-700 dark:text-gray-200'}`}>
-                                        <Monitor className="mr-2 h-4 w-4" /> System
-                                    </button>
-                                </div>
-                            </>
-                        )}
-                    </div>
-                </header>
-
-                <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-gray-50 dark:bg-gray-900 transition-colors duration-200">
-                    <Outlet />
-                </div>
-            </main>
+            <div className="flex-1 flex flex-col min-w-0">
+                <Outlet />
+            </div>
         </div>
     );
 }

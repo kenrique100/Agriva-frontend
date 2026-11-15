@@ -2,14 +2,15 @@ import api from '@/services/api';
 import { useFetch } from './useFetch';
 
 /**
- * Staging list URLs per stream. The backend exposes all 4 under the same
- * `/feeding/staging/*` prefix — only the final segment differs.
+ * Staging list URLs per stream.
+ * `feeding` streams live under /feeding/staging/*; crop streams under /crops/cycles/staging/*.
  */
 const STAGING_PATHS = {
     ingredients:  '/feeding/staging/ingredients',
     formulations: '/feeding/staging/formulations',
     productions:  '/feeding/staging/productions',
     feedings:     '/feeding/staging/feedings',
+    cropCycles:   '/crops/cycles/staging',   // crop cycle staging (single endpoint)
 };
 
 /** Bulk upload URLs per stream. */
@@ -18,39 +19,37 @@ const BULK_PATHS = {
     formulations: '/feeding/bulk/formulations',
     productions:  '/feeding/bulk/productions',
     feedings:     '/feeding/bulk/feedings',
+    fields:       '/crops/fields/bulk',
+    crops:        '/crops/catalog/bulk',
+    cropCycles:   '/crops/cycles/bulk',
 };
 
-/**
- * Paginated staged rows for one stream.
- *
- * @param {'ingredients'|'formulations'|'productions'|'feedings'} stream
- * @param {number} page
- * @param {number} size
- * @param {string|null} status  one of PENDING|RETRYING|MOVED|FAILED, or null
- */
+/** Stats URLs per stream — crops use a single stats endpoint. */
+const STATS_PATHS = {
+    ingredients:  '/feeding/staging/ingredients/stats',
+    formulations: '/feeding/staging/formulations/stats',
+    productions:  '/feeding/staging/productions/stats',
+    feedings:     '/feeding/staging/feedings/stats',
+    cropCycles:   '/crops/cycles/staging/stats',
+};
+
 export function useStagedRows(stream, page = 0, size = 20, status = null) {
     const base = STAGING_PATHS[stream];
-    if (!base) {
-        // Unknown stream — return a disabled fetch
-        return useFetch(null);
-    }
-    let url = `${base}?page=${page}&size=${size}`;
-    if (status) url += `&status=${status}`;
-    return useFetch(url);
+    if (!base) return useFetch(null);
+
+    const params = new URLSearchParams({ page, size });
+    if (status) params.set('status', status);
+    return useFetch(`${base}?${params.toString()}`);
 }
 
-/**
- * Stats map for one stream: { PENDING, RETRYING, MOVED, FAILED }
- */
 export function useStagingStats(stream) {
-    const base = STAGING_PATHS[stream];
-    return useFetch(base ? `${base}/stats` : null);
+    const base = STATS_PATHS[stream];
+    return useFetch(base || null);
 }
 
 /**
  * Upload one Excel file for one stream.
- * Returns FeedBulkUploadResponse: { totalRows, queued, failed, results[] }.
- * Throws on network / 4xx / 5xx errors — caller decides how to display.
+ * Returns { totalRows, created, queued, failed, results[] }.
  */
 export async function uploadBulkFile(stream, file) {
     const path = BULK_PATHS[stream];

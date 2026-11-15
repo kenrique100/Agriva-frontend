@@ -6,14 +6,6 @@ import { Button } from '@/components/ui/button';
 import FlashBanner from '@/components/shared/FlashBanner';
 import { Upload, Download, FileSpreadsheet } from 'lucide-react';
 
-/**
- * Dropzone + button uploader for one bulk stream.
- * Shows a flash summary on completion and calls `onUploaded(result)` so the
- * parent can refetch its staging list and stats.
- *
- * Also offers a "Download template" link that generates an .xlsx via SheetJS
- * using the `templateHeaders` / `templateSample` props.
- */
 export default function ExcelUploadDropzone({
                                                 stream,
                                                 onUploaded,
@@ -35,11 +27,25 @@ export default function ExcelUploadDropzone({
         setUploading(true);
         try {
             const result = await uploadBulkFile(stream, file);
-            const { totalRows = 0, queued = 0, failed = 0 } = result || {};
+            const {
+                totalRows = 0,
+                created = 0,
+                queued = 0,
+                failed = 0,
+            } = result || {};
+
+            // Sync streams (fields, crops) report `created`;
+            // async streams (crop cycles, feeding) report `queued`.
+            const succeeded = created + queued;
+            const acceptedWord = created > 0 ? 'created' : 'queued';
+
             setFlash({
                 type: failed > 0 ? 'error' : 'success',
-                text: `Uploaded ${totalRows} row${totalRows === 1 ? '' : 's'} — `
-                    + `queued ${queued}, failed ${failed}. Processing in background…`,
+                text:
+                    `Uploaded ${totalRows} row${totalRows === 1 ? '' : 's'} — ` +
+                    `${succeeded} ${acceptedWord}` +
+                    (created > 0 && queued > 0 ? ` (${created} created, ${queued} queued)` : '') +
+                    `, ${failed} failed.`,
             });
             onUploaded?.(result);
         } catch (err) {
@@ -94,14 +100,16 @@ export default function ExcelUploadDropzone({
                     {disabled ? 'Upload disabled' : 'Drop an Excel file here'}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                    {disabled ? 'You may not have permission to bulk-upload on this farm.' : 'or'}
+                    {disabled
+                        ? 'You may not have permission to bulk-upload on this farm.'
+                        : 'or'}
                 </p>
                 <Button
                     onClick={() => inputRef.current?.click()}
                     disabled={uploading || disabled}
                     variant="outline"
                     size="sm"
-                    className="mt-3"
+                    className="mt-3 min-h-11 sm:min-h-9"
                 >
                     <Upload className="h-4 w-4 mr-1" />
                     {uploading ? 'Uploading…' : 'Choose File'}

@@ -94,7 +94,7 @@ export default function CreateForecastDialog({ open, onClose, onSaved }) {
                 ? null : Number(form.waterTemperatureC),
             targetCpValue: form.targetCpValue === ''
                 ? null : Number(form.targetCpValue),
-            formulaTemplateId: null,  // populated once a template listing endpoint exists
+            formulaTemplateId: null,
         };
 
         setSubmitting(true);
@@ -103,7 +103,6 @@ export default function CreateForecastDialog({ open, onClose, onSaved }) {
             onSaved?.(res.data);
         } catch (err) {
             if (err.response?.status === 501) {
-                // ManualDemandForecaster — Calculator A not wired in yet
                 setUnwired(true);
                 setError('');
             } else {
@@ -185,7 +184,8 @@ export default function CreateForecastDialog({ open, onClose, onSaved }) {
                             )}
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4">
+                        {/* Mobile-first: stack numeric pairs on narrow viewports */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <label className="text-sm font-medium">Number of Head</label>
                                 <Input
@@ -228,7 +228,7 @@ export default function CreateForecastDialog({ open, onClose, onSaved }) {
                             </p>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <label className="text-sm font-medium">
                                     Water Temp (°C) <span className="text-muted-foreground font-normal">optional</span>
