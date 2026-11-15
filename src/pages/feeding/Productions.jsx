@@ -36,13 +36,15 @@ export default function Productions() {
     const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
     const currency = user?.preferredCurrency || 'XAF';
 
+    const productionEnabled = isEnabled('feeding', 'production');
+
     const [page, setPage] = useState(0);
     const [showDetails, setShowDetails] = useState(null);
 
     const {
         data: batchRes, loading, error, refetch: refetchBatches,
     } = useFetch(
-        isEnabled('feeding', 'production')
+        productionEnabled
             ? `/feeding/productions?page=${page}&size=${PAGE_SIZE}`
             : null
     );
@@ -50,7 +52,7 @@ export default function Productions() {
     const {
         data: store, loading: storeLoading, error: storeError,
         refetch: refetchStore,
-    } = useFarmStore();
+    } = useFarmStore(productionEnabled);
 
     const batches     = batchRes?.content || [];
     const hasNext     = batchRes?.hasNext === true;
@@ -67,7 +69,7 @@ export default function Productions() {
         return () => clearTimeout(t);
     }, [flash]);
 
-    if (!isEnabled('feeding', 'production')) {
+    if (!productionEnabled) {
         return (
             <FeatureNotAvailable
                 title="Feed Productions"

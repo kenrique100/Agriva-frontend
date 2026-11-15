@@ -47,7 +47,7 @@ export default function PoultryMortalityTab({
 
     const handleSaved = () => {
         setShowRecord(false);
-        setFlash({ type: 'success', text: 'Mortality recorded — batch count decremented.' });
+        setFlash({ type: 'success', text: 'Mortality recorded batch count decremented.' });
         refetch();
         onBatchChanged?.();
     };

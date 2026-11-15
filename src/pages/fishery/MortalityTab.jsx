@@ -48,7 +48,7 @@ export default function MortalityTab({
 
     const handleSaved = () => {
         setShowRecord(false);
-        setFlash({ type: 'success', text: 'Mortality recorded — pond stock decremented.' });
+        setFlash({ type: 'success', text: 'Mortality recorded pond stock decremented.' });
         refetch();
         onPondChanged?.();
     };

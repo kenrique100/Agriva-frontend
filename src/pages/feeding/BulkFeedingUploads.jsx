@@ -17,8 +17,6 @@ import ExcelUploadDropzone from '@/components/feeding/ExcelUploadDropzone';
 
 const PAGE_SIZE = 20;
 
-/* ---------------- Excel templates per stream ---------------- */
-
 const TEMPLATES = {
     ingredients: {
         headers: [
@@ -76,7 +74,7 @@ const STREAM_META = [
         stream: 'formulations',
         label: 'Formulations',
         icon: FlaskConical,
-        description: 'Groups rows by name to build CUSTOM formulations. ALGORITHM mode is not supported via bulk upload — create those from the Formulations page.',
+        description: 'Groups rows by name to build CUSTOM formulations. ALGORITHM mode is not supported via bulk upload. Create those from the Formulations page.',
         emptyDescription: 'Upload a file to compose CUSTOM formulations from your ingredient master.',
     },
     {
@@ -90,12 +88,10 @@ const STREAM_META = [
         stream: 'feedings',
         label: 'Feedings',
         icon: Utensils,
-        description: 'Records feed deliveries. Consumers are resolved by display name — the name must match a live pond or poultry house.',
+        description: 'Records feed deliveries. Consumers are resolved by display name.The name must match a live pond or poultry house.',
         emptyDescription: 'Upload a file to record feedings across ponds and poultry houses.',
     },
 ];
-
-/* ---------------- Sub-component: one stream tab ---------------- */
 
 function StreamTab({ stream, label, description, template, emptyDescription, canWrite }) {
     const [page, setPage] = useState(0);
@@ -211,8 +207,6 @@ function StreamTab({ stream, label, description, template, emptyDescription, can
         </div>
     );
 }
-
-/* ---------------- Main page ---------------- */
 
 export default function BulkFeedingUploads() {
     const { user } = useAuth();

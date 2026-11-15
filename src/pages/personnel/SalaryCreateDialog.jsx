@@ -21,7 +21,7 @@ export default function SalaryCreateDialog({ open, onClose, onSaved }) {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!hasActive) { setError('No active investment — activate one first.'); return; }
+        if (!hasActive) { setError('No active investment activate one first.'); return; }
         setSubmitting(true);
         setError('');
         try {

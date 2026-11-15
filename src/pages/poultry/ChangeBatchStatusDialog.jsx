@@ -11,15 +11,15 @@ import BatchStatusBadge from '@/components/poultry/BatchStatusBadge';
 const STATUS_OPTIONS = [
     {
         value: 'ACTIVE',
-        description: 'Flock is currently housed — contributes to house headcount.',
+        description: 'Flock is currently housed contributes to house headcount.',
     },
     {
         value: 'CLOSED',
-        description: 'Flock harvested or moved out — excluded from headcount.',
+        description: 'Flock harvested or moved out excluded from headcount.',
     },
     {
         value: 'CULLED',
-        description: 'Flock culled — excluded from headcount.',
+        description: 'Flock culled excluded from headcount.',
     },
 ];
 

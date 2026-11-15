@@ -26,6 +26,9 @@ export default function Feedings() {
     const fisheryAvailable = isEnabled('fishery');
     const poultryAvailable = isEnabled('poultry');
 
+    const consumptionEnabled = isEnabled('feeding', 'consumption');
+    const productionEnabled  = isEnabled('feeding', 'production');
+
     // Filters live in URL so links from Pond/House detail tabs are shareable
     const [searchParams, setSearchParams] = useSearchParams();
     const filterType = searchParams.get('consumerType');
@@ -37,7 +40,7 @@ export default function Feedings() {
     const {
         data: feedingsRes, loading, error, refetch: refetchFeedings,
     } = useFeedings(
-        isEnabled('feeding', 'consumption') ? page : null,
+        consumptionEnabled ? page : null,
         PAGE_SIZE,
         filterType,
         filterId
@@ -46,7 +49,7 @@ export default function Feedings() {
     const {
         data: store, loading: storeLoading, error: storeError,
         refetch: refetchStore,
-    } = useFarmStore();
+    } = useFarmStore(productionEnabled);
 
     const feedings = feedingsRes?.content || [];
     const hasNext  = feedingsRes?.hasNext === true;
@@ -54,8 +57,8 @@ export default function Feedings() {
     const pageNumber = (feedingsRes?.page ?? page) + 1;
 
     // Consumer filter options
-    const { data: filterPondsRes } = usePondOptions(filterType === 'FISHERY');
-    const { data: filterHousesRes } = useHouseOptions(filterType === 'POULTRY');
+    const { data: filterPondsRes }  = usePondOptions(filterType === 'FISHERY' && fisheryAvailable);
+    const { data: filterHousesRes } = useHouseOptions(filterType === 'POULTRY' && poultryAvailable);
 
     const consumerOptions = useMemo(() => {
         if (filterType === 'FISHERY') return filterPondsRes?.content || [];
@@ -77,7 +80,7 @@ export default function Feedings() {
         setPage(0);
     }, [filterType, filterId]);
 
-    if (!isEnabled('feeding', 'consumption')) {
+    if (!consumptionEnabled) {
         return (
             <FeatureNotAvailable
                 title="Feedings"
@@ -117,7 +120,7 @@ export default function Feedings() {
             text: `Fed ${created?.quantityKg ?? '—'} kg to ${created?.consumerDisplayName ?? ''}.`,
         });
         refetchFeedings();
-        refetchStore();
+        if (productionEnabled) refetchStore();
     };
 
     // Consumer type choices respecting feature flags
@@ -146,12 +149,14 @@ export default function Feedings() {
 
             <FlashBanner flash={flash} onClose={() => setFlash(null)} />
 
-            <FeedStoreCard
-                store={store}
-                loading={storeLoading}
-                error={storeError}
-                onRefresh={refetchStore}
-            />
+            {productionEnabled && (
+                <FeedStoreCard
+                    store={store}
+                    loading={storeLoading}
+                    error={storeError}
+                    onRefresh={refetchStore}
+                />
+            )}
 
             {/* Filter bar */}
             <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-white p-3">

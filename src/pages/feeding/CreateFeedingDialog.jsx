@@ -337,8 +337,6 @@ export default function CreateFeedingDialog({ open, onClose, onSaved }) {
     );
 }
 
-/* ---------------- helpers ---------------- */
-
 function TypeCard({ active, onClick, disabled, icon: Icon, title, description, tone }) {
     const toneActive = tone === 'blue'
         ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-200'

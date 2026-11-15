@@ -62,7 +62,7 @@ export default function PoultryWeightsTab({
 
     const handleSaved = () => {
         setShowRecord(false);
-        setFlash({ type: 'success', text: 'Weight sample recorded — batch average updated.' });
+        setFlash({ type: 'success', text: 'Weight sample recorded batch average updated.' });
         refetch();
         onBatchChanged?.();
     };
