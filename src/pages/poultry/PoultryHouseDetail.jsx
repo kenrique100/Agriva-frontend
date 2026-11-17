@@ -20,7 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import FlashBanner from '@/components/shared/FlashBanner';
 import EmptyState from '@/components/shared/EmptyState';
 import FeatureNotAvailable from '@/components/shared/FeatureNotAvailable';
-import ConfirmDialog from '@/components/ui/Confirm-Dialog';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import PoultrySpeciesBadge from '@/components/poultry/PoultrySpeciesBadge';
 import BatchStatusBadge from '@/components/poultry/BatchStatusBadge';
 import FeedingsTable from '@/components/feeding/FeedingsTable';

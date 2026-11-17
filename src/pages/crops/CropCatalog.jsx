@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import CreateCropDialog from './CreateCropDialog';
-import ConfirmDialog from '@/components/ui/Confirm-Dialog';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import api from '@/services/api';
 
 export default function CropCatalog() {

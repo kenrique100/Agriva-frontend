@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import LogActivityDialog from './LogActivityDialog';
 import LogHarvestDialog from './LogHarvestDialog';
-import ConfirmDialog from '@/components/ui/Confirm-Dialog';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import api from '@/services/api';
 
 const CYCLE_STATUS_COLORS = {

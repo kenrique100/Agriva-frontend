@@ -15,7 +15,7 @@ import FlashBanner from '@/components/shared/FlashBanner';
 import EmptyState from '@/components/shared/EmptyState';
 import PaginationControls from '@/components/shared/PaginationControls';
 import FeatureNotAvailable from '@/components/shared/FeatureNotAvailable';
-import ConfirmDialog from '@/components/ui/Confirm-Dialog';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import PoultrySpeciesBadge from '@/components/poultry/PoultrySpeciesBadge';
 
 import CreatePoultryHouseDialog from './CreatePoultryHouseDialog';

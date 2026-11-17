@@ -32,9 +32,7 @@ const extractErrorMessage = (err, fallback) => {
     if (typeof data.message === 'string' && data.message.trim()) return data.message;
     if (Array.isArray(data.errors) && data.errors.length) return data.errors.join(', ');
     if (typeof data === 'object' && !Array.isArray(data)) {
-        const parts = Object.entries(data)
-            .filter(([k, v]) => typeof v === 'string' && !['path', 'status', 'timestamp'].includes(k))
-            .map(([k, v]) => `${k}: ${v}`);
+        const parts = Object.entries(data).filter(([k, v]) => typeof v === 'string' && !['path', 'status', 'timestamp'].includes(k)).map(([k, v]) => `${k}: ${v}`);
         if (parts.length) return parts.join(', ');
     }
     return fallback;
@@ -60,28 +58,20 @@ const buildPayload = (formData, transactionId) => {
 };
 
 export default function Incomes() {
-    // ---- Cursor pagination state ----
-    // `cursor`       : the token for the CURRENT page (null → page 1)
-    // `cursorHistory`: the tokens we've come from, used to go "Previous"
     const [cursor, setCursor] = useState(null);
     const [cursorHistory, setCursorHistory] = useState([]);
     const pageNumber = cursorHistory.length + 1;
 
-    const cursorUrl = `/incomes/cursor?size=${PAGE_SIZE}` +
-        (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
-
+    const cursorUrl = `/incomes/cursor?size=${PAGE_SIZE}` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
     const { data: response, loading, refetch } = useFetch(cursorUrl);
 
     const incomes = response?.content || [];
     const hasNext = response?.hasNext === true;
     const nextCursor = response?.nextCursor || null;
 
-    // `useFetch` recreates `refetch` whenever the URL changes. Polling must
-    // always call the LATEST one, otherwise it hits a stale page (see header).
     const refetchRef = useRef(refetch);
     useEffect(() => { refetchRef.current = refetch; }, [refetch]);
 
-    // ---- Existing modal / upload state ----
     const [showModal, setShowModal] = useState(false);
     const [showDetails, setShowDetails] = useState(null);
     const [editingId, setEditingId] = useState(null);
@@ -166,11 +156,6 @@ export default function Incomes() {
         setReceiptFile(file);
     };
 
-    // Called after a submit succeeds. Because we reset the cursor to `null`
-    // at that moment, the URL has just switched to page 1 and useFetch is
-    // already re-running. This poller piggy-backs on that URL to keep
-    // refreshing page 1 until the Kafka-driven staged row becomes a real
-    // income row on the backend.
     const scheduleRefetchPolling = (attempts = 8, intervalMs = 8000) => {
         let i = 0;
         const tick = () => {
@@ -204,8 +189,6 @@ export default function Incomes() {
             } else {
                 await api.post('/incomes', body);
                 setFlash({ type: 'success', text: 'Income submitted. It will appear shortly.' });
-                // Reset to page 1 so the new row is visible once Kafka + the
-                // validator finish moving it into the `income` table.
                 goFirstPage();
                 scheduleRefetchPolling();
             }
@@ -245,9 +228,6 @@ export default function Incomes() {
         if (!window.confirm('Are you sure you want to delete this income?')) return;
         try {
             await api.delete(`/incomes/${id}`);
-            // If the deleted row was the last one on the current page, and we
-            // are not on page 1, step back one page so the UI never shows an
-            // empty table while earlier rows exist.
             if (incomes.length === 1 && cursor !== null) {
                 goPrev();
             } else {
@@ -259,15 +239,15 @@ export default function Incomes() {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <h2 className="text-2xl font-bold tracking-tight">Income Records</h2>
-                <div className="flex gap-2 w-full sm:w-auto">
+                <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
                     <input type="file" accept=".xlsx, .xls, .csv" className="hidden" ref={bulkInputRef} onChange={handleBulkUpload} />
-                    <Button onClick={() => bulkInputRef.current?.click()} disabled={isUploading} variant="outline" className="flex-1 sm:flex-none">
+                    <Button onClick={() => bulkInputRef.current?.click()} disabled={isUploading} variant="outline" className="w-full sm:w-auto">
                         <Upload className="w-4 h-4 mr-2" /> {isUploading ? 'Uploading...' : 'Upload Excel'}
                     </Button>
-                    <Button onClick={openCreateModal} className="bg-primary-600 hover:bg-primary-700 flex-1 sm:flex-none">
+                    <Button onClick={openCreateModal} className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto">
                         <Plus className="w-4 h-4 mr-2" /> Add Income
                     </Button>
                 </div>
@@ -281,7 +261,6 @@ export default function Incomes() {
                 </div>
             )}
 
-            {/* Details modal (unchanged) */}
             <Dialog open={!!showDetails} onOpenChange={(open) => !open && setShowDetails(null)}>
                 <DialogContent className="sm:max-w-[425px]">
                     <DialogHeader><DialogTitle>Income Details</DialogTitle></DialogHeader>
@@ -310,16 +289,15 @@ export default function Incomes() {
                 </DialogContent>
             </Dialog>
 
-            {/* Create / Edit modal (unchanged) */}
             <Dialog open={showModal} onOpenChange={(open) => { if (!submitting) setShowModal(open); }}>
                 <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                     <DialogHeader><DialogTitle>{editingId ? 'Edit Income' : 'Add New Income'}</DialogTitle></DialogHeader>
                     <form onSubmit={handleSubmit} className="space-y-4 pt-4">
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-2"><label className="text-sm font-medium">Reason / Source</label><Input type="text" required value={formData.reason} onChange={e => setFormData({ ...formData, reason: e.target.value })} /></div>
                             <div className="space-y-2"><label className="text-sm font-medium">Date</label><Input type="date" required value={formData.incomeDate} onChange={e => setFormData({ ...formData, incomeDate: e.target.value })} /></div>
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-2"><label className="text-sm font-medium">Category</label>
                                 <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value })}>
                                     {CATEGORIES.map(c => <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>)}
@@ -331,7 +309,7 @@ export default function Incomes() {
                                 </select>
                             </div>
                         </div>
-                        <div className="grid grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div className="space-y-2"><label className="text-sm font-medium">Qty</label><Input type="number" min="1" required value={formData.quantity} onChange={e => setFormData({ ...formData, quantity: e.target.value })} /></div>
                             <div className="space-y-2"><label className="text-sm font-medium">Amount Rec.</label><Input type="number" step="0.01" min="0.01" required value={formData.amountReceived} onChange={e => setFormData({ ...formData, amountReceived: e.target.value })} /></div>
                             <div className="space-y-2"><label className="text-sm font-medium">Exp. Amount</label><Input type="number" step="0.01" min="0.01" required value={formData.expectedAmount} onChange={e => setFormData({ ...formData, expectedAmount: e.target.value })} /></div>
@@ -356,7 +334,6 @@ export default function Incomes() {
                 </DialogContent>
             </Dialog>
 
-            {/* Table */}
             <div className="rounded-md border bg-white shadow-sm overflow-x-auto">
                 <Table>
                     <TableHeader>
@@ -379,10 +356,10 @@ export default function Incomes() {
                         ) : (
                             incomes.map(inc => (
                                 <TableRow key={inc.id} className="cursor-pointer hover:bg-gray-50" onClick={() => setShowDetails(inc)}>
-                                    <TableCell>{formatDate(inc.incomeDate)}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{formatDate(inc.incomeDate)}</TableCell>
                                     <TableCell className="font-medium">{inc.reason}</TableCell>
                                     <TableCell className="hidden md:table-cell"><Badge variant="outline">{inc.category?.replace(/_/g, ' ')}</Badge></TableCell>
-                                    <TableCell className="text-right font-semibold text-green-600">+{formatCurrency(inc.amountReceived, inc.currency)}</TableCell>
+                                    <TableCell className="text-right font-semibold text-green-600 whitespace-nowrap">+{formatCurrency(inc.amountReceived, inc.currency)}</TableCell>
                                     <TableCell className="hidden md:table-cell">
                                         {inc.receipt
                                             ? <button type="button" onClick={(e) => { e.stopPropagation(); openProtectedFile(inc.receipt); }} className="text-blue-600 text-sm flex items-center hover:underline"><FileText className="w-4 h-4 mr-1" /> View</button>
@@ -411,20 +388,21 @@ export default function Incomes() {
                 </Table>
             </div>
 
-            {/* Pagination controls */}
-            <div className="flex items-center justify-between">
-                <p className="text-sm text-muted-foreground">
+            {/* Responsive Pagination */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-4">
+                <p className="text-sm text-muted-foreground w-full text-center sm:text-left">
                     Page <span className="font-semibold text-foreground">{pageNumber}</span>
                     {incomes.length > 0 && (
                         <> · showing <span className="font-semibold text-foreground">{incomes.length}</span> record{incomes.length === 1 ? '' : 's'}</>
                     )}
                 </p>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-center sm:justify-end">
                     <Button
                         variant="outline"
                         size="sm"
                         onClick={goPrev}
                         disabled={cursorHistory.length === 0 || loading}
+                        className="flex-1 sm:flex-none"
                     >
                         <ChevronLeft className="h-4 w-4 mr-1" /> Previous
                     </Button>
@@ -433,6 +411,7 @@ export default function Incomes() {
                         size="sm"
                         onClick={goNext}
                         disabled={!hasNext || loading}
+                        className="flex-1 sm:flex-none"
                     >
                         Next <ChevronRight className="h-4 w-4 ml-1" />
                     </Button>

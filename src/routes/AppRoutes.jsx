@@ -30,7 +30,6 @@ import Fields from '../pages/crops/Fields';
 import CropCatalog from '../pages/crops/CropCatalog';
 import CropCycleDetails from '../pages/crops/CropCycleDetails';
 
-// Feed Management — M2…M5, M8, M11 real
 import Ingredients from '../pages/feeding/Ingredients';
 import Forecasts from '../pages/feeding/Forecasts';
 import ForecastDetails from '../pages/feeding/ForecastDetails';
@@ -38,18 +37,15 @@ import Formulations from '../pages/feeding/Formulations';
 import FormulationDetails from '../pages/feeding/FormulationDetails';
 import Productions from '../pages/feeding/Productions';
 import Feedings from '../pages/feeding/Feedings';
-import BulkFeedingUploads from '../pages/feeding/BulkFeedingUploads';
 
-// Fishery — M6 real
+// Fishery
 import Ponds from '../pages/fishery/Ponds';
 import PondDetail from '../pages/fishery/PondDetail';
 
-// Poultry — M7 real
+// Poultry
 import PoultryHouses from '../pages/poultry/PoultryHouses';
 import PoultryHouseDetail from '../pages/poultry/PoultryHouseDetail';
 import PoultryBatchDetail from '../pages/poultry/PoultryBatchDetail';
-
-import ComingSoon from '../pages/shared/ComingSoon';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
     const { user, loading } = useAuth();
@@ -60,8 +56,6 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
 };
 
 const VIEW_ROLES = ['MASTER', 'SUB_USER', 'ADMIN'];
-const WRITE_ROLES = ['MASTER', 'ADMIN'];
-
 export default function AppRoutes() {
     return useRoutes([
         {
@@ -99,7 +93,7 @@ export default function AppRoutes() {
                 { path: '/crops/catalog', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><CropCatalog /></ProtectedRoute> },
                 { path: '/crops/cycles/:id', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><CropCycleDetails /></ProtectedRoute> },
 
-                // FEED MANAGEMENT — M2…M5, M8, M11 real
+                // FEED MANAGEMENT
                 { path: '/feeding', element: <Navigate to="/feeding/ingredients" replace /> },
                 { path: '/feeding/ingredients', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Ingredients /></ProtectedRoute> },
                 { path: '/feeding/forecasts', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Forecasts /></ProtectedRoute> },
@@ -108,14 +102,13 @@ export default function AppRoutes() {
                 { path: '/feeding/formulations/:id', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><FormulationDetails /></ProtectedRoute> },
                 { path: '/feeding/productions', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Productions /></ProtectedRoute> },
                 { path: '/feeding/feedings', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Feedings /></ProtectedRoute> },
-                { path: '/feeding/bulk', element: <ProtectedRoute allowedRoles={WRITE_ROLES}><BulkFeedingUploads /></ProtectedRoute> },
 
-                // FISHERY — M6 real
+                // FISHERY
                 { path: '/fishery', element: <Navigate to="/fishery/ponds" replace /> },
                 { path: '/fishery/ponds', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Ponds /></ProtectedRoute> },
                 { path: '/fishery/ponds/:id', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><PondDetail /></ProtectedRoute> },
 
-                // POULTRY — M7 real
+                // POULTRY
                 { path: '/poultry', element: <Navigate to="/poultry/houses" replace /> },
                 { path: '/poultry/houses', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><PoultryHouses /></ProtectedRoute> },
                 { path: '/poultry/houses/:id', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><PoultryHouseDetail /></ProtectedRoute> },

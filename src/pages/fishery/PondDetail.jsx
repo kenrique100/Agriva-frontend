@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 import FlashBanner from '@/components/shared/FlashBanner';
 import FeatureNotAvailable from '@/components/shared/FeatureNotAvailable';
-import ConfirmDialog from '@/components/ui/Confirm-Dialog';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import PondStockSummaryCard from '@/components/fishery/PondStockSummaryCard';
 import PondStockTable from '@/components/fishery/PondStockTable';
 import FeedingsTable from '@/components/feeding/FeedingsTable';

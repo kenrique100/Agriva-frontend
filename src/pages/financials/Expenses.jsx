@@ -61,14 +61,11 @@ const buildPayload = (formData, transactionId) => {
 };
 
 export default function Expenses() {
-    // ---- Cursor pagination ----
     const [cursor, setCursor] = useState(null);
     const [cursorHistory, setCursorHistory] = useState([]);
     const pageNumber = cursorHistory.length + 1;
 
-    const cursorUrl = `/expenses/cursor?size=${PAGE_SIZE}` +
-        (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
-
+    const cursorUrl = `/expenses/cursor?size=${PAGE_SIZE}` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
     const { data: response, loading, refetch } = useFetch(cursorUrl);
 
     const expenses = response?.content || [];
@@ -78,7 +75,6 @@ export default function Expenses() {
     const refetchRef = useRef(refetch);
     useEffect(() => { refetchRef.current = refetch; }, [refetch]);
 
-    // ---- Active investment side panel ----
     const { data: activeInvestment, refetch: refetchActiveInvestment } = useFetch('/investments/active');
     const refetchActiveRef = useRef(refetchActiveInvestment);
     useEffect(() => { refetchActiveRef.current = refetchActiveInvestment; }, [refetchActiveInvestment]);
@@ -88,7 +84,6 @@ export default function Expenses() {
     const activeExhausted = hasActive && remaining <= 0;
     const canRecordExpense = hasActive && !activeExhausted;
 
-    // ---- Modal / upload state ----
     const [showModal, setShowModal] = useState(false);
     const [showDetails, setShowDetails] = useState(null);
     const [editingId, setEditingId] = useState(null);
@@ -173,8 +168,6 @@ export default function Expenses() {
         setReceiptFile(file);
     };
 
-    // Same pattern as Incomes — piggybacks on the refetchRef so it always
-    // hits the CURRENT url (which after submit was reset to page 1).
     const scheduleRefetchPolling = (attempts = 8, intervalMs = 8000) => {
         let i = 0;
         const tick = () => {
@@ -267,21 +260,20 @@ export default function Expenses() {
     const overBudgetInForm = canRecordExpense && formData.amountPaid !== '' && Number(formData.amountPaid) > remaining;
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <h2 className="text-2xl font-bold tracking-tight">Expense Records</h2>
-                <div className="flex gap-2 w-full sm:w-auto">
+                <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
                     <input type="file" accept=".xlsx, .xls, .csv" className="hidden" ref={bulkInputRef} onChange={handleBulkUpload} />
-                    <Button onClick={() => bulkInputRef.current?.click()} disabled={isUploading || !canRecordExpense} variant="outline" className="flex-1 sm:flex-none">
+                    <Button onClick={() => bulkInputRef.current?.click()} disabled={isUploading || !canRecordExpense} variant="outline" className="w-full sm:w-auto">
                         <Upload className="w-4 h-4 mr-2" /> {isUploading ? 'Uploading...' : 'Upload Excel'}
                     </Button>
-                    <Button onClick={openCreateModal} disabled={!canRecordExpense} className="bg-primary-600 hover:bg-primary-700 flex-1 sm:flex-none">
+                    <Button onClick={openCreateModal} disabled={!canRecordExpense} className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto">
                         <Plus className="w-4 h-4 mr-2" /> Add Expense
                     </Button>
                 </div>
             </div>
 
-            {/* Active investment banners (unchanged) */}
             {!hasActive && (
                 <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
                     <div className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><div><div className="font-semibold">No active investment</div><div className="mt-1">Go to <strong>Investments</strong> and activate one before recording expenses.</div></div></div>
@@ -294,7 +286,7 @@ export default function Expenses() {
             )}
             {hasActive && !activeExhausted && (
                 <div className="rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900">
-                    <div className="flex items-start gap-2"><Wallet className="mt-0.5 h-4 w-4 shrink-0" /><div className="flex-1"><div className="font-semibold">Active investment — {activeInvestment.investorName}</div><div className="mt-1 text-green-800">Remaining: <strong>{formatCurrency(activeInvestment.remainingAmount, activeInvestment.currency)}</strong> of {formatCurrency(activeInvestment.amount, activeInvestment.currency)} · Spent: {formatCurrency(activeInvestment.spentAmount, activeInvestment.currency)}</div></div></div>
+                    <div className="flex items-start gap-2"><Wallet className="mt-0.5 h-4 w-4 shrink-0" /><div className="flex-1"><div className="font-semibold">Active investment - {activeInvestment.investorName}</div><div className="mt-1 text-green-800">Remaining: <strong>{formatCurrency(activeInvestment.remainingAmount, activeInvestment.currency)}</strong> of {formatCurrency(activeInvestment.amount, activeInvestment.currency)} · Spent: {formatCurrency(activeInvestment.spentAmount, activeInvestment.currency)}</div></div></div>
                 </div>
             )}
 
@@ -306,7 +298,6 @@ export default function Expenses() {
                 </div>
             )}
 
-            {/* Details modal (unchanged) */}
             <Dialog open={!!showDetails} onOpenChange={(open) => !open && setShowDetails(null)}>
                 <DialogContent className="sm:max-w-[425px]">
                     <DialogHeader><DialogTitle>Expense Details</DialogTitle></DialogHeader>
@@ -335,16 +326,15 @@ export default function Expenses() {
                 </DialogContent>
             </Dialog>
 
-            {/* Create / Edit modal (unchanged) */}
             <Dialog open={showModal} onOpenChange={(open) => { if (!submitting) setShowModal(open); }}>
                 <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                     <DialogHeader><DialogTitle>{editingId ? 'Edit Expense' : 'Add New Expense'}</DialogTitle></DialogHeader>
                     <form onSubmit={handleSubmit} className="space-y-4 pt-4">
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-2"><label className="text-sm font-medium">Reason</label><Input type="text" required value={formData.reason} onChange={e => setFormData({ ...formData, reason: e.target.value })} /></div>
                             <div className="space-y-2"><label className="text-sm font-medium">Date</label><Input type="date" required value={formData.expenseDate} onChange={e => setFormData({ ...formData, expenseDate: e.target.value })} /></div>
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-2"><label className="text-sm font-medium">Category</label>
                                 <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value })}>
                                     {CATEGORIES.map(c => <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>)}
@@ -356,7 +346,7 @@ export default function Expenses() {
                                 </select>
                             </div>
                         </div>
-                        <div className="grid grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div className="space-y-2"><label className="text-sm font-medium">Qty</label><Input type="number" min="1" required value={formData.qtyPurchased} onChange={e => setFormData({ ...formData, qtyPurchased: e.target.value })} /></div>
                             <div className="space-y-2"><label className="text-sm font-medium">Amount Paid</label><Input type="number" step="0.01" min="0.01" required value={formData.amountPaid} onChange={e => setFormData({ ...formData, amountPaid: e.target.value })} /></div>
                             <div className="space-y-2"><label className="text-sm font-medium">Exp. Amount</label><Input type="number" step="0.01" min="0.01" required value={formData.expectedAmount} onChange={e => setFormData({ ...formData, expectedAmount: e.target.value })} /></div>
@@ -382,7 +372,6 @@ export default function Expenses() {
                 </DialogContent>
             </Dialog>
 
-            {/* Table */}
             <div className="rounded-md border bg-white shadow-sm overflow-x-auto">
                 <Table>
                     <TableHeader>
@@ -405,10 +394,10 @@ export default function Expenses() {
                         ) : (
                             expenses.map(exp => (
                                 <TableRow key={exp.id} className="cursor-pointer hover:bg-gray-50" onClick={() => setShowDetails(exp)}>
-                                    <TableCell>{formatDate(exp.expenseDate)}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{formatDate(exp.expenseDate)}</TableCell>
                                     <TableCell className="font-medium">{exp.reason}</TableCell>
                                     <TableCell className="hidden md:table-cell"><Badge variant="outline">{exp.category?.replace(/_/g, ' ')}</Badge></TableCell>
-                                    <TableCell className="text-right font-semibold text-red-600">
+                                    <TableCell className="text-right font-semibold text-red-600 whitespace-nowrap">
                                         -{formatCurrency(exp.amountPaid, exp.currency)}
                                         {Number(exp.dueBalance) > 0 && <span className="block text-xs font-normal text-amber-600">Due: {formatCurrency(exp.dueBalance, exp.currency)}</span>}
                                     </TableCell>
@@ -440,20 +429,21 @@ export default function Expenses() {
                 </Table>
             </div>
 
-            {/* Pagination controls */}
-            <div className="flex items-center justify-between">
-                <p className="text-sm text-muted-foreground">
+            {/* Responsive Pagination */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-4">
+                <p className="text-sm text-muted-foreground w-full text-center sm:text-left">
                     Page <span className="font-semibold text-foreground">{pageNumber}</span>
                     {expenses.length > 0 && (
                         <> · showing <span className="font-semibold text-foreground">{expenses.length}</span> record{expenses.length === 1 ? '' : 's'}</>
                     )}
                 </p>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-center sm:justify-end">
                     <Button
                         variant="outline"
                         size="sm"
                         onClick={goPrev}
                         disabled={cursorHistory.length === 0 || loading}
+                        className="flex-1 sm:flex-none"
                     >
                         <ChevronLeft className="h-4 w-4 mr-1" /> Previous
                     </Button>
@@ -462,6 +452,7 @@ export default function Expenses() {
                         size="sm"
                         onClick={goNext}
                         disabled={!hasNext || loading}
+                        className="flex-1 sm:flex-none"
                     >
                         Next <ChevronRight className="h-4 w-4 ml-1" />
                     </Button>

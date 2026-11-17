@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext.jsx';
 import { useFeatureFlags } from '@/context/FeatureFlagContext.jsx';
 import { useFetch } from '@/hooks/useFetch.js';
 import { formatCurrency, formatDate } from '@/utils/formatters.js';
-import { Plus, FlaskConical, ChevronRight } from 'lucide-react';
+import api from '../../services/api';
+import { Plus, FlaskConical, ChevronRight, Upload } from 'lucide-react';
 
 import {
     Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -24,6 +25,21 @@ const PAGE_SIZE = 20;
 
 const fmtKg = (v) => (v == null ? '—' : `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 4 })} kg`);
 const fmtPct = (v) => (v == null ? '—' : `${Number(v).toFixed(2)}%`);
+
+const extractErrorMessage = (err, fallback) => {
+    const data = err?.response?.data;
+    if (!data) return err?.message || fallback;
+    if (typeof data === 'string') return data;
+    if (typeof data.message === 'string' && data.message.trim()) return data.message;
+    if (Array.isArray(data.errors) && data.errors.length) return data.errors.join(', ');
+    if (typeof data === 'object' && !Array.isArray(data)) {
+        const parts = Object.entries(data)
+            .filter(([k, v]) => typeof v === 'string' && !['path', 'status', 'timestamp'].includes(k))
+            .map(([k, v]) => `${k}: ${v}`);
+        if (parts.length) return parts.join(', ');
+    }
+    return fallback;
+};
 
 export default function Formulations() {
     const { user } = useAuth();
@@ -46,6 +62,9 @@ export default function Formulations() {
 
     const [showCreate, setShowCreate] = useState(false);
     const [flash, setFlash] = useState(null);
+    const [isUploading, setIsUploading] = useState(false);
+
+    const bulkInputRef = useRef(null);
 
     useEffect(() => {
         if (!flash) return;
@@ -65,22 +84,71 @@ export default function Formulations() {
     const goNext = () => { if (hasNext) setPage((p) => p + 1); };
     const goPrev = () => { if (hasPrev) setPage((p) => Math.max(0, p - 1)); };
 
+    const handleBulkUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setIsUploading(true);
+        const body = new FormData();
+        body.append('file', file);
+        try {
+            const res = await api.post('/feeding/bulk/formulations', body);
+            const { totalRows, queued, failed } = res.data || {};
+            setFlash({
+                type: 'success',
+                text: totalRows != null
+                    ? `Uploaded: ${totalRows} rows. Queued: ${queued ?? 0}, Failed: ${failed ?? 0}.`
+                    : 'Upload submitted. It will appear shortly.',
+            });
+            setPage(0);
+            // Staged rows are processed in the background — poll briefly.
+            setTimeout(() => refetch(), 3000);
+            setTimeout(() => refetch(), 8000);
+            setTimeout(() => refetch(), 15000);
+        } catch (err) {
+            setFlash({
+                type: 'error',
+                text: extractErrorMessage(err, 'Bulk upload failed.'),
+            });
+        } finally {
+            setIsUploading(false);
+            if (bulkInputRef.current) bulkInputRef.current.value = '';
+        }
+    };
+
     return (
         <div className="space-y-6 max-w-7xl mx-auto">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h2 className="text-2xl font-bold tracking-tight">Formulations</h2>
                     <p className="text-sm text-muted-foreground mt-1">
-                        Recipes composed from your ingredient master — either ALGORITHM-driven or CUSTOM line-by-line.
+                        Recipes composed from your ingredient master / Either ALGORITHM-driven or CUSTOM line-by-line.
                     </p>
                 </div>
                 {isMaster && (
-                    <Button
-                        onClick={() => setShowCreate(true)}
-                        className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto"
-                    >
-                        <Plus className="w-4 h-4 mr-2" /> New Formulation
-                    </Button>
+                    <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                        <input
+                            type="file"
+                            accept=".xlsx, .xls, .csv"
+                            className="hidden"
+                            ref={bulkInputRef}
+                            onChange={handleBulkUpload}
+                        />
+                        <Button
+                            variant="outline"
+                            onClick={() => bulkInputRef.current?.click()}
+                            disabled={isUploading}
+                            className="w-full sm:w-auto"
+                        >
+                            <Upload className="w-4 h-4 mr-2" />
+                            {isUploading ? 'Uploading...' : 'Upload Excel'}
+                        </Button>
+                        <Button
+                            onClick={() => setShowCreate(true)}
+                            className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto"
+                        >
+                            <Plus className="w-4 h-4 mr-2" /> New Formulation
+                        </Button>
+                    </div>
                 )}
             </div>
 
@@ -119,7 +187,7 @@ export default function Formulations() {
                                         title="No formulations yet"
                                         description={
                                             isMaster
-                                                ? 'Create your first recipe to start producing feed.'
+                                                ? 'Create your first recipe or upload an Excel file to start producing feed.'
                                                 : 'Ask your farm admin to compose a formulation for this farm.'
                                         }
                                     />

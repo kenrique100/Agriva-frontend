@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 import {
     Download, FileSpreadsheet, Map, Sprout, Calendar,
-    Wheat, Package, FlaskConical, Factory, Utensils, Info,
+    Package, FlaskConical, Factory, Utensils,
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { useFeatureFlags } from '@/context/FeatureFlagContext';
@@ -99,7 +99,7 @@ const downloadExcel = (headers, data, filename, sheetName) => {
 
 function TemplateCard({ icon: Icon, iconColor, bgColor, title, headers, onDownload }) {
     return (
-        <div className="border rounded-md bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="border rounded-md bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm hover:shadow transition-shadow">
             <div className="space-y-1">
                 <div className="flex items-center gap-2 font-medium text-gray-900">
                     <Icon className={`h-4 w-4 ${iconColor}`} /> {title}
@@ -119,12 +119,12 @@ function TemplateCard({ icon: Icon, iconColor, bgColor, title, headers, onDownlo
 
 export default function Templates() {
     const { isEnabled } = useFeatureFlags();
-    const feedingBulkEnabled = isEnabled('feeding', 'bulk');
+    const feedingEnabled = isEnabled('feeding');
 
     return (
-        <div className="max-w-3xl space-y-6">
+        <div className="max-w-4xl mx-auto space-y-6 pb-10">
             <div>
-                <h2 className="text-xl font-bold text-gray-900">Import Templates</h2>
+                <h2 className="text-2xl font-bold text-gray-900">Import Templates</h2>
                 <p className="text-sm text-gray-600 mt-1">
                     Download the sample files below to prepare your data for bulk upload.
                     Do not change the column headers.
@@ -133,58 +133,67 @@ export default function Templates() {
 
             <div className="flex flex-col gap-4">
                 {/* FINANCIALS */}
-                <TemplateCard
-                    icon={FileSpreadsheet}
-                    iconColor="text-green-600"
-                    bgColor="bg-green-50 text-green-700"
-                    title="Income Template"
-                    headers={INCOME_HEADERS}
-                    onDownload={() => downloadExcel(
-                        INCOME_HEADERS, INCOME_SAMPLE, "income_template.xlsx", "Income"
-                    )}
-                />
-                <TemplateCard
-                    icon={FileSpreadsheet}
-                    iconColor="text-red-600"
-                    bgColor="bg-red-50 text-red-700"
-                    title="Expense Template"
-                    headers={EXPENSE_HEADERS}
-                    onDownload={() => downloadExcel(
-                        EXPENSE_HEADERS, EXPENSE_SAMPLE, "expense_template.xlsx", "Expenses"
-                    )}
-                />
+                <div className="mt-2">
+                    <h3 className="text-sm font-bold text-gray-900 mb-4">Financial Templates</h3>
+                    <div className="flex flex-col gap-4">
+                        <TemplateCard
+                            icon={FileSpreadsheet}
+                            iconColor="text-green-600"
+                            bgColor="bg-green-50 text-green-700 hover:bg-green-100"
+                            title="Income Template"
+                            headers={INCOME_HEADERS}
+                            onDownload={() => downloadExcel(
+                                INCOME_HEADERS, INCOME_SAMPLE, "income_template.xlsx", "Income"
+                            )}
+                        />
+                        <TemplateCard
+                            icon={FileSpreadsheet}
+                            iconColor="text-red-600"
+                            bgColor="bg-red-50 text-red-700 hover:bg-red-100"
+                            title="Expense Template"
+                            headers={EXPENSE_HEADERS}
+                            onDownload={() => downloadExcel(
+                                EXPENSE_HEADERS, EXPENSE_SAMPLE, "expense_template.xlsx", "Expenses"
+                            )}
+                        />
+                    </div>
+                </div>
 
                 {/* PERSONNEL */}
-                <TemplateCard
-                    icon={FileSpreadsheet}
-                    iconColor="text-blue-600"
-                    bgColor="bg-blue-50 text-blue-700"
-                    title="Task Template"
-                    headers={TASK_HEADERS}
-                    onDownload={() => downloadExcel(
-                        TASK_HEADERS, TASK_SAMPLE, "task_template.xlsx", "Tasks"
-                    )}
-                />
-                <TemplateCard
-                    icon={FileSpreadsheet}
-                    iconColor="text-purple-600"
-                    bgColor="bg-purple-50 text-purple-700"
-                    title="Salary Template"
-                    headers={SALARY_HEADERS}
-                    onDownload={() => downloadExcel(
-                        SALARY_HEADERS, SALARY_SAMPLE, "salary_template.xlsx", "Salaries"
-                    )}
-                />
+                <div className="mt-4 pt-4 border-t">
+                    <h3 className="text-sm font-bold text-gray-900 mb-4">Personnel Templates</h3>
+                    <div className="flex flex-col gap-4">
+                        <TemplateCard
+                            icon={FileSpreadsheet}
+                            iconColor="text-blue-600"
+                            bgColor="bg-blue-50 text-blue-700 hover:bg-blue-100"
+                            title="Task Template"
+                            headers={TASK_HEADERS}
+                            onDownload={() => downloadExcel(
+                                TASK_HEADERS, TASK_SAMPLE, "task_template.xlsx", "Tasks"
+                            )}
+                        />
+                        <TemplateCard
+                            icon={FileSpreadsheet}
+                            iconColor="text-purple-600"
+                            bgColor="bg-purple-50 text-purple-700 hover:bg-purple-100"
+                            title="Salary Template"
+                            headers={SALARY_HEADERS}
+                            onDownload={() => downloadExcel(
+                                SALARY_HEADERS, SALARY_SAMPLE, "salary_template.xlsx", "Salaries"
+                            )}
+                        />
+                    </div>
+                </div>
 
                 {/* CROP MANAGEMENT */}
                 <div className="mt-4 pt-4 border-t">
                     <h3 className="text-sm font-bold text-gray-900 mb-4">Crop Management Templates</h3>
-
                     <div className="flex flex-col gap-4">
                         <TemplateCard
                             icon={Map}
                             iconColor="text-amber-600"
-                            bgColor="bg-amber-50 text-amber-700"
+                            bgColor="bg-amber-50 text-amber-700 hover:bg-amber-100"
                             title="Fields Template"
                             headers={FIELD_HEADERS}
                             onDownload={() => downloadExcel(
@@ -194,7 +203,7 @@ export default function Templates() {
                         <TemplateCard
                             icon={Sprout}
                             iconColor="text-emerald-600"
-                            bgColor="bg-emerald-50 text-emerald-700"
+                            bgColor="bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                             title="Crop Catalog Template"
                             headers={CROP_HEADERS}
                             onDownload={() => downloadExcel(
@@ -204,7 +213,7 @@ export default function Templates() {
                         <TemplateCard
                             icon={Calendar}
                             iconColor="text-indigo-600"
-                            bgColor="bg-indigo-50 text-indigo-700"
+                            bgColor="bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
                             title="Crop Cycles Template"
                             headers={CYCLE_HEADERS}
                             onDownload={() => downloadExcel(
@@ -214,14 +223,17 @@ export default function Templates() {
                     </div>
                 </div>
 
-                {/* FEED MANAGEMENT — only when bulk is enabled */}
-                {feedingBulkEnabled && (
+                {/* FEED MANAGEMENT — shown when feeding module is enabled */}
+                {feedingEnabled && (
                     <div className="mt-4 pt-4 border-t">
-                        <div className="flex items-center justify-between mb-4">
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 gap-2">
                             <h3 className="text-sm font-bold text-gray-900">Feed Management Templates</h3>
-                            <span className="text-[11px] text-muted-foreground">
-                                Upload these from{' '}
-                                <code className="bg-slate-100 px-1 rounded">Feed Management → Bulk Uploads</code>
+                            <span className="text-[11px] text-muted-foreground bg-slate-50 px-2 py-1 rounded border">
+                                Upload these from the corresponding{' '}
+                                <code className="bg-slate-200 px-1 rounded font-semibold text-slate-700">
+                                    Feed Management
+                                </code>{' '}
+                                page
                             </span>
                         </div>
 
@@ -229,7 +241,7 @@ export default function Templates() {
                             <TemplateCard
                                 icon={Package}
                                 iconColor="text-orange-600"
-                                bgColor="bg-orange-50 text-orange-700"
+                                bgColor="bg-orange-50 text-orange-700 hover:bg-orange-100"
                                 title="Feed Ingredients Template"
                                 headers={FEED_INGREDIENT_HEADERS}
                                 onDownload={() => downloadExcel(
@@ -242,7 +254,7 @@ export default function Templates() {
                             <TemplateCard
                                 icon={FlaskConical}
                                 iconColor="text-violet-600"
-                                bgColor="bg-violet-50 text-violet-700"
+                                bgColor="bg-violet-50 text-violet-700 hover:bg-violet-100"
                                 title="Feed Formulations Template"
                                 headers={FEED_FORMULATION_HEADERS}
                                 onDownload={() => downloadExcel(
@@ -255,7 +267,7 @@ export default function Templates() {
                             <TemplateCard
                                 icon={Factory}
                                 iconColor="text-slate-600"
-                                bgColor="bg-slate-50 text-slate-700"
+                                bgColor="bg-slate-50 text-slate-700 hover:bg-slate-100"
                                 title="Feed Productions Template"
                                 headers={FEED_PRODUCTION_HEADERS}
                                 onDownload={() => downloadExcel(
@@ -267,8 +279,8 @@ export default function Templates() {
                             />
                             <TemplateCard
                                 icon={Utensils}
-                                iconColor="text-rose-600"
-                                bgColor="bg-rose-50 text-rose-700"
+                                iconColor="text-teal-600"
+                                bgColor="bg-teal-50 text-teal-700 hover:bg-teal-100"
                                 title="Feed Feedings Template"
                                 headers={FEED_FEEDING_HEADERS}
                                 onDownload={() => downloadExcel(
@@ -279,28 +291,8 @@ export default function Templates() {
                                 )}
                             />
                         </div>
-
-                        <div className="mt-3 rounded-md border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900 flex items-start gap-2">
-                            <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                            <span>
-                                <strong>Formulations bulk upload only supports CUSTOM mode.</strong> ALGORITHM-mode
-                                recipes must be created one at a time from the Formulations page.
-                            </span>
-                        </div>
                     </div>
                 )}
-            </div>
-
-            <div className="bg-yellow-50 border border-yellow-200 rounded-md p-4 text-sm text-yellow-800">
-                <p className="font-semibold mb-1">Formatting notes:</p>
-                <ul className="list-disc pl-5 space-y-1">
-                    <li>Dates must be <code className="bg-yellow-100 px-1 py-0.5 rounded">YYYY-MM-DD</code> (e.g., 2026-12-31).</li>
-                    <li>Currency and Categories must match system enums.</li>
-                    <li>For <strong>Task/Salary</strong>: <code className="bg-yellow-100 px-1 rounded">personnel_email</code> must already exist on the farm.</li>
-                    <li>For <strong>Crop Cycles</strong>: <code className="bg-yellow-100 px-1 rounded">field_name</code> and <code className="bg-yellow-100 px-1 rounded">crop_name</code> must already exist.</li>
-                    <li>For <strong>Feedings</strong>: <code className="bg-yellow-100 px-1 rounded">consumer_type</code> is <strong>FISHERY</strong> or <strong>POULTRY</strong>; <code className="bg-yellow-100 px-1 rounded">consumer_name</code> must match a live pond or house display name.</li>
-                    <li>For <strong>Feed Productions</strong>: <code className="bg-yellow-100 px-1 rounded">formulation_name</code> must match an existing formulation on this farm.</li>
-                </ul>
             </div>
         </div>
     );

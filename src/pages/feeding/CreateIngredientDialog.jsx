@@ -10,9 +10,9 @@ import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 
 const UNITS = [
-    { value: 'KG',   label: 'KG — kilograms' },
-    { value: 'L',    label: 'L — liters' },
-    { value: 'EACH', label: 'EACH — per unit' },
+    { value: 'KG',   label: 'KG(kilograms)' },
+    { value: 'L',    label: 'L(liters)' },
+    { value: 'EACH', label: 'EACH(Per Unit)' },
 ];
 
 const initialForm = {
@@ -124,10 +124,10 @@ export default function CreateIngredientDialog({ open, onClose, onSaved }) {
                                 value={form.currency}
                                 onChange={(e) => setForm({ ...form, currency: e.target.value })}
                             >
-                                <option value="">— (none) —</option>
+                                <option value="">(none)</option>
                                 {CURRENCIES.map((c) => (
                                     <option key={c.code} value={c.code}>
-                                        {c.code} — {c.label}
+                                        {c.code} - {c.label}
                                     </option>
                                 ))}
                             </select>

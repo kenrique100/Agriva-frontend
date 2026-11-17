@@ -1,40 +1,37 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import api from '../services/api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import api from '@/services/api';
 
 export function useFetch(url) {
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-    const hasLoadedRef = useRef(false);
-
-    const fetchData = useCallback(async () => {
-        if (!url) {
-            setLoading(false);
-            setData(null);
-            hasLoadedRef.current = false;
-            return;
-        }
-        if (!hasLoadedRef.current) setLoading(true);
-        try {
-            const response = await api.get(url);
-            setData(response.data);
-            hasLoadedRef.current = true;
-            setError(null);
-        } catch (err) {
-            setError(
-                err.response?.data?.message ||
-                err.response?.data?.error ||
-                err.message
-            );
-        } finally {
-            setLoading(false);
-        }
-    }, [url]);
+    const [data, setData]       = useState(null);
+    const [loading, setLoading] = useState(!!url);
+    const [error, setError]     = useState(null);
+    const [tick, setTick]       = useState(0);
+    const requestIdRef = useRef(0);
 
     useEffect(() => {
-        hasLoadedRef.current = false;
-        fetchData();
-    }, [fetchData]);
+        if (!url) { setData(null); setLoading(false); setError(null); return; }
 
-    return { data, loading, error, refetch: fetchData };
+        const requestId = ++requestIdRef.current;
+        let cancelled = false;
+        setLoading(true); setError(null);
+
+        api.get(url)
+            .then(res => { if (!cancelled && requestId === requestIdRef.current) setData(res.data); })
+            .catch(err => {
+                if (cancelled || requestId !== requestIdRef.current) return;
+                setError(err?.response?.data?.message || err?.message || 'Request failed');
+                setData(null);
+            })
+            .finally(() => {
+                if (cancelled || requestId !== requestIdRef.current) return;
+                setLoading(false);
+            });
+
+        return () => { cancelled = true; };
+    }, [url, tick]);
+
+    const refetch = useCallback(() => setTick(t => t + 1), []);
+    return { data, loading, error, refetch };
 }
+
+export default useFetch;

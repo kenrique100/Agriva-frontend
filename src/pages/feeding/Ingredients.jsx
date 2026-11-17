@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext.jsx';
 import { useFeatureFlags } from '@/context/FeatureFlagContext.jsx';
-import { useFetch } from '@/hooks/useFetch.js';
+import { useIngredients } from '@/hooks/useIngredients';
 import { formatCurrency } from '@/utils/formatters.js';
-import { Plus, Package, PackagePlus } from 'lucide-react';
+import api from '../../services/api';
+import { Plus, Package, PackagePlus, RefreshCw, Loader2, Upload } from 'lucide-react';
 
 import {
     Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -22,6 +23,21 @@ import ReplenishStockDialog from './ReplenishStockDialog.jsx';
 
 const PAGE_SIZE = 20;
 
+const extractErrorMessage = (err, fallback) => {
+    const data = err?.response?.data;
+    if (!data) return err?.message || fallback;
+    if (typeof data === 'string') return data;
+    if (typeof data.message === 'string' && data.message.trim()) return data.message;
+    if (Array.isArray(data.errors) && data.errors.length) return data.errors.join(', ');
+    if (typeof data === 'object' && !Array.isArray(data)) {
+        const parts = Object.entries(data)
+            .filter(([k, v]) => typeof v === 'string' && !['path', 'status', 'timestamp'].includes(k))
+            .map(([k, v]) => `${k}: ${v}`);
+        if (parts.length) return parts.join(', ');
+    }
+    return fallback;
+};
+
 export default function Ingredients() {
     const { user } = useAuth();
     const { isEnabled } = useFeatureFlags();
@@ -29,26 +45,24 @@ export default function Ingredients() {
 
     const [page, setPage] = useState(0);
 
-    // Gate the fetch behind the feature flag so a disabled backend doesn't
-    // get bombarded with 404s.
-    const { data: response, loading, error, refetch } = useFetch(
-        isEnabled('feeding', 'ingredients')
-            ? `/feeding/ingredients?page=${page}&size=${PAGE_SIZE}`
-            : null
-    );
-
-    const ingredients = response?.content || [];
-    const hasNext     = response?.hasNext === true;
-    const hasPrev     = response?.hasPrevious === true;
-    const pageNumber  = (response?.page ?? page) + 1;
+    const {
+        ingredients,
+        stats,
+        loading,
+        error,
+        refetch,
+    } = useIngredients(page, PAGE_SIZE);
 
     const [showCreate, setShowCreate] = useState(false);
     const [replenishingIngredient, setReplenishingIngredient] = useState(null);
     const [flash, setFlash] = useState(null);
+    const [isUploading, setIsUploading] = useState(false);
 
-    // Auto-dismiss flash after 5s (matches existing app pattern)
+    const bulkInputRef = useRef(null);
+
+    // Auto-dismiss flash after 5 s
     useEffect(() => {
-        if (!flash) return;
+        if (!flash) return undefined;
         const t = setTimeout(() => setFlash(null), 5000);
         return () => clearTimeout(t);
     }, [flash]);
@@ -62,10 +76,47 @@ export default function Ingredients() {
         );
     }
 
-    const goNext = () => { if (hasNext) setPage((p) => p + 1); };
-    const goPrev = () => { if (hasPrev) setPage((p) => Math.max(0, p - 1)); };
+    // Pagination state derived from the list response — the backend
+    // PageResponse currently mirrors `content`, `hasNext`, `hasPrevious`.
+    const hasNext = false;
+    const hasPrev = page > 0;
+    const pageNumber = page + 1;
+
+    const goNext = () => setPage((p) => p + 1);
+    const goPrev = () => setPage((p) => Math.max(0, p - 1));
 
     const columnCount = isMaster ? 6 : 5;
+
+    const processingCount =
+        (stats?.PENDING ?? 0) + (stats?.RETRYING ?? 0);
+
+    const handleBulkUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setIsUploading(true);
+        const body = new FormData();
+        body.append('file', file);
+        try {
+            const res = await api.post('/feeding/bulk/ingredients', body);
+            const { totalRows, queued, failed } = res.data || {};
+            setFlash({
+                type: 'success',
+                text: totalRows != null
+                    ? `Uploaded: ${totalRows} rows. Queued: ${queued ?? 0}, Failed: ${failed ?? 0}.`
+                    : 'Upload submitted. It will appear shortly.',
+            });
+            setPage(0);
+            refetch();
+        } catch (err) {
+            setFlash({
+                type: 'error',
+                text: extractErrorMessage(err, 'Bulk upload failed.'),
+            });
+        } finally {
+            setIsUploading(false);
+            if (bulkInputRef.current) bulkInputRef.current.value = '';
+        }
+    };
 
     return (
         <div className="space-y-6 max-w-6xl mx-auto">
@@ -76,15 +127,54 @@ export default function Ingredients() {
                         Master list of ingredients used in feed formulations.
                     </p>
                 </div>
-                {isMaster && (
+                <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                    {isMaster && (
+                        <>
+                            <input
+                                type="file"
+                                accept=".xlsx, .xls, .csv"
+                                className="hidden"
+                                ref={bulkInputRef}
+                                onChange={handleBulkUpload}
+                            />
+                            <Button
+                                variant="outline"
+                                onClick={() => bulkInputRef.current?.click()}
+                                disabled={isUploading}
+                                className="w-full sm:w-auto"
+                            >
+                                <Upload className="w-4 h-4 mr-2" />
+                                {isUploading ? 'Uploading...' : 'Upload Excel'}
+                            </Button>
+                        </>
+                    )}
                     <Button
-                        onClick={() => setShowCreate(true)}
-                        className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto"
+                        variant="outline"
+                        onClick={refetch}
+                        disabled={loading}
+                        className="w-full sm:w-auto"
                     >
-                        <Plus className="w-4 h-4 mr-2" /> New Ingredient
+                        <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+                        Refresh
                     </Button>
-                )}
+                    {isMaster && (
+                        <Button
+                            onClick={() => setShowCreate(true)}
+                            className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto"
+                        >
+                            <Plus className="w-4 h-4 mr-2" /> New Ingredient
+                        </Button>
+                    )}
+                </div>
             </div>
+
+            {processingCount > 0 && (
+                <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Processing {processingCount} bulk-uploaded row
+                    {processingCount === 1 ? '' : 's'} — the list refreshes automatically.
+                </div>
+            )}
 
             <FlashBanner flash={flash} onClose={() => setFlash(null)} />
 
@@ -121,7 +211,7 @@ export default function Ingredients() {
                                         title="No ingredients yet"
                                         description={
                                             isMaster
-                                                ? 'Add your first ingredient to start building formulations.'
+                                                ? 'Add your first ingredient, or upload an Excel file using the button above.'
                                                 : 'Ask your farm admin to add ingredients for this farm.'
                                         }
                                     />

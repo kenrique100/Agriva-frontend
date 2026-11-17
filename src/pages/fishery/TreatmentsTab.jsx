@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import FlashBanner from '@/components/shared/FlashBanner';
 import EmptyState from '@/components/shared/EmptyState';
 import PaginationControls from '@/components/shared/PaginationControls';
-import ConfirmDialog from '@/components/ui/Confirm-Dialog';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 
 import RecordTreatmentDialog from './RecordTreatmentDialog';
 

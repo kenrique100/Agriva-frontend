@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useFeatureFlags } from '@/context/FeatureFlagContext';
 import { useFetch } from '@/hooks/useFetch';
 import { useFarmStore } from '@/hooks/useProductions';
 import { formatCurrency, formatDate, formatDateTime } from '@/utils/formatters';
+import api from '../../services/api';
 import {
-    Plus, Factory, Package, Info,
+    Plus, Factory, Package, Info, Upload,
 } from 'lucide-react';
 
 import {
@@ -29,6 +30,21 @@ const PAGE_SIZE = 20;
 
 const fmtKg = (v) =>
     v == null ? '—' : `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 4 })} kg`;
+
+const extractErrorMessage = (err, fallback) => {
+    const data = err?.response?.data;
+    if (!data) return err?.message || fallback;
+    if (typeof data === 'string') return data;
+    if (typeof data.message === 'string' && data.message.trim()) return data.message;
+    if (Array.isArray(data.errors) && data.errors.length) return data.errors.join(', ');
+    if (typeof data === 'object' && !Array.isArray(data)) {
+        const parts = Object.entries(data)
+            .filter(([k, v]) => typeof v === 'string' && !['path', 'status', 'timestamp'].includes(k))
+            .map(([k, v]) => `${k}: ${v}`);
+        if (parts.length) return parts.join(', ');
+    }
+    return fallback;
+};
 
 export default function Productions() {
     const { user } = useAuth();
@@ -62,6 +78,9 @@ export default function Productions() {
 
     const [showCreate, setShowCreate] = useState(false);
     const [flash, setFlash] = useState(null);
+    const [isUploading, setIsUploading] = useState(false);
+
+    const bulkInputRef = useRef(null);
 
     useEffect(() => {
         if (!flash) return;
@@ -80,6 +99,37 @@ export default function Productions() {
 
     const goNext = () => { if (hasNext) setPage((p) => p + 1); };
     const goPrev = () => { if (hasPrev) setPage((p) => Math.max(0, p - 1)); };
+
+    const handleBulkUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setIsUploading(true);
+        const body = new FormData();
+        body.append('file', file);
+        try {
+            const res = await api.post('/feeding/bulk/productions', body);
+            const { totalRows, queued, failed } = res.data || {};
+            setFlash({
+                type: 'success',
+                text: totalRows != null
+                    ? `Uploaded: ${totalRows} rows. Queued: ${queued ?? 0}, Failed: ${failed ?? 0}.`
+                    : 'Upload submitted. It will appear shortly.',
+            });
+            setPage(0);
+            // Staged rows are processed in the background — poll briefly.
+            setTimeout(() => { refetchBatches(); refetchStore(); }, 3000);
+            setTimeout(() => { refetchBatches(); refetchStore(); }, 8000);
+            setTimeout(() => { refetchBatches(); refetchStore(); }, 15000);
+        } catch (err) {
+            setFlash({
+                type: 'error',
+                text: extractErrorMessage(err, 'Bulk upload failed.'),
+            });
+        } finally {
+            setIsUploading(false);
+            if (bulkInputRef.current) bulkInputRef.current.value = '';
+        }
+    };
 
     const handleCreateSaved = (created) => {
         setShowCreate(false);
@@ -102,12 +152,30 @@ export default function Productions() {
                     </p>
                 </div>
                 {isMaster && (
-                    <Button
-                        onClick={() => setShowCreate(true)}
-                        className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto"
-                    >
-                        <Plus className="w-4 h-4 mr-2" /> New Production
-                    </Button>
+                    <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                        <input
+                            type="file"
+                            accept=".xlsx, .xls, .csv"
+                            className="hidden"
+                            ref={bulkInputRef}
+                            onChange={handleBulkUpload}
+                        />
+                        <Button
+                            variant="outline"
+                            onClick={() => bulkInputRef.current?.click()}
+                            disabled={isUploading}
+                            className="w-full sm:w-auto"
+                        >
+                            <Upload className="w-4 h-4 mr-2" />
+                            {isUploading ? 'Uploading...' : 'Upload Excel'}
+                        </Button>
+                        <Button
+                            onClick={() => setShowCreate(true)}
+                            className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto"
+                        >
+                            <Plus className="w-4 h-4 mr-2" /> New Production
+                        </Button>
+                    </div>
                 )}
             </div>
 
@@ -154,7 +222,7 @@ export default function Productions() {
                                         title="No production batches yet"
                                         description={
                                             isMaster
-                                                ? 'Produce your first batch from a formulation to add feed to the farm store.'
+                                                ? 'Produce your first batch from a formulation or upload an Excel file.'
                                                 : 'Ask your farm admin to run a production batch.'
                                         }
                                     />

@@ -9,14 +9,13 @@ import { Plus, Waves, ChevronRight, Edit, Trash2, Fish } from 'lucide-react';
 import {
     Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
 import FlashBanner from '@/components/shared/FlashBanner';
 import EmptyState from '@/components/shared/EmptyState';
 import PaginationControls from '@/components/shared/PaginationControls';
 import FeatureNotAvailable from '@/components/shared/FeatureNotAvailable';
-import ConfirmDialog from '@/components/ui/Confirm-Dialog';
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 
 import CreatePondDialog from './CreatePondDialog';
 

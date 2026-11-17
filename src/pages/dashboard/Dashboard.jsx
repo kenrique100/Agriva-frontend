@@ -153,7 +153,8 @@ export default function Dashboard() {
 
     const totalFarms = farmsRes?.totalFarms ?? farmsRes?.farms?.length ?? 0;
     const totalUsers = Array.isArray(usersRes) ? usersRes.length : 0;
-    const gridCols = isAdmin ? "lg:grid-cols-4 xl:grid-cols-6" : (isMaster ? "lg:grid-cols-5" : "lg:grid-cols-3");
+
+    const summaryGridCols = isMaster ? "lg:grid-cols-5" : "lg:grid-cols-3";
 
     const storeKg     = Number(feedStore?.quantityOnHandKg ?? 0);
     const storeBags   = Number(feedStore?.fullBags ?? 0);
@@ -163,7 +164,7 @@ export default function Dashboard() {
     const showOpsSection = showFeedStore || showPonds || showPoultry;
 
     return (
-        <div className="space-y-8 max-w-[1600px] mx-auto pb-10">
+        <div className="space-y-8 max-w-[1600px] mx-auto pb-10 p-4 sm:p-6 lg:p-8">
             {/* Top Bar */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-4 rounded-xl border shadow-sm">
                 <div className="relative w-full md:w-96">
@@ -215,6 +216,124 @@ export default function Dashboard() {
                 </div>
             </div>
 
+            {/* TOP SUMMARY CARDS (Income, Expense, Gain, Loss, Investment) */}
+            <div className={`grid grid-cols-1 md:grid-cols-2 ${summaryGridCols} gap-5`}>
+                <Card className="border-0 shadow-sm bg-white border-t-4 border-emerald-500">
+                    <CardContent className="p-5">
+                        <div className="flex justify-between items-start">
+                            <div>
+                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Income</p>
+                                <h3 className="text-2xl font-bold text-gray-900">
+                                    {fmtOrMixed(totalIncome, workingCurrency, isMixed)}
+                                </h3>
+                            </div>
+                            <div className="h-10 w-10 bg-emerald-50 rounded-xl flex items-center justify-center">
+                                <DollarSign className="h-5 w-5 text-emerald-600" />
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="border-0 shadow-sm bg-white border-t-4 border-red-500">
+                    <CardContent className="p-5">
+                        <div className="flex justify-between items-start">
+                            <div>
+                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Expenses</p>
+                                <h3 className="text-2xl font-bold text-gray-900">
+                                    {fmtOrMixed(totalExpense, workingCurrency, isMixed)}
+                                </h3>
+                            </div>
+                            <div className="h-10 w-10 bg-red-50 rounded-xl flex items-center justify-center">
+                                <TrendingDown className="h-5 w-5 text-red-600" />
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {isMaster && (
+                    <Card className={`border-0 shadow-sm bg-white border-t-4 ${!isMixed && netGain > 0 ? 'border-emerald-400' : 'border-gray-300'}`}>
+                        <CardContent className="p-5">
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Net Gain</p>
+                                    <h3 className={`text-2xl font-bold ${!isMixed && netGain > 0 ? 'text-emerald-600' : 'text-gray-400'}`}>
+                                        {fmtOrMixed(netGain, workingCurrency, isMixed)}
+                                    </h3>
+                                </div>
+                                <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${!isMixed && netGain > 0 ? 'bg-emerald-50' : 'bg-gray-100'}`}>
+                                    <TrendingUp className={`h-5 w-5 ${!isMixed && netGain > 0 ? 'text-emerald-600' : 'text-gray-400'}`} />
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
+
+                {isMaster && (
+                    <Card className={`border-0 shadow-sm bg-white border-t-4 ${!isMixed && netLoss > 0 ? 'border-red-400' : 'border-gray-300'}`}>
+                        <CardContent className="p-5">
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Net Loss</p>
+                                    <h3 className={`text-2xl font-bold ${!isMixed && netLoss > 0 ? 'text-red-600' : 'text-gray-400'}`}>
+                                        {fmtOrMixed(netLoss, workingCurrency, isMixed)}
+                                    </h3>
+                                </div>
+                                <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${!isMixed && netLoss > 0 ? 'bg-red-50' : 'bg-gray-100'}`}>
+                                    <TrendingDown className={`h-5 w-5 ${!isMixed && netLoss > 0 ? 'text-red-600' : 'text-gray-400'}`} />
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
+
+                {isMaster && (
+                    <Card className="border-0 shadow-sm bg-white border-t-4 border-indigo-500">
+                        <CardContent className="p-5">
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Investment</p>
+                                    <h3 className="text-2xl font-bold text-gray-900">
+                                        {fmtOrMixed(totalInvestment, workingCurrency, isMixed)}
+                                    </h3>
+                                </div>
+                                <div className="h-10 w-10 bg-indigo-50 rounded-xl flex items-center justify-center">
+                                    <Wallet className="h-5 w-5 text-indigo-600" />
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
+            </div>
+
+            {/* Admin Mini Stats */}
+            {isAdmin && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <Card className="border-0 shadow-sm bg-white">
+                        <CardContent className="p-5 flex items-center justify-between">
+                            <div>
+                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Farms</p>
+                                <h3 className="text-2xl font-bold text-gray-900">{totalFarms}</h3>
+                            </div>
+                            <div className="h-10 w-10 bg-primary-50 rounded-xl flex items-center justify-center">
+                                <Leaf className="h-5 w-5 text-primary-600" />
+                            </div>
+                        </CardContent>
+                    </Card>
+                    <Card className="border-0 shadow-sm bg-white">
+                        <CardContent className="p-5 flex items-center justify-between">
+                            <div>
+                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Users</p>
+                                <h3 className="text-2xl font-bold text-gray-900">{totalUsers}</h3>
+                            </div>
+                            <div className="h-10 w-10 bg-blue-50 rounded-xl flex items-center justify-center">
+                                <Users className="h-5 w-5 text-blue-600" />
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            )}
+
+            {/* Farm Operations */}
             {showOpsSection && (
                 <div>
                     <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">
@@ -239,7 +358,7 @@ export default function Dashboard() {
                                             )}
                                             {!loadingStore && storeKg === 0 && (
                                                 <p className="text-xs text-amber-600 mt-1 font-medium">
-                                                    Empty — no production yet
+                                                    Empty no production yet
                                                 </p>
                                             )}
                                         </div>
@@ -295,125 +414,6 @@ export default function Dashboard() {
                     </div>
                 </div>
             )}
-
-            <div className={`grid grid-cols-1 md:grid-cols-2 ${gridCols} gap-5`}>
-                {isAdmin && (
-                    <>
-                        <Card className="border-0 shadow-sm bg-white">
-                            <CardContent className="p-5">
-                                <div className="flex justify-between items-start">
-                                    <div>
-                                        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Farms</p>
-                                        <h3 className="text-2xl font-bold text-gray-900">{totalFarms}</h3>
-                                    </div>
-                                    <div className="h-10 w-10 bg-primary-50 rounded-xl flex items-center justify-center">
-                                        <Leaf className="h-5 w-5 text-primary-600" />
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-                        <Card className="border-0 shadow-sm bg-white">
-                            <CardContent className="p-5">
-                                <div className="flex justify-between items-start">
-                                    <div>
-                                        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Users</p>
-                                        <h3 className="text-2xl font-bold text-gray-900">{totalUsers}</h3>
-                                    </div>
-                                    <div className="h-10 w-10 bg-blue-50 rounded-xl flex items-center justify-center">
-                                        <Users className="h-5 w-5 text-blue-600" />
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </>
-                )}
-
-                <Card className="border-0 shadow-sm bg-white">
-                    <CardContent className="p-5">
-                        <div className="flex justify-between items-start">
-                            <div>
-                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Income</p>
-                                <h3 className="text-2xl font-bold text-gray-900">
-                                    {fmtOrMixed(totalIncome, workingCurrency, isMixed)}
-                                </h3>
-                            </div>
-                            <div className="h-10 w-10 bg-emerald-50 rounded-xl flex items-center justify-center">
-                                <DollarSign className="h-5 w-5 text-emerald-600" />
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="border-0 shadow-sm bg-white">
-                    <CardContent className="p-5">
-                        <div className="flex justify-between items-start">
-                            <div>
-                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Expenses</p>
-                                <h3 className="text-2xl font-bold text-gray-900">
-                                    {fmtOrMixed(totalExpense, workingCurrency, isMixed)}
-                                </h3>
-                            </div>
-                            <div className="h-10 w-10 bg-red-50 rounded-xl flex items-center justify-center">
-                                <TrendingDown className="h-5 w-5 text-red-600" />
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                {isMaster && (
-                    <Card className="border-0 shadow-sm bg-white">
-                        <CardContent className="p-5">
-                            <div className="flex justify-between items-start">
-                                <div>
-                                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Investment</p>
-                                    <h3 className="text-2xl font-bold text-gray-900">
-                                        {fmtOrMixed(totalInvestment, workingCurrency, isMixed)}
-                                    </h3>
-                                </div>
-                                <div className="h-10 w-10 bg-indigo-50 rounded-xl flex items-center justify-center">
-                                    <Wallet className="h-5 w-5 text-indigo-600" />
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-                )}
-
-                {isMaster && (
-                    <Card className={`border-0 shadow-sm bg-white ${!isMixed && netGain > 0 ? 'bg-gradient-to-br from-emerald-50' : ''}`}>
-                        <CardContent className="p-5">
-                            <div className="flex justify-between items-start">
-                                <div>
-                                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Net Gain</p>
-                                    <h3 className={`text-2xl font-bold ${!isMixed && netGain > 0 ? 'text-emerald-600' : 'text-gray-400'}`}>
-                                        {fmtOrMixed(netGain, workingCurrency, isMixed)}
-                                    </h3>
-                                </div>
-                                <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${!isMixed && netGain > 0 ? 'bg-emerald-100' : 'bg-gray-100'}`}>
-                                    <TrendingUp className={`h-5 w-5 ${!isMixed && netGain > 0 ? 'text-emerald-600' : 'text-gray-400'}`} />
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-                )}
-
-                {isMaster && (
-                    <Card className={`border-0 shadow-sm bg-white ${!isMixed && netLoss > 0 ? 'bg-gradient-to-br from-red-50' : ''}`}>
-                        <CardContent className="p-5">
-                            <div className="flex justify-between items-start">
-                                <div>
-                                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Net Loss</p>
-                                    <h3 className={`text-2xl font-bold ${!isMixed && netLoss > 0 ? 'text-red-600' : 'text-gray-400'}`}>
-                                        {fmtOrMixed(netLoss, workingCurrency, isMixed)}
-                                    </h3>
-                                </div>
-                                <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${!isMixed && netLoss > 0 ? 'bg-red-100' : 'bg-gray-100'}`}>
-                                    <TrendingDown className={`h-5 w-5 ${!isMixed && netLoss > 0 ? 'text-red-600' : 'text-gray-400'}`} />
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-                )}
-            </div>
 
             {/* Charts */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
