@@ -2,7 +2,10 @@ import { useState, useRef, useMemo, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useFetch } from '@/hooks/useFetch';
 import { formatCurrency, formatDate, extractErrorMessage } from '@/utils/formatters';
-import { Plus, Download, Eye, Upload, X as XIcon, Search, Filter, FileText } from 'lucide-react';
+import {
+    Plus, Download, Eye, Upload, X as XIcon, Search, Filter,
+    FileText, FileClock, CheckCircle2, XCircle
+} from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell } from '@/components/shared/DataTable';
@@ -314,7 +317,9 @@ export default function SalaryList() {
                         <div className="space-y-4">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center text-amber-600 font-bold text-xs">R</div>
+                                    <div className="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center text-amber-600">
+                                        <FileClock className="h-4 w-4" />
+                                    </div>
                                     <div>
                                         <p className="text-sm font-semibold text-gray-900">Rows pending</p>
                                         <p className="text-xs text-gray-500">Waiting to validate</p>
@@ -324,7 +329,9 @@ export default function SalaryList() {
                             </div>
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600 font-bold text-xs">R</div>
+                                    <div className="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
+                                        <CheckCircle2 className="h-4 w-4" />
+                                    </div>
                                     <div>
                                         <p className="text-sm font-semibold text-gray-900">Rows moved</p>
                                         <p className="text-xs text-gray-500">Posted to payroll</p>
@@ -334,7 +341,9 @@ export default function SalaryList() {
                             </div>
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center text-red-600 font-bold text-xs">R</div>
+                                    <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center text-red-600">
+                                        <XCircle className="h-4 w-4" />
+                                    </div>
                                     <div>
                                         <p className="text-sm font-semibold text-gray-900">Rows failed</p>
                                         <p className="text-xs text-gray-500">Needs correction</p>
