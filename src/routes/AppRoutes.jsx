@@ -26,10 +26,12 @@ import PersonnelProfile from '../pages/personnel/PersonnelProfile';
 import TaskList from '../pages/personnel/TaskList';
 import SalaryList from '../pages/personnel/SalaryList';
 
+// Crop Imports
 import CropCycles from '../pages/crops/CropCycles';
 import Fields from '../pages/crops/Fields';
 import CropCatalog from '../pages/crops/CropCatalog';
 import CropCycleDetails from '../pages/crops/CropCycleDetails';
+import Harvests from '../pages/crops/Harvests';
 
 import Ingredients from '../pages/feeding/Ingredients';
 import Forecasts from '../pages/feeding/Forecasts';
@@ -39,16 +41,13 @@ import FormulationDetails from '../pages/feeding/FormulationDetails';
 import Productions from '../pages/feeding/Productions';
 import Feedings from '../pages/feeding/Feedings';
 
-// Fishery
 import Ponds from '../pages/fishery/Ponds';
 import PondDetail from '../pages/fishery/PondDetail';
 
-// Poultry
 import PoultryHouses from '../pages/poultry/PoultryHouses';
 import PoultryHouseDetail from '../pages/poultry/PoultryHouseDetail';
 import PoultryBatchDetail from '../pages/poultry/PoultryBatchDetail';
 
-// Coming Soon Placeholder
 import ComingSoon from '../pages/shared/ComingSoon';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -60,6 +59,7 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
 };
 
 const VIEW_ROLES = ['MASTER', 'SUB_USER', 'ADMIN'];
+
 export default function AppRoutes() {
     return useRoutes([
         {
@@ -86,7 +86,6 @@ export default function AppRoutes() {
 
                 { path: '/settings', element: <Settings /> },
 
-                // HELP & SUPPORT ROUTE
                 { path: '/help', element: <ComingSoon title="Help & Support" description="Our support team is building a dedicated help center for you." /> },
 
                 { path: '/personnel', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><PersonnelList /></ProtectedRoute> },
@@ -95,11 +94,14 @@ export default function AppRoutes() {
                 { path: '/tasks', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><TaskList /></ProtectedRoute> },
                 { path: '/salaries', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><SalaryList /></ProtectedRoute> },
 
+                // CROPS ROUTING
                 { path: '/crops', element: <Navigate to="/crops/cycles" replace /> },
                 { path: '/crops/cycles', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><CropCycles /></ProtectedRoute> },
+                { path: '/crops/cycles/:id', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><CropCycleDetails /></ProtectedRoute> },
                 { path: '/crops/fields', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><Fields /></ProtectedRoute> },
                 { path: '/crops/catalog', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><CropCatalog /></ProtectedRoute> },
-                { path: '/crops/cycles/:id', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><CropCycleDetails /></ProtectedRoute> },
+                { path: '/crops/harvests', element: <ProtectedRoute allowedRoles={['MASTER', 'SUB_USER', 'ADMIN']}><Harvests /></ProtectedRoute> },
+                // Note: /crops/cycles/new is REMOVED to prevent the broken UI. The modal handles creation now.
 
                 // FEED MANAGEMENT
                 { path: '/feeding', element: <Navigate to="/feeding/ingredients" replace /> },

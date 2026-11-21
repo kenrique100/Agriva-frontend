@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useFields } from '@/hooks/useCrops';
 import { extractErrorMessage } from '@/utils/formatters';
@@ -9,7 +9,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/componen
 import { Button } from "@/components/ui/button";
 import CreateFieldDialog from './CreateFieldDialog';
 import ConfirmDialog from "@/components/ui/confirm-dialog";
+import CropTabs from '@/components/crops/CropTabs';
+import PaginationControls from '@/components/shared/PaginationControls';
 import api from '@/services/api';
+
+const PAGE_SIZE = 10;
 
 export default function Fields() {
     const { user } = useAuth();
@@ -21,6 +25,7 @@ export default function Fields() {
     const [deletingId, setDeletingId] = useState(null);
     const [uploading, setUploading] = useState(false);
     const [flash, setFlash] = useState(null);
+    const [page, setPage] = useState(0);
     const bulkInputRef = useRef(null);
 
     useEffect(() => {
@@ -28,6 +33,18 @@ export default function Fields() {
         const t = setTimeout(() => setFlash(null), 5000);
         return () => clearTimeout(t);
     }, [flash]);
+
+    const totalPages = Math.max(1, Math.ceil((fields?.length || 0) / PAGE_SIZE));
+    const paginatedFields = useMemo(
+        () => (fields || []).slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE),
+        [fields, page]
+    );
+    const hasNext = page + 1 < totalPages;
+    const hasPrev = page > 0;
+
+    useEffect(() => {
+        if (page > 0 && page >= totalPages) setPage(totalPages - 1);
+    }, [totalPages, page]);
 
     const handleBulkUpload = async (e) => {
         const file = e.target.files?.[0];
@@ -61,7 +78,7 @@ export default function Fields() {
     };
 
     return (
-        <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-0">
+        <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h2 className="text-2xl font-bold tracking-tight">Fields</h2>
@@ -73,12 +90,14 @@ export default function Fields() {
                         <Button onClick={() => bulkInputRef.current?.click()} disabled={uploading} variant="outline" className="w-full sm:w-auto">
                             <Upload className="w-4 h-4 mr-2" /> {uploading ? 'Uploading…' : 'Upload Excel'}
                         </Button>
-                        <Button onClick={() => setShowCreate(true)} className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto">
+                        <Button onClick={() => setShowCreate(true)} className="bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white w-full sm:w-auto">
                             <Plus className="w-4 h-4 mr-2" /> Add Field
                         </Button>
                     </div>
                 )}
             </div>
+
+            <CropTabs />
 
             {flash && (
                 <div className={`flex items-start gap-2 rounded-md border px-4 py-3 text-sm ${
@@ -88,7 +107,7 @@ export default function Fields() {
                 </div>
             )}
 
-            <div className="hidden md:block rounded-md border bg-card shadow-sm overflow-x-auto">
+            <div className="hidden md:block rounded-md border bg-white shadow-sm overflow-x-auto">
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -103,7 +122,9 @@ export default function Fields() {
                             <TableRow><TableCell colSpan={isMaster ? 4 : 3} className="text-center py-8">Loading...</TableCell></TableRow>
                         ) : !fields || fields.length === 0 ? (
                             <TableRow><TableCell colSpan={isMaster ? 4 : 3} className="text-center py-8 text-muted-foreground">No fields mapped yet</TableCell></TableRow>
-                        ) : fields.map(f => (
+                        ) : paginatedFields.length === 0 ? (
+                            <TableRow><TableCell colSpan={isMaster ? 4 : 3} className="text-center py-8 text-muted-foreground">No fields on this page</TableCell></TableRow>
+                        ) : paginatedFields.map(f => (
                             <TableRow key={f.id}>
                                 <TableCell className="font-medium">{f.name}</TableCell>
                                 <TableCell>{f.sizeHectares || '—'}</TableCell>
@@ -131,7 +152,9 @@ export default function Fields() {
                     <p className="text-center py-8 text-muted-foreground">Loading...</p>
                 ) : !fields || fields.length === 0 ? (
                     <p className="text-center py-8 text-muted-foreground">No fields mapped yet</p>
-                ) : fields.map(f => (
+                ) : paginatedFields.length === 0 ? (
+                    <p className="text-center py-8 text-muted-foreground">No fields on this page</p>
+                ) : paginatedFields.map(f => (
                     <Card key={f.id}>
                         <CardHeader className="pb-2">
                             <CardTitle className="text-lg">{f.name}</CardTitle>
@@ -154,22 +177,21 @@ export default function Fields() {
                 ))}
             </div>
 
-            {showCreate && (
-                <CreateFieldDialog
-                    open={showCreate}
-                    onClose={() => setShowCreate(false)}
-                    onSaved={() => { refetch(); setShowCreate(false); }}
-                />
-            )}
+            <PaginationControls
+                pageNumber={page + 1}
+                totalPages={totalPages}
+                hasNext={hasNext}
+                hasPrev={hasPrev}
+                onNext={() => setPage(p => p + 1)}
+                onPrev={() => setPage(p => p - 1)}
+                onPageNumberChange={(n) => setPage(n - 1)}
+                loading={loading}
+                itemCount={fields?.length || 0}
+                itemLabel="field"
+            />
 
-            {editingField && (
-                <CreateFieldDialog
-                    open={!!editingField}
-                    field={editingField}
-                    onClose={() => setEditingField(null)}
-                    onSaved={() => { refetch(); setEditingField(null); }}
-                />
-            )}
+            {showCreate && <CreateFieldDialog open={showCreate} onClose={() => setShowCreate(false)} onSaved={() => { refetch(); setShowCreate(false); }} />}
+            {editingField && <CreateFieldDialog open={!!editingField} field={editingField} onClose={() => setEditingField(null)} onSaved={() => { refetch(); setEditingField(null); }} />}
 
             <ConfirmDialog
                 open={!!deletingId}

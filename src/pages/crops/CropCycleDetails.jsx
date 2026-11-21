@@ -1,19 +1,21 @@
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useCycleDetails, useCycleActivities } from '@/hooks/useCrops';
 import { useFetch } from '@/hooks/useFetch';
 import { formatDate, extractErrorMessage } from '@/utils/formatters';
-import { CYCLE_STATUS_COLORS } from '@/utils/cropUtils'; // Imported
+import { CYCLE_STATUS_COLORS } from '@/utils/cropUtils';
 import { ArrowLeft, ClipboardList, CheckCircle2, Sprout, Edit, Trash2 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import LogActivityDialog from './LogActivityDialog';
 import LogHarvestDialog from './LogHarvestDialog';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import PaginationControls from '@/components/shared/PaginationControls';
 import api from '@/services/api';
+
+const PAGE_SIZE = 10;
 
 export default function CropCycleDetails() {
     const { id } = useParams();
@@ -28,12 +30,34 @@ export default function CropCycleDetails() {
     const [showLogActivity, setShowLogActivity] = useState(false);
     const [editingActivity, setEditingActivity] = useState(null);
     const [deletingActivityId, setDeletingActivityId] = useState(null);
+    const [activityPage, setActivityPage] = useState(0);
 
     const [showLogHarvest, setShowLogHarvest] = useState(false);
     const [editingHarvest, setEditingHarvest] = useState(null);
     const [deletingHarvestId, setDeletingHarvestId] = useState(null);
+    const [harvestPage, setHarvestPage] = useState(0);
 
     const [error, setError] = useState('');
+
+    const activitiesTotalPages = Math.max(1, Math.ceil((activities?.length || 0) / PAGE_SIZE));
+    const paginatedActivities = useMemo(
+        () => (activities || []).slice(activityPage * PAGE_SIZE, (activityPage + 1) * PAGE_SIZE),
+        [activities, activityPage]
+    );
+
+    const harvestsTotalPages = Math.max(1, Math.ceil((harvests?.length || 0) / PAGE_SIZE));
+    const paginatedHarvests = useMemo(
+        () => (harvests || []).slice(harvestPage * PAGE_SIZE, (harvestPage + 1) * PAGE_SIZE),
+        [harvests, harvestPage]
+    );
+
+    useEffect(() => {
+        if (activityPage > 0 && activityPage >= activitiesTotalPages) setActivityPage(activitiesTotalPages - 1);
+    }, [activitiesTotalPages, activityPage]);
+
+    useEffect(() => {
+        if (harvestPage > 0 && harvestPage >= harvestsTotalPages) setHarvestPage(harvestsTotalPages - 1);
+    }, [harvestsTotalPages, harvestPage]);
 
     if (loading) return <div className="p-8 text-center text-muted-foreground">Loading cycle details…</div>;
     if (!cycle) return <div className="p-8 text-center text-red-500">Cycle not found</div>;
@@ -146,7 +170,9 @@ export default function CropCycleDetails() {
                             <TableRow><TableCell colSpan={4} className="text-center py-8">Loading activities...</TableCell></TableRow>
                         ) : !activities || activities.length === 0 ? (
                             <TableRow><TableCell colSpan={4} className="text-center py-12 text-muted-foreground">No activities logged yet.</TableCell></TableRow>
-                        ) : activities.map(a => (
+                        ) : paginatedActivities.length === 0 ? (
+                            <TableRow><TableCell colSpan={4} className="text-center py-12 text-muted-foreground">No activities on this page.</TableCell></TableRow>
+                        ) : paginatedActivities.map(a => (
                             <TableRow key={a.id}>
                                 <TableCell className="text-sm">{formatDate(a.activityDate)}</TableCell>
                                 <TableCell><Badge variant="outline">{a.activityType.replace(/_/g, ' ')}</Badge></TableCell>
@@ -161,6 +187,21 @@ export default function CropCycleDetails() {
                         ))}
                     </TableBody>
                 </Table>
+
+                <div className="px-4 md:px-6">
+                    <PaginationControls
+                        pageNumber={activityPage + 1}
+                        totalPages={activitiesTotalPages}
+                        hasNext={activityPage + 1 < activitiesTotalPages}
+                        hasPrev={activityPage > 0}
+                        onNext={() => setActivityPage(p => p + 1)}
+                        onPrev={() => setActivityPage(p => p - 1)}
+                        onPageNumberChange={(n) => setActivityPage(n - 1)}
+                        loading={loadingActivities}
+                        itemCount={activities?.length || 0}
+                        itemLabel="activity"
+                    />
+                </div>
             </div>
 
             {/* Harvests */}
@@ -190,7 +231,9 @@ export default function CropCycleDetails() {
                             <TableRow><TableCell colSpan={4} className="text-center py-8">Loading harvests...</TableCell></TableRow>
                         ) : !harvests || harvests.length === 0 ? (
                             <TableRow><TableCell colSpan={4} className="text-center py-12 text-muted-foreground">No harvests recorded yet.</TableCell></TableRow>
-                        ) : harvests.map(h => (
+                        ) : paginatedHarvests.length === 0 ? (
+                            <TableRow><TableCell colSpan={4} className="text-center py-12 text-muted-foreground">No harvests on this page.</TableCell></TableRow>
+                        ) : paginatedHarvests.map(h => (
                             <TableRow key={h.id}>
                                 <TableCell className="text-sm">{formatDate(h.harvestDate)}</TableCell>
                                 <TableCell className="text-sm">{h.quantity} {h.unit}</TableCell>
@@ -205,6 +248,21 @@ export default function CropCycleDetails() {
                         ))}
                     </TableBody>
                 </Table>
+
+                <div className="px-4 md:px-6">
+                    <PaginationControls
+                        pageNumber={harvestPage + 1}
+                        totalPages={harvestsTotalPages}
+                        hasNext={harvestPage + 1 < harvestsTotalPages}
+                        hasPrev={harvestPage > 0}
+                        onNext={() => setHarvestPage(p => p + 1)}
+                        onPrev={() => setHarvestPage(p => p - 1)}
+                        onPageNumberChange={(n) => setHarvestPage(n - 1)}
+                        loading={loadingHarvests}
+                        itemCount={harvests?.length || 0}
+                        itemLabel="harvest"
+                    />
+                </div>
             </div>
 
             {showLogActivity && <LogActivityDialog open={showLogActivity} onClose={() => setShowLogActivity(false)} cycleId={id} onSaved={() => { refetchActivities(); setShowLogActivity(false); }} />}

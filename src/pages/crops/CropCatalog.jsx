@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useCropCatalog } from '@/hooks/useCrops';
 import { extractErrorMessage } from '@/utils/formatters';
@@ -8,7 +8,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/componen
 import { Button } from "@/components/ui/button";
 import CreateCropDialog from './CreateCropDialog';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import CropTabs from '@/components/crops/CropTabs';
+import PaginationControls from '@/components/shared/PaginationControls';
 import api from '@/services/api';
+
+const PAGE_SIZE = 10;
 
 export default function CropCatalog() {
     const { user } = useAuth();
@@ -20,6 +24,7 @@ export default function CropCatalog() {
     const [deletingId, setDeletingId] = useState(null);
     const [uploading, setUploading] = useState(false);
     const [flash, setFlash] = useState(null);
+    const [page, setPage] = useState(0);
     const bulkInputRef = useRef(null);
 
     useEffect(() => {
@@ -27,6 +32,18 @@ export default function CropCatalog() {
         const t = setTimeout(() => setFlash(null), 5000);
         return () => clearTimeout(t);
     }, [flash]);
+
+    const totalPages = Math.max(1, Math.ceil((crops?.length || 0) / PAGE_SIZE));
+    const paginatedCrops = useMemo(
+        () => (crops || []).slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE),
+        [crops, page]
+    );
+    const hasNext = page + 1 < totalPages;
+    const hasPrev = page > 0;
+
+    useEffect(() => {
+        if (page > 0 && page >= totalPages) setPage(totalPages - 1);
+    }, [totalPages, page]);
 
     const handleBulkUpload = async (e) => {
         const file = e.target.files?.[0];
@@ -60,7 +77,7 @@ export default function CropCatalog() {
     };
 
     return (
-        <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-0">
+        <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h2 className="text-2xl font-bold tracking-tight">Crop Catalog</h2>
@@ -72,12 +89,14 @@ export default function CropCatalog() {
                         <Button onClick={() => bulkInputRef.current?.click()} disabled={uploading} variant="outline" className="w-full sm:w-auto">
                             <Upload className="w-4 h-4 mr-2" /> {uploading ? 'Uploading…' : 'Upload Excel'}
                         </Button>
-                        <Button onClick={() => setShowCreate(true)} className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto">
+                        <Button onClick={() => setShowCreate(true)} className="bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white w-full sm:w-auto">
                             <Plus className="w-4 h-4 mr-2" /> Add Crop
                         </Button>
                     </div>
                 )}
             </div>
+
+            <CropTabs />
 
             {flash && (
                 <div className={`flex items-start gap-2 rounded-md border px-4 py-3 text-sm ${
@@ -87,7 +106,7 @@ export default function CropCatalog() {
                 </div>
             )}
 
-            <div className="hidden md:block rounded-md border bg-card shadow-sm overflow-x-auto">
+            <div className="hidden md:block rounded-md border bg-white shadow-sm overflow-x-auto">
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -102,7 +121,9 @@ export default function CropCatalog() {
                             <TableRow><TableCell colSpan={isMaster ? 4 : 3} className="text-center py-8">Loading...</TableCell></TableRow>
                         ) : !crops || crops.length === 0 ? (
                             <TableRow><TableCell colSpan={isMaster ? 4 : 3} className="text-center py-8 text-muted-foreground">Catalog is empty</TableCell></TableRow>
-                        ) : crops.map(c => (
+                        ) : paginatedCrops.length === 0 ? (
+                            <TableRow><TableCell colSpan={isMaster ? 4 : 3} className="text-center py-8 text-muted-foreground">No crops on this page</TableCell></TableRow>
+                        ) : paginatedCrops.map(c => (
                             <TableRow key={c.id}>
                                 <TableCell className="font-medium">{c.name}</TableCell>
                                 <TableCell>{c.variety || '—'}</TableCell>
@@ -130,7 +151,9 @@ export default function CropCatalog() {
                     <p className="text-center py-8 text-muted-foreground">Loading...</p>
                 ) : !crops || crops.length === 0 ? (
                     <p className="text-center py-8 text-muted-foreground">Catalog is empty</p>
-                ) : crops.map(c => (
+                ) : paginatedCrops.length === 0 ? (
+                    <p className="text-center py-8 text-muted-foreground">No crops on this page</p>
+                ) : paginatedCrops.map(c => (
                     <Card key={c.id}>
                         <CardHeader className="pb-2">
                             <CardTitle className="text-lg">{c.name}</CardTitle>
@@ -153,8 +176,20 @@ export default function CropCatalog() {
                 ))}
             </div>
 
-            {showCreate && <CreateCropDialog open={showCreate} onClose={() => setShowCreate(false)} onSaved={() => { refetch(); setShowCreate(false); }} />}
+            <PaginationControls
+                pageNumber={page + 1}
+                totalPages={totalPages}
+                hasNext={hasNext}
+                hasPrev={hasPrev}
+                onNext={() => setPage(p => p + 1)}
+                onPrev={() => setPage(p => p - 1)}
+                onPageNumberChange={(n) => setPage(n - 1)}
+                loading={loading}
+                itemCount={crops?.length || 0}
+                itemLabel="crop"
+            />
 
+            {showCreate && <CreateCropDialog open={showCreate} onClose={() => setShowCreate(false)} onSaved={() => { refetch(); setShowCreate(false); }} />}
             {editingCrop && <CreateCropDialog open={!!editingCrop} crop={editingCrop} onClose={() => setEditingCrop(null)} onSaved={() => { refetch(); setEditingCrop(null); }} />}
 
             <ConfirmDialog

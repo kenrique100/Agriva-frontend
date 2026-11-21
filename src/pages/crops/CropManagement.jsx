@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useFields, useCropCatalog, useCropCycles, useCycleStagingStats } from '@/hooks/useCrops';
@@ -12,15 +12,11 @@ import { Button } from "@/components/ui/button";
 import CreateFieldDialog from './CreateFieldDialog';
 import CreateCropDialog from './CreateCropDialog';
 import CreateCycleDialog from './CreateCycleDialog';
+import PaginationControls from '@/components/shared/PaginationControls';
 import api from '@/services/api';
+import { CYCLE_STATUS_COLORS } from '@/utils/cropUtils';
 
-const CYCLE_STATUS_COLORS = {
-    PLANNED: 'bg-gray-100 text-gray-700',
-    PLANTED: 'bg-blue-100 text-blue-700',
-    GROWING: 'bg-emerald-100 text-emerald-700',
-    HARVESTED: 'bg-purple-100 text-purple-700',
-    FAILED: 'bg-red-100 text-red-700',
-};
+const PAGE_SIZE = 10;
 
 export default function CropManagement() {
     const { user } = useAuth();
@@ -39,6 +35,10 @@ export default function CropManagement() {
     const [uploadingField, setUploadingField] = useState(false);
     const [uploadingCrop, setUploadingCrop] = useState(false);
     const [uploadingCycle, setUploadingCycle] = useState(false);
+
+    const [cyclePage, setCyclePage] = useState(0);
+    const [fieldPage, setFieldPage] = useState(0);
+    const [catalogPage, setCatalogPage] = useState(0);
 
     const fieldBulkRef = useRef(null);
     const cropBulkRef = useRef(null);
@@ -60,6 +60,18 @@ export default function CropManagement() {
         }
     }, [stagingStats, refetchCycles, refetchStats]);
 
+    const cyclesTotalPages = Math.max(1, Math.ceil((cycles?.length || 0) / PAGE_SIZE));
+    const fieldsTotalPages = Math.max(1, Math.ceil((fields?.length || 0) / PAGE_SIZE));
+    const catalogTotalPages = Math.max(1, Math.ceil((crops?.length || 0) / PAGE_SIZE));
+
+    const paginatedCycles = useMemo(() => (cycles || []).slice(cyclePage * PAGE_SIZE, (cyclePage + 1) * PAGE_SIZE), [cycles, cyclePage]);
+    const paginatedFields = useMemo(() => (fields || []).slice(fieldPage * PAGE_SIZE, (fieldPage + 1) * PAGE_SIZE), [fields, fieldPage]);
+    const paginatedCrops = useMemo(() => (crops || []).slice(catalogPage * PAGE_SIZE, (catalogPage + 1) * PAGE_SIZE), [crops, catalogPage]);
+
+    useEffect(() => { if (cyclePage > 0 && cyclePage >= cyclesTotalPages) setCyclePage(cyclesTotalPages - 1); }, [cyclesTotalPages, cyclePage]);
+    useEffect(() => { if (fieldPage > 0 && fieldPage >= fieldsTotalPages) setFieldPage(fieldsTotalPages - 1); }, [fieldsTotalPages, fieldPage]);
+    useEffect(() => { if (catalogPage > 0 && catalogPage >= catalogTotalPages) setCatalogPage(catalogTotalPages - 1); }, [catalogTotalPages, catalogPage]);
+
     const handleBulkUpload = async (e, type) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -74,10 +86,10 @@ export default function CropManagement() {
 
         try {
             const res = await api.post(`/crops/${type}s/bulk`, body);
-            const { totalRows, created, failed } = res.data;
+            const { totalRows, created, queued, failed } = res.data;
 
             if (type === 'cycle') {
-                setFlash({ type: 'success', text: `Uploaded ${totalRows} rows — Queued: ${created}, Failed: ${failed}. Processing in background...` });
+                setFlash({ type: 'success', text: `Uploaded ${totalRows} rows — Queued: ${queued}, Failed: ${failed}. Processing in background...` });
                 setTimeout(() => { refetchCycles(); refetchStats(); }, 5000);
             } else {
                 setFlash({ type: 'success', text: `Uploaded ${totalRows} rows — Created: ${created}, Failed: ${failed}` });
@@ -94,7 +106,7 @@ export default function CropManagement() {
     };
 
     return (
-        <div className="space-y-6 max-w-6xl mx-auto">
+        <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-8">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h2 className="text-2xl font-bold tracking-tight">Crop Management</h2>
@@ -132,10 +144,10 @@ export default function CropManagement() {
                         {isMaster && (
                             <>
                                 <input type="file" accept=".xlsx,.xls" hidden ref={cycleBulkRef} onChange={(e) => handleBulkUpload(e, 'cycle')} />
-                                <Button onClick={() => cycleBulkRef.current?.click()} disabled={uploadingCycle} variant="outline">
+                                <Button onClick={() => cycleBulkRef.current?.click()} disabled={uploadingCycle} variant="outline" className="bg-white">
                                     <Upload className="w-4 h-4 mr-2" /> {uploadingCycle ? 'Uploading…' : 'Upload Excel'}
                                 </Button>
-                                <Button onClick={() => setShowCycleDialog(true)} className="bg-primary-600 hover:bg-primary-700">
+                                <Button onClick={() => setShowCycleDialog(true)} className="bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white">
                                     <Plus className="w-4 h-4 mr-2" /> Start New Cycle
                                 </Button>
                             </>
@@ -158,7 +170,9 @@ export default function CropManagement() {
                                     <TableRow><TableCell colSpan={6} className="text-center py-8">Loading...</TableCell></TableRow>
                                 ) : !cycles || cycles.length === 0 ? (
                                     <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No crop cycles active</TableCell></TableRow>
-                                ) : cycles.map(c => (
+                                ) : paginatedCycles.length === 0 ? (
+                                    <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No cycles on this page</TableCell></TableRow>
+                                ) : paginatedCycles.map(c => (
                                     <TableRow key={c.id}>
                                         <TableCell className="font-medium">{c.fieldName}</TableCell>
                                         <TableCell>{c.cropName}</TableCell>
@@ -181,6 +195,18 @@ export default function CropManagement() {
                             </TableBody>
                         </Table>
                     </div>
+                    <PaginationControls
+                        pageNumber={cyclePage + 1}
+                        totalPages={cyclesTotalPages}
+                        hasNext={cyclePage + 1 < cyclesTotalPages}
+                        hasPrev={cyclePage > 0}
+                        onNext={() => setCyclePage(p => p + 1)}
+                        onPrev={() => setCyclePage(p => p - 1)}
+                        onPageNumberChange={(n) => setCyclePage(n - 1)}
+                        loading={loadingCycles}
+                        itemCount={cycles?.length || 0}
+                        itemLabel="cycle"
+                    />
                 </TabsContent>
 
                 {/* FIELDS TAB */}
@@ -189,10 +215,10 @@ export default function CropManagement() {
                         {isMaster && (
                             <>
                                 <input type="file" accept=".xlsx,.xls" hidden ref={fieldBulkRef} onChange={(e) => handleBulkUpload(e, 'field')} />
-                                <Button onClick={() => fieldBulkRef.current?.click()} disabled={uploadingField} variant="outline">
+                                <Button onClick={() => fieldBulkRef.current?.click()} disabled={uploadingField} variant="outline" className="bg-white">
                                     <Upload className="w-4 h-4 mr-2" /> {uploadingField ? 'Uploading…' : 'Upload Excel'}
                                 </Button>
-                                <Button onClick={() => setShowFieldDialog(true)} className="bg-primary-600 hover:bg-primary-700">
+                                <Button onClick={() => setShowFieldDialog(true)} className="bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white">
                                     <Plus className="w-4 h-4 mr-2" /> Add Field
                                 </Button>
                             </>
@@ -212,7 +238,9 @@ export default function CropManagement() {
                                     <TableRow><TableCell colSpan={3} className="text-center py-8">Loading...</TableCell></TableRow>
                                 ) : !fields || fields.length === 0 ? (
                                     <TableRow><TableCell colSpan={3} className="text-center py-8 text-muted-foreground">No fields mapped</TableCell></TableRow>
-                                ) : fields.map(f => (
+                                ) : paginatedFields.length === 0 ? (
+                                    <TableRow><TableCell colSpan={3} className="text-center py-8 text-muted-foreground">No fields on this page</TableCell></TableRow>
+                                ) : paginatedFields.map(f => (
                                     <TableRow key={f.id}>
                                         <TableCell className="font-medium">{f.name}</TableCell>
                                         <TableCell>{f.sizeHectares || '—'}</TableCell>
@@ -222,6 +250,18 @@ export default function CropManagement() {
                             </TableBody>
                         </Table>
                     </div>
+                    <PaginationControls
+                        pageNumber={fieldPage + 1}
+                        totalPages={fieldsTotalPages}
+                        hasNext={fieldPage + 1 < fieldsTotalPages}
+                        hasPrev={fieldPage > 0}
+                        onNext={() => setFieldPage(p => p + 1)}
+                        onPrev={() => setFieldPage(p => p - 1)}
+                        onPageNumberChange={(n) => setFieldPage(n - 1)}
+                        loading={loadingFields}
+                        itemCount={fields?.length || 0}
+                        itemLabel="field"
+                    />
                 </TabsContent>
 
                 {/* CATALOG TAB */}
@@ -230,10 +270,10 @@ export default function CropManagement() {
                         {isMaster && (
                             <>
                                 <input type="file" accept=".xlsx,.xls" hidden ref={cropBulkRef} onChange={(e) => handleBulkUpload(e, 'crop')} />
-                                <Button onClick={() => cropBulkRef.current?.click()} disabled={uploadingCrop} variant="outline">
+                                <Button onClick={() => cropBulkRef.current?.click()} disabled={uploadingCrop} variant="outline" className="bg-white">
                                     <Upload className="w-4 h-4 mr-2" /> {uploadingCrop ? 'Uploading…' : 'Upload Excel'}
                                 </Button>
-                                <Button onClick={() => setShowCropDialog(true)} className="bg-primary-600 hover:bg-primary-700">
+                                <Button onClick={() => setShowCropDialog(true)} className="bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white">
                                     <Plus className="w-4 h-4 mr-2" /> Add Crop to Catalog
                                 </Button>
                             </>
@@ -253,7 +293,9 @@ export default function CropManagement() {
                                     <TableRow><TableCell colSpan={3} className="text-center py-8">Loading...</TableCell></TableRow>
                                 ) : !crops || crops.length === 0 ? (
                                     <TableRow><TableCell colSpan={3} className="text-center py-8 text-muted-foreground">Catalog is empty</TableCell></TableRow>
-                                ) : crops.map(c => (
+                                ) : paginatedCrops.length === 0 ? (
+                                    <TableRow><TableCell colSpan={3} className="text-center py-8 text-muted-foreground">No crops on this page</TableCell></TableRow>
+                                ) : paginatedCrops.map(c => (
                                     <TableRow key={c.id}>
                                         <TableCell className="font-medium">{c.name}</TableCell>
                                         <TableCell>{c.variety || '—'}</TableCell>
@@ -263,6 +305,18 @@ export default function CropManagement() {
                             </TableBody>
                         </Table>
                     </div>
+                    <PaginationControls
+                        pageNumber={catalogPage + 1}
+                        totalPages={catalogTotalPages}
+                        hasNext={catalogPage + 1 < catalogTotalPages}
+                        hasPrev={catalogPage > 0}
+                        onNext={() => setCatalogPage(p => p + 1)}
+                        onPrev={() => setCatalogPage(p => p - 1)}
+                        onPageNumberChange={(n) => setCatalogPage(n - 1)}
+                        loading={loadingCrops}
+                        itemCount={crops?.length || 0}
+                        itemLabel="crop"
+                    />
                 </TabsContent>
             </Tabs>
 
