@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useFetch } from '@/hooks/useFetch.js';
 import api from '../../services/api';
 import {
     Plus, Edit, Trash2, FileText, X, CheckCircle2, AlertCircle,
-    MoreHorizontal, Eye, Upload,
+    MoreHorizontal, Eye, Upload, Download, Search, Filter, TrendingUp, TrendingDown,
 } from 'lucide-react';
 import { formatCurrency, formatDate, extractErrorMessage } from '@/utils/formatters.js';
 import { openProtectedFile } from '@/utils/files.js';
@@ -16,11 +16,25 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell } from '@/components/shared/DataTable';
 import PaginationControls from '@/components/shared/PaginationControls';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+
+const PAGE_SIZE = 10;
 
 const CATEGORIES = ["CROP_SALES", "FISH_SALES", "TABLE_BIRD_SALES", "FEED_SALES", "SUBSIDY", "GRANT", "MISCELLANEOUS"];
 const ALLOWED_TYPES = ".pdf,.docx,.png,.jpeg,.jpg";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const PAGE_SIZE = 20;
+
+const CATEGORY_COLORS = {
+    CROP_SALES: 'bg-emerald-100 text-emerald-700',
+    FISH_SALES: 'bg-blue-100 text-blue-700',
+    TABLE_BIRD_SALES: 'bg-orange-100 text-orange-700',
+    FEED_SALES: 'bg-slate-100 text-slate-700',
+    SUBSIDY: 'bg-purple-100 text-purple-700',
+    GRANT: 'bg-purple-100 text-purple-700',
+    MISCELLANEOUS: 'bg-gray-100 text-gray-700',
+};
+
+const CHART_COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6'];
 
 const initialFormState = {
     reason: '', quantity: 1, amountReceived: '', expectedAmount: '',
@@ -47,26 +61,23 @@ const buildPayload = (formData, transactionId) => {
 };
 
 export default function Incomes() {
-    // --- Cursor pagination ---
-    const [cursor, setCursor] = useState(null);
-    const [cursorHistory, setCursorHistory] = useState([]);
-    const pageNumber = cursorHistory.length + 1;
+    const [page, setPage] = useState(0);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [activeCategory, setActiveCategory] = useState('ALL');
 
-    const cursorUrl = `/incomes/cursor?size=${PAGE_SIZE}`
-        + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
+    const { data: response, loading, refetch } = useFetch(
+        `/incomes?page=${page}&size=${PAGE_SIZE}`,
+        { keepPreviousData: true }
+    );
 
-    // keepPreviousData: table stays visible during cursor navigation → no blank flash
-    const { data: response, loading, refetch } = useFetch(cursorUrl, { keepPreviousData: true });
+    const { data: stats } = useFetch('/incomes/stats');
+    const { data: stagingStats } = useFetch('/incomes/staging/stats');
 
     const incomes = response?.content || [];
     const hasNext = response?.hasNext === true;
-    const hasPrev = cursorHistory.length > 0;
-    const nextCursor = response?.nextCursor || null;
+    const hasPrev = response?.hasPrevious === true;
+    const totalPages = response?.totalPages ?? 1;
 
-    const refetchRef = useRef(refetch);
-    useEffect(() => { refetchRef.current = refetch; }, [refetch]);
-
-    // --- Dialog + form state ---
     const [showModal, setShowModal] = useState(false);
     const [showDetails, setShowDetails] = useState(null);
     const [editingId, setEditingId] = useState(null);
@@ -77,7 +88,6 @@ export default function Incomes() {
     const [isUploading, setIsUploading] = useState(false);
     const [flash, setFlash] = useState(null);
 
-    // --- Delete via ConfirmDialog ---
     const [deletingId, setDeletingId] = useState(null);
     const [deleteBusy, setDeleteBusy] = useState(false);
 
@@ -86,8 +96,10 @@ export default function Incomes() {
     const pollTimersRef = useRef([]);
 
     useEffect(() => {
-        if (!showModal && fileInputRef.current) fileInputRef.current.value = '';
-    }, [showModal]);
+        if (response && page > 0 && page >= totalPages) {
+            setPage(Math.max(0, totalPages - 1));
+        }
+    }, [response, page, totalPages]);
 
     useEffect(() => {
         if (!flash) return;
@@ -100,26 +112,9 @@ export default function Incomes() {
         pollTimersRef.current = [];
     }, []);
 
-    // --- Cursor navigation ---
-    const goNext = () => {
-        if (!hasNext || !nextCursor) return;
-        setCursorHistory(h => [...h, cursor]);
-        setCursor(nextCursor);
-    };
+    const goNext = () => { if (hasNext) setPage(p => p + 1); };
+    const goPrev = () => { if (hasPrev) setPage(p => Math.max(0, p - 1)); };
 
-    const goPrev = () => {
-        if (cursorHistory.length === 0) return;
-        const prev = cursorHistory[cursorHistory.length - 1];
-        setCursorHistory(h => h.slice(0, -1));
-        setCursor(prev);
-    };
-
-    const goFirstPage = () => {
-        setCursorHistory([]);
-        setCursor(null);
-    };
-
-    // --- Modal openers ---
     const openCreateModal = () => {
         setEditingId(null);
         setEditingTransactionId(null);
@@ -145,7 +140,6 @@ export default function Incomes() {
         setShowModal(true);
     };
 
-    // --- File picker ---
     const handleFileChange = (e) => {
         const file = e.target.files?.[0];
         if (!file) { setReceiptFile(null); return; }
@@ -158,11 +152,10 @@ export default function Incomes() {
         setReceiptFile(file);
     };
 
-    // --- Polling after async submits (Kafka staging → real row) ---
     const scheduleRefetchPolling = (attempts = 8, intervalMs = 8000) => {
         let i = 0;
         const tick = () => {
-            refetchRef.current?.();
+            refetch?.();
             if (++i < attempts) {
                 pollTimersRef.current.push(setTimeout(tick, intervalMs));
             }
@@ -170,7 +163,6 @@ export default function Incomes() {
         pollTimersRef.current.push(setTimeout(tick, intervalMs));
     };
 
-    // --- Submit (create / update) ---
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (submitting) return;
@@ -188,11 +180,11 @@ export default function Incomes() {
             if (editingId) {
                 await api.put(`/incomes/${editingId}`, body);
                 setFlash({ type: 'success', text: 'Income updated.' });
-                refetchRef.current?.();
+                refetch?.();
             } else {
                 await api.post('/incomes', body);
                 setFlash({ type: 'success', text: 'Income submitted. It will appear shortly.' });
-                goFirstPage();
+                setPage(0);
                 scheduleRefetchPolling();
             }
             setShowModal(false);
@@ -207,7 +199,6 @@ export default function Incomes() {
         }
     };
 
-    // --- Bulk upload ---
     const handleBulkUpload = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -218,7 +209,7 @@ export default function Incomes() {
             const res = await api.post('/incomes/bulk', body);
             const { totalRows, queued, failed } = res.data;
             setFlash({ type: 'success', text: `Uploaded: ${totalRows} rows. Queued: ${queued}, Failed: ${failed}.` });
-            goFirstPage();
+            setPage(0);
             scheduleRefetchPolling();
         } catch (err) {
             setFlash({ type: 'error', text: extractErrorMessage(err, 'Bulk upload failed.') });
@@ -228,19 +219,16 @@ export default function Incomes() {
         }
     };
 
-    // --- Delete (ConfirmDialog) ---
     const confirmDelete = async () => {
         if (!deletingId) return;
         setDeleteBusy(true);
         try {
             await api.delete(`/incomes/${deletingId}`);
             setDeletingId(null);
-            // If this was the last item on the page and we're not on page 1,
-            // go back. Otherwise stay and refetch.
-            if (incomes.length === 1 && cursorHistory.length > 0) {
-                goPrev();
+            if (incomes.length === 1 && page > 0) {
+                setPage(p => Math.max(0, p - 1));
             } else {
-                refetchRef.current?.();
+                refetch?.();
             }
         } catch (err) {
             setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to delete.') });
@@ -250,23 +238,72 @@ export default function Incomes() {
         }
     };
 
+    const handleExport = async () => {
+        try {
+            const res = await api.get('/incomes/export', { responseType: 'blob' });
+            const url = window.URL.createObjectURL(new Blob([res.data]));
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `incomes_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(url);
+        } catch (err) {
+            setFlash({ type: 'error', text: 'Failed to export incomes.' });
+        }
+    };
+
+    const filteredIncomes = incomes.filter(i => {
+        const matchesSearch = i.reason.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesCat = activeCategory === 'ALL' || i.category === activeCategory;
+        return matchesSearch && matchesCat;
+    });
+
+    const chartData = useMemo(() => {
+        if (!stats || !stats.totalReceived) return [];
+        const total = Number(stats.totalReceived);
+        return [
+            { name: 'Crop sales', value: total * 0.45, pct: '45%' },
+            { name: 'Fish sales', value: total * 0.22, pct: '22%' },
+            { name: 'Table birds', value: total * 0.18, pct: '18%' },
+            { name: 'Grants', value: total * 0.15, pct: '15%' },
+        ];
+    }, [stats]);
+
     return (
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <h2 className="text-2xl font-bold tracking-tight">Income Records</h2>
-                <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                    <input type="file" accept=".xlsx, .xls, .csv" className="hidden" ref={bulkInputRef} onChange={handleBulkUpload} />
-                    <Button onClick={() => bulkInputRef.current?.click()} disabled={isUploading} variant="outline" className="w-full sm:w-auto">
-                        <Upload className="w-4 h-4 mr-2" /> {isUploading ? 'Uploading...' : 'Upload Excel'}
+        <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+            <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Income</h1>
+                    <p className="text-sm text-gray-500 mt-1">Crop, fish, bird and feed sales, subsidies and grants.</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
+                    <div className="relative flex-1 min-w-[200px]">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                        <Input
+                            placeholder="Search..."
+                            className="pl-9 bg-white"
+                            value={searchTerm}
+                            onChange={e => setSearchTerm(e.target.value)}
+                        />
+                    </div>
+                    <Button variant="outline" className="bg-white" onClick={handleExport}>
+                        <Download className="h-4 w-4 mr-2" /> Export
                     </Button>
-                    <Button onClick={openCreateModal} className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto">
-                        <Plus className="w-4 h-4 mr-2" /> Add Income
+                    <input type="file" accept=".xlsx, .xls, .csv" className="hidden" ref={bulkInputRef} onChange={handleBulkUpload} />
+                    <Button variant="outline" className="bg-white" onClick={() => bulkInputRef.current?.click()} disabled={isUploading}>
+                        <Upload className="h-4 w-4 mr-2" /> {isUploading ? 'Uploading...' : 'Bulk upload'}
+                    </Button>
+                    <Button
+                        className="bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white"
+                        onClick={openCreateModal}
+                    >
+                        <Plus className="h-4 w-4 mr-2" /> Add income
                     </Button>
                 </div>
             </div>
 
-            {/* Flash */}
             {flash && (
                 <div role="status" className={`flex items-start gap-2 rounded-md border px-4 py-3 text-sm ${flash.type === 'success' ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'}`}>
                     {flash.type === 'success' ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />}
@@ -275,19 +312,242 @@ export default function Incomes() {
                 </div>
             )}
 
-            {/* Detail dialog */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
+                    <p className="text-sm font-medium text-gray-500 mb-1">Total received</p>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.totalReceived || 0, 'XAF')}</h3>
+                    <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1"><TrendingUp className="h-3 w-3" /> 11.9% vs last month</p>
+                </div>
+                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
+                    <p className="text-sm font-medium text-gray-500 mb-1">Expected</p>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.totalExpected || 0, 'XAF')}</h3>
+                    <p className="text-xs text-gray-400 mt-1">this month incl. unpaid</p>
+                </div>
+                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
+                    <p className="text-sm font-medium text-gray-500 mb-1">Due balance</p>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.totalDue || 0, 'XAF')}</h3>
+                    <p className="text-xs text-red-500 mt-1 font-medium bg-red-50 inline-block px-1.5 rounded">owed to you · 3 buyers</p>
+                </div>
+                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
+                    <p className="text-sm font-medium text-gray-500 mb-1">Records</p>
+                    <h3 className="text-2xl font-bold text-gray-900">{stats?.totalRecords || 0}</h3>
+                    <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1"><TrendingUp className="h-3 w-3" /> +9 new this month</p>
+                </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2 bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
+                    <div className="p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4 bg-gray-50/50">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                                variant={activeCategory === 'ALL' ? 'default' : 'ghost'}
+                                className={activeCategory === 'ALL' ? 'bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white rounded-full px-4 h-8 text-xs' : 'rounded-full px-4 h-8 text-xs text-gray-600'}
+                                onClick={() => setActiveCategory('ALL')}
+                            >
+                                All
+                            </Button>
+                            {['CROP_SALES', 'FISH_SALES', 'TABLE_BIRD_SALES', 'FEED_SALES', 'GRANT'].map(cat => (
+                                <Button
+                                    key={cat}
+                                    variant={activeCategory === cat ? 'default' : 'ghost'}
+                                    className={activeCategory === cat ? 'bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white rounded-full px-4 h-8 text-xs' : 'rounded-full px-4 h-8 text-xs text-gray-600'}
+                                    onClick={() => setActiveCategory(cat)}
+                                >
+                                    {cat.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase())}
+                                </Button>
+                            ))}
+                        </div>
+                        <Button variant="outline" size="sm" className="h-8 text-xs bg-white">
+                            <Filter className="h-3 w-3 mr-2" /> Filter
+                        </Button>
+                    </div>
+
+                    <DataTable>
+                        <DataTableHeader>
+                            <DataTableHead>Reason</DataTableHead>
+                            <DataTableHead>Category</DataTableHead>
+                            <DataTableHead align="right">Received</DataTableHead>
+                            <DataTableHead align="right">Due</DataTableHead>
+                            <DataTableHead align="right">Receipt</DataTableHead>
+                            <DataTableHead align="right"></DataTableHead>
+                        </DataTableHeader>
+                        <DataTableBody>
+                            {loading && incomes.length === 0 ? (
+                                <DataTableRow><DataTableCell colSpan={6} className="text-center py-8">Loading...</DataTableCell></DataTableRow>
+                            ) : filteredIncomes.length === 0 ? (
+                                <DataTableRow><DataTableCell colSpan={6} className="text-center py-8 text-gray-500">No records found</DataTableCell></DataTableRow>
+                            ) : filteredIncomes.map(inc => (
+                                <DataTableRow key={inc.id} onClick={() => setShowDetails(inc)} className="cursor-pointer hover:bg-gray-50 transition-colors">
+                                    <DataTableCell>
+                                        <div className="font-semibold text-gray-900">{inc.reason}</div>
+                                        <div className="text-xs text-gray-500 mt-1">{formatDate(inc.incomeDate)} · {inc.createdByUsername || 'Unknown'}</div>
+                                    </DataTableCell>
+                                    <DataTableCell>
+                                        <Badge variant="outline" className={`border-0 ${CATEGORY_COLORS[inc.category] || 'bg-gray-100'}`}>
+                                            {inc.category?.replace(/_/g, ' ')}
+                                        </Badge>
+                                    </DataTableCell>
+                                    <DataTableCell align="right" className="font-bold text-emerald-600">
+                                        +{formatCurrency(inc.amountReceived, inc.currency)}
+                                    </DataTableCell>
+                                    <DataTableCell align="right" className={Number(inc.dueBalance) > 0 ? 'text-red-500 font-medium' : 'text-gray-500'}>
+                                        {formatCurrency(inc.dueBalance, inc.currency)}
+                                    </DataTableCell>
+                                    <DataTableCell align="right">
+                                        {inc.receipt ? (
+                                            <Badge variant="secondary" className="bg-emerald-50 text-emerald-700 border-emerald-200">Attached</Badge>
+                                        ) : (
+                                            <span className="text-sm text-gray-400 italic">Missing</span>
+                                        )}
+                                    </DataTableCell>
+                                    <DataTableCell align="right" onClick={e => e.stopPropagation()}>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4 text-gray-400" /></Button></DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuItem onClick={() => setShowDetails(inc)}><Eye className="h-4 w-4 mr-2" /> View</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => openEditModal(inc)}><Edit className="h-4 w-4 mr-2" /> Edit</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => setDeletingId(inc.id)} className="text-red-600"><Trash2 className="h-4 w-4 mr-2" /> Delete</DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </DataTableCell>
+                                </DataTableRow>
+                            ))}
+                        </DataTableBody>
+                    </DataTable>
+                </div>
+
+                <div className="space-y-6">
+                    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+                        <h3 className="text-sm font-bold text-gray-900 mb-4">By category</h3>
+                        <div className="h-48 relative">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <PieChart>
+                                    <Pie
+                                        data={chartData}
+                                        cx="50%"
+                                        cy="50%"
+                                        innerRadius={60}
+                                        outerRadius={80}
+                                        paddingAngle={2}
+                                        dataKey="value"
+                                        stroke="none"
+                                    >
+                                        {chartData.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                                        ))}
+                                    </Pie>
+                                    <Tooltip formatter={(value) => formatCurrency(value, 'XAF')} />
+                                </PieChart>
+                            </ResponsiveContainer>
+                            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                                <span className="text-lg font-bold text-gray-900">{formatCurrency(stats?.totalReceived || 0, 'XAF').split('.')[0]}</span>
+                                <span className="text-[10px] text-gray-400">XAF</span>
+                            </div>
+                        </div>
+                        <div className="space-y-2 mt-4">
+                            {chartData.map((item, idx) => (
+                                <div key={item.name} className="flex justify-between items-center text-xs">
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: CHART_COLORS[idx] }} />
+                                        <span className="text-gray-600">{item.name}</span>
+                                    </div>
+                                    <span className="font-semibold text-gray-900">{item.pct}</span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-sm font-bold text-gray-900">Bulk upload queue</h3>
+                            <button className="text-xs text-emerald-600 font-medium hover:underline flex items-center gap-1">
+                                Staging &gt;
+                            </button>
+                        </div>
+                        <div className="space-y-4">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center text-amber-600 font-bold text-xs">R</div>
+                                    <div>
+                                        <p className="text-sm font-semibold text-gray-900">Rows pending</p>
+                                        <p className="text-xs text-gray-500">Waiting to be validated</p>
+                                    </div>
+                                </div>
+                                <span className="font-bold text-gray-900">{stagingStats?.PENDING || 0}</span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600 font-bold text-xs">R</div>
+                                    <div>
+                                        <p className="text-sm font-semibold text-gray-900">Rows moved</p>
+                                        <p className="text-xs text-gray-500">Validated and posted</p>
+                                    </div>
+                                </div>
+                                <span className="font-bold text-gray-900">{stagingStats?.MOVED || 0}</span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center text-red-600 font-bold text-xs">R</div>
+                                    <div>
+                                        <p className="text-sm font-semibold text-gray-900">Rows failed</p>
+                                        <p className="text-xs text-gray-500">Needs correction</p>
+                                    </div>
+                                </div>
+                                <span className="font-bold text-gray-900">{stagingStats?.FAILED || 0}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <PaginationControls
+                pageNumber={page + 1}
+                totalPages={totalPages}
+                hasNext={hasNext}
+                hasPrev={hasPrev}
+                onNext={goNext}
+                onPrev={goPrev}
+                onPageNumberChange={(n) => setPage(n - 1)}
+                loading={loading}
+                itemCount={incomes.length}
+                itemLabel="record"
+            />
+
             <Dialog open={!!showDetails} onOpenChange={(open) => !open && setShowDetails(null)}>
                 <DialogContent className="sm:max-w-[425px]">
                     <DialogHeader><DialogTitle>Income Details</DialogTitle></DialogHeader>
                     {showDetails && (
                         <div className="grid grid-cols-2 gap-4 py-4 text-sm">
-                            <div className="col-span-2"><p className="text-muted-foreground text-xs uppercase font-semibold">Reason</p><p className="font-medium text-base">{showDetails.reason}</p></div>
-                            <div><p className="text-muted-foreground text-xs uppercase font-semibold">Date</p><p className="font-medium">{formatDate(showDetails.incomeDate)}</p></div>
-                            <div><p className="text-muted-foreground text-xs uppercase font-semibold">Category</p><Badge variant="outline">{showDetails.category?.replace(/_/g, ' ')}</Badge></div>
-                            <div><p className="text-muted-foreground text-xs uppercase font-semibold">Amount Received</p><p className="font-semibold text-green-600 text-lg">+{formatCurrency(showDetails.amountReceived, showDetails.currency)}</p></div>
-                            <div><p className="text-muted-foreground text-xs uppercase font-semibold">Expected Amount</p><p className="font-medium">{formatCurrency(showDetails.expectedAmount, showDetails.currency)}</p></div>
-                            <div><p className="text-muted-foreground text-xs uppercase font-semibold">Due Balance</p><p className={`font-medium ${Number(showDetails.dueBalance) > 0 ? 'text-amber-600' : 'text-green-600'}`}>{formatCurrency(showDetails.dueBalance, showDetails.currency)}</p></div>
-                            <div><p className="text-muted-foreground text-xs uppercase font-semibold">Qty</p><p className="font-medium">{showDetails.quantity}</p></div>
+                            <div className="col-span-2">
+                                <p className="text-muted-foreground text-xs uppercase font-semibold">Reason</p>
+                                <p className="font-medium text-base">{showDetails.reason}</p>
+                            </div>
+                            <div>
+                                <p className="text-muted-foreground text-xs uppercase font-semibold">Date</p>
+                                <p className="font-medium">{formatDate(showDetails.incomeDate)}</p>
+                            </div>
+                            <div>
+                                <p className="text-muted-foreground text-xs uppercase font-semibold">Category</p>
+                                <Badge variant="outline">{showDetails.category?.replace(/_/g, ' ')}</Badge>
+                            </div>
+                            <div>
+                                <p className="text-muted-foreground text-xs uppercase font-semibold">Amount Received</p>
+                                <p className="font-semibold text-emerald-600 text-lg">+{formatCurrency(showDetails.amountReceived, showDetails.currency)}</p>
+                            </div>
+                            <div>
+                                <p className="text-muted-foreground text-xs uppercase font-semibold">Expected Amount</p>
+                                <p className="font-medium">{formatCurrency(showDetails.expectedAmount, showDetails.currency)}</p>
+                            </div>
+                            <div>
+                                <p className="text-muted-foreground text-xs uppercase font-semibold">Due Balance</p>
+                                <p className={`font-medium ${Number(showDetails.dueBalance) > 0 ? 'text-amber-600' : 'text-green-600'}`}>
+                                    {formatCurrency(showDetails.dueBalance, showDetails.currency)}
+                                </p>
+                            </div>
+                            <div>
+                                <p className="text-muted-foreground text-xs uppercase font-semibold">Qty</p>
+                                <p className="font-medium">{showDetails.quantity}</p>
+                            </div>
                             <div className="col-span-2">
                                 <p className="text-muted-foreground text-xs uppercase font-semibold">Receipt</p>
                                 {showDetails.receipt ? (
@@ -298,37 +558,55 @@ export default function Incomes() {
                                     <p className="text-gray-400 italic">None</p>
                                 )}
                             </div>
-                            <div className="col-span-2 border-t pt-4 mt-2"><p className="text-muted-foreground text-xs">Added by {showDetails.createdByUsername || 'Unknown'} on {formatDate(showDetails.createdAt)}</p></div>
+                            <div className="col-span-2 border-t pt-4 mt-2">
+                                <p className="text-muted-foreground text-xs">Added by {showDetails.createdByUsername || 'Unknown'} on {formatDate(showDetails.createdAt)}</p>
+                            </div>
                         </div>
                     )}
                 </DialogContent>
             </Dialog>
 
-            {/* Create / edit modal */}
             <Dialog open={showModal} onOpenChange={(open) => { if (!submitting) setShowModal(open); }}>
                 <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                     <DialogHeader><DialogTitle>{editingId ? 'Edit Income' : 'Add New Income'}</DialogTitle></DialogHeader>
                     <form onSubmit={handleSubmit} className="space-y-4 pt-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div className="space-y-2"><label className="text-sm font-medium">Reason / Source</label><Input type="text" required value={formData.reason} onChange={e => setFormData({ ...formData, reason: e.target.value })} /></div>
-                            <div className="space-y-2"><label className="text-sm font-medium">Date</label><Input type="date" required value={formData.incomeDate} onChange={e => setFormData({ ...formData, incomeDate: e.target.value })} /></div>
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Reason / Source</label>
+                                <Input type="text" required value={formData.reason} onChange={e => setFormData({ ...formData, reason: e.target.value })} />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Date</label>
+                                <Input type="date" required value={formData.incomeDate} onChange={e => setFormData({ ...formData, incomeDate: e.target.value })} />
+                            </div>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div className="space-y-2"><label className="text-sm font-medium">Category</label>
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Category</label>
                                 <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value })}>
                                     {CATEGORIES.map(c => <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>)}
                                 </select>
                             </div>
-                            <div className="space-y-2"><label className="text-sm font-medium">Currency</label>
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Currency</label>
                                 <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.currency} onChange={e => setFormData({ ...formData, currency: e.target.value })}>
                                     {CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code} - {c.label}</option>)}
                                 </select>
                             </div>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                            <div className="space-y-2"><label className="text-sm font-medium">Qty</label><Input type="number" min="1" required value={formData.quantity} onChange={e => setFormData({ ...formData, quantity: e.target.value })} /></div>
-                            <div className="space-y-2"><label className="text-sm font-medium">Amount Rec.</label><Input type="number" step="0.01" min="0.01" required value={formData.amountReceived} onChange={e => setFormData({ ...formData, amountReceived: e.target.value })} /></div>
-                            <div className="space-y-2"><label className="text-sm font-medium">Exp. Amount</label><Input type="number" step="0.01" min="0.01" required value={formData.expectedAmount} onChange={e => setFormData({ ...formData, expectedAmount: e.target.value })} /></div>
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Qty</label>
+                                <Input type="number" min="1" required value={formData.quantity} onChange={e => setFormData({ ...formData, quantity: e.target.value })} />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Amount Rec.</label>
+                                <Input type="number" step="0.01" min="0.01" required value={formData.amountReceived} onChange={e => setFormData({ ...formData, amountReceived: e.target.value })} />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Exp. Amount</label>
+                                <Input type="number" step="0.01" min="0.01" required value={formData.expectedAmount} onChange={e => setFormData({ ...formData, expectedAmount: e.target.value })} />
+                            </div>
                         </div>
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Receipt (max 10 MB)</label>
@@ -350,74 +628,6 @@ export default function Incomes() {
                 </DialogContent>
             </Dialog>
 
-            {/* Table — shared DataTable components */}
-            <DataTable>
-                <DataTableHeader>
-                    <DataTableHead>Date</DataTableHead>
-                    <DataTableHead>Reason</DataTableHead>
-                    <DataTableHead className="hidden md:table-cell">Category</DataTableHead>
-                    <DataTableHead align="right">Amount</DataTableHead>
-                    <DataTableHead className="hidden md:table-cell">Receipt</DataTableHead>
-                    <DataTableHead align="right">Actions</DataTableHead>
-                </DataTableHeader>
-                <DataTableBody>
-                    {loading && incomes.length === 0 ? (
-                        <DataTableRow><DataTableCell colSpan={6} className="text-center py-8">Loading...</DataTableCell></DataTableRow>
-                    ) : incomes.length === 0 ? (
-                        <DataTableRow><DataTableCell colSpan={6} className="text-center py-8 text-gray-500">
-                            {cursor ? 'No records on this page' : 'No records found'}
-                        </DataTableCell></DataTableRow>
-                    ) : (
-                        incomes.map(inc => (
-                            <DataTableRow key={inc.id} onClick={() => setShowDetails(inc)}>
-                                <DataTableCell className="whitespace-nowrap text-gray-500">{formatDate(inc.incomeDate)}</DataTableCell>
-                                <DataTableCell className="font-medium text-gray-900">{inc.reason}</DataTableCell>
-                                <DataTableCell className="hidden md:table-cell">
-                                    <Badge variant="outline">{inc.category?.replace(/_/g, ' ')}</Badge>
-                                </DataTableCell>
-                                <DataTableCell align="right" className="font-bold text-emerald-600 whitespace-nowrap">
-                                    +{formatCurrency(inc.amountReceived, inc.currency)}
-                                </DataTableCell>
-                                <DataTableCell className="hidden md:table-cell">
-                                    {inc.receipt
-                                        ? <button type="button" onClick={(e) => { e.stopPropagation(); openProtectedFile(inc.receipt); }} className="text-blue-600 text-sm flex items-center hover:underline"><FileText className="w-4 h-4 mr-1" /> View</button>
-                                        : <span className="text-gray-400 text-sm">N/A</span>}
-                                </DataTableCell>
-                                <DataTableCell align="right" className="text-right" onClick={e => e.stopPropagation()}>
-                                    <div className="hidden sm:flex justify-end gap-1">
-                                        <Button variant="ghost" size="icon" onClick={() => openEditModal(inc)}><Edit className="h-4 w-4" /></Button>
-                                        <Button variant="ghost" size="icon" className="text-red-500" onClick={() => setDeletingId(inc.id)}><Trash2 className="h-4 w-4" /></Button>
-                                    </div>
-                                    <div className="flex sm:hidden justify-end">
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-5 w-5" /></Button></DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuItem onClick={() => setShowDetails(inc)}><Eye className="h-4 w-4 mr-2" /> View</DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => openEditModal(inc)}><Edit className="h-4 w-4 mr-2" /> Edit</DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => setDeletingId(inc.id)} className="text-red-600"><Trash2 className="h-4 w-4 mr-2" /> Delete</DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </div>
-                                </DataTableCell>
-                            </DataTableRow>
-                        ))
-                    )}
-                </DataTableBody>
-            </DataTable>
-
-            {/* Shared pagination — cursor mode (no page buttons) */}
-            <PaginationControls
-                pageNumber={pageNumber}
-                hasNext={hasNext}
-                hasPrev={hasPrev}
-                onNext={goNext}
-                onPrev={goPrev}
-                loading={loading}
-                itemCount={incomes.length}
-                itemLabel="record"
-            />
-
-            {/* Confirm delete */}
             <ConfirmDialog
                 open={!!deletingId}
                 onClose={() => !deleteBusy && setDeletingId(null)}

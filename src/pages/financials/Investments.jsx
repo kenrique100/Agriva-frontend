@@ -3,7 +3,7 @@ import { useFetch } from '@/hooks/useFetch.js';
 import api from '../../services/api';
 import {
     Plus, Edit, Trash2, X, CheckCircle2, AlertCircle, Power, PowerOff,
-    MoreHorizontal, Eye,
+    MoreHorizontal, Eye, Search, Filter
 } from 'lucide-react';
 import { formatCurrency, formatDate, extractErrorMessage } from '@/utils/formatters.js';
 import { CURRENCIES } from '@/utils/currencies.js';
@@ -16,7 +16,7 @@ import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow,
 import PaginationControls from '@/components/shared/PaginationControls';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 const initialFormState = {
     amount: '', currency: 'XAF', investorName: '', type: '', description: '', investmentDate: '', activate: false,
@@ -37,11 +37,16 @@ const buildPayload = (formData) => {
 
 export default function Investments() {
     const [page, setPage] = useState(0);
+    const [activeFilter, setActiveFilter] = useState('ALL');
 
     const { data: response, loading, refetch } = useFetch(
         `/investments?page=${page}&size=${PAGE_SIZE}`,
         { keepPreviousData: true }
     );
+
+    const { data: dashboard } = useFetch('/dashboard/farm');
+    const totals = dashboard?.farm || {};
+
     const investments = response?.content || [];
     const hasNext = response?.hasNext === true;
     const hasPrev = response?.hasPrevious === true;
@@ -57,7 +62,6 @@ export default function Investments() {
     const [flash, setFlash] = useState(null);
     const flashTimerRef = useRef(null);
 
-    // Single confirm state for both delete and deactivate
     const [confirmAction, setConfirmAction] = useState({ open: false, type: null, id: null });
     const [confirmBusy, setConfirmBusy] = useState(false);
 
@@ -156,20 +160,33 @@ export default function Investments() {
     const goNext = () => { if (hasNext) setPage(p => p + 1); };
     const goPrev = () => { if (hasPrev) setPage(p => Math.max(0, p - 1)); };
 
-    const isDeleteAction = confirmAction.type === 'delete';
-    const confirmTitle = isDeleteAction ? 'Delete Investment' : 'Deactivate Investment';
-    const confirmDescription = isDeleteAction
-        ? 'Are you sure you want to delete this investment? This action cannot be undone. Investments with linked expenses cannot be deleted.'
-        : 'Deactivate this investment? Expenses will no longer be recordable against it until you activate another investment.';
-    const confirmLabel = isDeleteAction ? 'Delete' : 'Deactivate';
+    const filteredInvestments = investments.filter(inv => {
+        if (activeFilter === 'ACTIVE') return inv.active;
+        if (activeFilter === 'INACTIVE') return !inv.active;
+        return true;
+    });
+
+    const totalInvested = Number(totals.totalInvestment || 0);
+    const activeCapital = Number(active?.amount || 0);
+    const spent = Number(active?.spentAmount || 0);
+    const remaining = Number(active?.remainingAmount || 0);
 
     return (
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <h2 className="text-2xl font-bold tracking-tight">Investments</h2>
-                <Button onClick={openCreateModal} className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto">
-                    <Plus className="w-4 h-4 mr-2" /> Add Investment
-                </Button>
+        <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+            <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Investments</h1>
+                    <p className="text-sm text-gray-500 mt-1">Capital put into the farm and how much has been spent.</p>
+                </div>
+                <div className="flex items-center gap-3 w-full xl:w-auto">
+                    <div className="relative flex-1 min-w-[200px]">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                        <Input placeholder="Search..." className="pl-9 bg-white" />
+                    </div>
+                    <Button onClick={openCreateModal} className="bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white">
+                        <Plus className="w-4 h-4 mr-2" /> Add investment
+                    </Button>
+                </div>
             </div>
 
             {flash && (
@@ -180,7 +197,165 @@ export default function Investments() {
                 </div>
             )}
 
-            {/* Detail dialog */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
+                    <p className="text-sm font-medium text-gray-500 mb-1">Total invested</p>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(totalInvested, 'XAF')}</h3>
+                    <p className="text-xs text-gray-400 mt-1">{totals.totalInvestments || 0} investments all time</p>
+                </div>
+                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
+                    <p className="text-sm font-medium text-gray-500 mb-1">Active capital</p>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(activeCapital, active?.currency || 'XAF')}</h3>
+                    <p className="text-xs text-emerald-600 mt-1">{active ? '1 active in use' : 'No active investment'}</p>
+                </div>
+                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
+                    <p className="text-sm font-medium text-gray-500 mb-1">Spent</p>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(spent, active?.currency || 'XAF')}</h3>
+                    <p className="text-xs text-gray-400 mt-1">{activeCapital > 0 ? Math.round((spent / activeCapital) * 100) : 0}% used of active</p>
+                </div>
+                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
+                    <p className="text-sm font-medium text-gray-500 mb-1">Remaining</p>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(remaining, active?.currency || 'XAF')}</h3>
+                    <p className="text-xs text-emerald-600 mt-1">available to spend</p>
+                </div>
+            </div>
+
+            {active && (
+                <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                        <h2 className="text-lg font-bold text-gray-900">Active investments</h2>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 relative overflow-hidden">
+                            <div className="flex justify-between items-start mb-5">
+                                <div>
+                                    <h4 className="font-bold text-gray-900 text-lg">{active.description || 'Investment'}</h4>
+                                    <p className="text-sm text-gray-500 mt-1">Investor: {active.investorName}</p>
+                                </div>
+                                <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 px-3 py-1">Active</Badge>
+                            </div>
+                            <div className="grid grid-cols-3 gap-4 mb-5">
+                                <div className="min-w-0">
+                                    <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1">Invested</p>
+                                    <p className="text-sm font-bold text-gray-900 truncate" title={formatCurrency(active.amount, active.currency)}>
+                                        {formatCurrency(active.amount, active.currency)}
+                                    </p>
+                                </div>
+                                <div className="min-w-0">
+                                    <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1">Spent</p>
+                                    <p className="text-sm font-bold text-gray-900 truncate" title={formatCurrency(active.spentAmount, active.currency)}>
+                                        {formatCurrency(active.spentAmount, active.currency)}
+                                    </p>
+                                </div>
+                                <div className="min-w-0">
+                                    <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1">Remaining</p>
+                                    <p className="text-sm font-bold text-gray-900 truncate" title={formatCurrency(active.remainingAmount, active.currency)}>
+                                        {formatCurrency(active.remainingAmount, active.currency)}
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
+                                <div
+                                    className="bg-emerald-500 h-full rounded-full"
+                                    style={{ width: `${Math.min(100, (Number(active.spentAmount) / Number(active.amount)) * 100)}%` }}
+                                />
+                            </div>
+                            <p className="text-xs font-semibold text-gray-500 mt-2 text-right">{Math.round((Number(active.spentAmount) / Number(active.amount)) * 100)}%</p>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+                <div className="p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4 bg-gray-50/50">
+                    <h3 className="font-bold text-gray-900">All investments</h3>
+                    <div className="flex items-center gap-2">
+                        <div className="flex bg-gray-100 p-1 rounded-lg">
+                            {['ALL', 'ACTIVE', 'INACTIVE'].map(f => (
+                                <button
+                                    key={f}
+                                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${activeFilter === f ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                                    onClick={() => setActiveFilter(f)}
+                                >
+                                    {f === 'ALL' ? 'All' : f === 'ACTIVE' ? 'Active' : 'Inactive'}
+                                </button>
+                            ))}
+                        </div>
+                        <Button variant="outline" size="sm" className="h-8 text-xs bg-white">
+                            <Filter className="h-3 w-3 mr-2" /> Filter
+                        </Button>
+                    </div>
+                </div>
+
+                <DataTable>
+                    <DataTableHeader>
+                        <DataTableHead>Investment</DataTableHead>
+                        <DataTableHead>Investor</DataTableHead>
+                        <DataTableHead align="right">Amount</DataTableHead>
+                        <DataTableHead align="right">Remaining</DataTableHead>
+                        <DataTableHead>Status</DataTableHead>
+                        <DataTableHead align="right"></DataTableHead>
+                    </DataTableHeader>
+                    <DataTableBody>
+                        {loading && investments.length === 0 ? (
+                            <DataTableRow><DataTableCell colSpan={6} className="text-center py-8">Loading...</DataTableCell></DataTableRow>
+                        ) : filteredInvestments.length === 0 ? (
+                            <DataTableRow><DataTableCell colSpan={6} className="text-center py-8 text-gray-500">No records found</DataTableCell></DataTableRow>
+                        ) : (
+                            filteredInvestments.map(inv => (
+                                <DataTableRow key={inv.id} onClick={() => setShowDetails(inv)} className="cursor-pointer hover:bg-gray-50 transition-colors">
+                                    <DataTableCell>
+                                        <div className="font-semibold text-gray-900">{inv.description || 'Investment'}</div>
+                                        <div className="text-xs text-gray-500 mt-1">{inv.type || 'General'} · {formatDate(inv.investmentDate)}</div>
+                                    </DataTableCell>
+                                    <DataTableCell className="text-gray-600">{inv.investorName}</DataTableCell>
+                                    <DataTableCell align="right" className="font-semibold text-gray-900">
+                                        {formatCurrency(inv.amount, inv.currency)}
+                                    </DataTableCell>
+                                    <DataTableCell align="right" className={Number(inv.remainingAmount) <= 0 ? 'text-red-600 font-bold' : 'text-gray-600'}>
+                                        {formatCurrency(inv.remainingAmount, inv.currency)}
+                                    </DataTableCell>
+                                    <DataTableCell>
+                                        {inv.active ? (
+                                            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200">Active</Badge>
+                                        ) : (
+                                            <Badge variant="secondary" className="text-gray-500 bg-gray-100">Inactive</Badge>
+                                        )}
+                                    </DataTableCell>
+                                    <DataTableCell align="right" onClick={e => e.stopPropagation()}>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4 text-gray-400" /></Button></DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuItem onClick={() => setShowDetails(inv)}><Eye className="h-4 w-4 mr-2" /> View</DropdownMenuItem>
+                                                {!inv.active
+                                                    ? <DropdownMenuItem onClick={() => handleActivate(inv.id)}><Power className="h-4 w-4 mr-2" /> Activate</DropdownMenuItem>
+                                                    : <DropdownMenuItem onClick={() => askDeactivate(inv.id)}><PowerOff className="h-4 w-4 mr-2" /> Deactivate</DropdownMenuItem>
+                                                }
+                                                <DropdownMenuItem onClick={() => openEditModal(inv)}><Edit className="h-4 w-4 mr-2" /> Edit</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => askDelete(inv.id)} className="text-red-600"><Trash2 className="h-4 w-4 mr-2" /> Delete</DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </DataTableCell>
+                                </DataTableRow>
+                            ))
+                        )}
+                    </DataTableBody>
+                </DataTable>
+            </div>
+
+            <PaginationControls
+                pageNumber={page + 1}
+                totalPages={totalPages}
+                hasNext={hasNext}
+                hasPrev={hasPrev}
+                onNext={goNext}
+                onPrev={goPrev}
+                onPageNumberChange={(n) => setPage(n - 1)}
+                loading={loading}
+                itemCount={investments.length}
+                itemLabel="investment"
+            />
+
             <Dialog open={!!showDetails} onOpenChange={(open) => !open && setShowDetails(null)}>
                 <DialogContent className="sm:max-w-[425px]">
                     <DialogHeader><DialogTitle>Investment Details</DialogTitle></DialogHeader>
@@ -230,7 +405,6 @@ export default function Investments() {
                 </DialogContent>
             </Dialog>
 
-            {/* Create/edit modal */}
             <Dialog open={showModal} onOpenChange={(open) => { if (!submitting) setShowModal(open); }}>
                 <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                     <DialogHeader><DialogTitle>{editingId ? 'Edit Investment' : 'New Investment'}</DialogTitle></DialogHeader>
@@ -277,104 +451,14 @@ export default function Investments() {
                 </DialogContent>
             </Dialog>
 
-            {/* Table — now using DataTable shared component */}
-            <DataTable>
-                <DataTableHeader>
-                    <DataTableHead>Date</DataTableHead>
-                    <DataTableHead>Investor</DataTableHead>
-                    <DataTableHead className="hidden md:table-cell">Type</DataTableHead>
-                    <DataTableHead align="right" className="hidden sm:table-cell">Amount</DataTableHead>
-                    <DataTableHead align="right">Spent / Rem</DataTableHead>
-                    <DataTableHead className="hidden md:table-cell">Status</DataTableHead>
-                    <DataTableHead align="right">Actions</DataTableHead>
-                </DataTableHeader>
-                <DataTableBody>
-                    {loading && investments.length === 0 ? (
-                        <DataTableRow><DataTableCell colSpan={7} className="text-center py-8">Loading...</DataTableCell></DataTableRow>
-                    ) : investments.length === 0 ? (
-                        <DataTableRow><DataTableCell colSpan={7} className="text-center py-8 text-gray-500">No records found</DataTableCell></DataTableRow>
-                    ) : (
-                        investments.map(inv => (
-                            <DataTableRow key={inv.id} onClick={() => setShowDetails(inv)}>
-                                <DataTableCell className="whitespace-nowrap text-gray-500">{formatDate(inv.investmentDate)}</DataTableCell>
-                                <DataTableCell className="font-medium text-gray-900">{inv.investorName}</DataTableCell>
-                                <DataTableCell className="hidden md:table-cell">
-                                    {inv.type ? <Badge variant="outline">{inv.type}</Badge> : '—'}
-                                </DataTableCell>
-                                <DataTableCell align="right" className="hidden sm:table-cell font-semibold">
-                                    {formatCurrency(inv.amount, inv.currency)}
-                                </DataTableCell>
-                                <DataTableCell align="right">
-                                    <div className="text-xs">
-                                        <div className="hidden sm:block text-gray-500">Spent: {formatCurrency(inv.spentAmount, inv.currency)}</div>
-                                        <div className={Number(inv.remainingAmount) <= 0 ? 'text-red-600 font-bold' : 'text-green-600 font-bold'}>
-                                            Rem: {formatCurrency(inv.remainingAmount, inv.currency)}
-                                        </div>
-                                    </div>
-                                </DataTableCell>
-                                <DataTableCell className="hidden md:table-cell">
-                                    {inv.active ? <Badge className="bg-green-600">ACTIVE</Badge> : <Badge variant="secondary">Inactive</Badge>}
-                                </DataTableCell>
-                                <DataTableCell align="right" onClick={e => e.stopPropagation()}>
-                                    <div className="hidden sm:flex justify-end gap-1">
-                                        {!inv.active && (
-                                            <Button variant="ghost" size="icon" className="text-green-600" onClick={() => handleActivate(inv.id)}>
-                                                <Power className="h-4 w-4" />
-                                            </Button>
-                                        )}
-                                        {inv.active && (
-                                            <Button variant="ghost" size="icon" className="text-amber-600" onClick={() => askDeactivate(inv.id)}>
-                                                <PowerOff className="h-4 w-4" />
-                                            </Button>
-                                        )}
-                                        <Button variant="ghost" size="icon" onClick={() => openEditModal(inv)}><Edit className="h-4 w-4" /></Button>
-                                        <Button variant="ghost" size="icon" className="text-red-500" onClick={() => askDelete(inv.id)}><Trash2 className="h-4 w-4" /></Button>
-                                    </div>
-                                    <div className="flex sm:hidden justify-end">
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="icon"><MoreHorizontal className="h-5 w-5" /></Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuItem onClick={() => setShowDetails(inv)}><Eye className="h-4 w-4 mr-2" /> View</DropdownMenuItem>
-                                                {!inv.active
-                                                    ? <DropdownMenuItem onClick={() => handleActivate(inv.id)}><Power className="h-4 w-4 mr-2" /> Activate</DropdownMenuItem>
-                                                    : <DropdownMenuItem onClick={() => askDeactivate(inv.id)}><PowerOff className="h-4 w-4 mr-2" /> Deactivate</DropdownMenuItem>
-                                                }
-                                                <DropdownMenuItem onClick={() => openEditModal(inv)}><Edit className="h-4 w-4 mr-2" /> Edit</DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => askDelete(inv.id)} className="text-red-600"><Trash2 className="h-4 w-4 mr-2" /> Delete</DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </div>
-                                </DataTableCell>
-                            </DataTableRow>
-                        ))
-                    )}
-                </DataTableBody>
-            </DataTable>
-
-            {/* Full pagination */}
-            <PaginationControls
-                pageNumber={page + 1}
-                totalPages={totalPages}
-                hasNext={hasNext}
-                hasPrev={hasPrev}
-                onNext={goNext}
-                onPrev={goPrev}
-                onPageNumberChange={(n) => setPage(n - 1)}
-                loading={loading}
-                itemCount={investments.length}
-                itemLabel="investment"
-            />
-
             <ConfirmDialog
                 open={confirmAction.open}
                 onClose={() => !confirmBusy && setConfirmAction({ open: false, type: null, id: null })}
                 onConfirm={runConfirm}
                 submitting={confirmBusy}
-                title={confirmTitle}
-                description={confirmDescription}
-                buttonLabel={confirmLabel}
+                title={confirmAction.type === 'delete' ? 'Delete Investment' : 'Deactivate Investment'}
+                description={confirmAction.type === 'delete' ? 'Are you sure you want to delete this investment? This action cannot be undone.' : 'Deactivate this investment? Expenses will no longer be recordable against it.'}
+                buttonLabel={confirmAction.type === 'delete' ? 'Delete' : 'Deactivate'}
             />
         </div>
     );

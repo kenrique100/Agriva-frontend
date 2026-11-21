@@ -6,6 +6,7 @@ import {
     LayoutDashboard, ArrowRightLeft, TrendingUp, TrendingDown, Briefcase,
     Sprout, Fish, Egg, Utensils, Users, ClipboardList, Wallet, UserCog,
     Search, ChevronDown, HelpCircle, LogOut, Menu, X, Home, MoreHorizontal,
+    Settings as SettingsIcon
 } from 'lucide-react';
 import agrivaEmblem from '../assets/agriva_emblem.png';
 
@@ -46,6 +47,7 @@ const SIDEBAR_LINKS = [
         section: 'ACCOUNT',
         items: [
             { name: 'Profile & Team', path: '/personnel/me', icon: UserCog, roles: ['SUB_USER', 'MASTER', 'ADMIN'] },
+            { name: 'Settings', path: '/settings', icon: SettingsIcon },
         ]
     }
 ];
@@ -56,13 +58,12 @@ export default function DashboardLayout() {
     const location = useLocation();
     const navigate = useNavigate();
 
-    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false); // Kept for mobile top bar, though bottom nav is primary
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
 
     const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
     const isSubUser = user?.role === 'SUB_USER';
 
-    // Close mobile menu on route change
     useEffect(() => {
         setIsMobileMenuOpen(false);
     }, [location.pathname]);
@@ -76,7 +77,6 @@ export default function DashboardLayout() {
 
     const renderSidebarLinks = () => {
         return SIDEBAR_LINKS.map((group) => {
-            // Check if the current user has permission to see *any* item in this section
             const visibleItems = group.items.filter(item => {
                 if (item.roles && !item.roles.includes(user?.role)) return false;
                 if (item.flag && !isEnabled(item.flag)) return false;
@@ -190,9 +190,7 @@ export default function DashboardLayout() {
 
             <div className="flex-1 flex flex-col min-w-0 overflow-hidden pb-16 md:pb-0">
 
-                {/* TOP HEADER */}
                 <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 shrink-0 z-10">
-                    {/* Mobile Top Bar */}
                     <div className="flex md:hidden items-center gap-3">
                         <img src={agrivaEmblem} alt="Agriva" className="h-8 w-8 object-contain" />
                         <div className="flex items-center gap-1 text-sm font-bold text-[#0B4E2E]">
@@ -200,7 +198,6 @@ export default function DashboardLayout() {
                         </div>
                     </div>
 
-                    {/* Desktop Top Bar */}
                     <div className="hidden md:flex items-center gap-4 flex-1">
                         <div className="relative w-96 max-w-md">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -217,7 +214,6 @@ export default function DashboardLayout() {
                         </div>
                     </div>
 
-                    {/* User / Farm Selector */}
                     <div className="flex items-center gap-3">
                         <div className="hidden md:flex items-center gap-2 text-sm font-semibold text-gray-700">
                             {user?.farmName || 'K-Farms'} <span className="text-gray-300">•</span> <span className="text-[#E89F16]">{user?.role}</span>
@@ -231,7 +227,6 @@ export default function DashboardLayout() {
                     </div>
                 </header>
 
-                {/* Mobile Dropdown Menu (when hamburger clicked) */}
                 {isMobileMenuOpen && (
                     <div className="md:hidden absolute top-16 left-0 right-0 bg-white border-b border-gray-200 shadow-lg z-20 max-h-[calc(100vh-8rem)] overflow-y-auto">
                         <div className="p-4 space-y-4">
@@ -262,13 +257,11 @@ export default function DashboardLayout() {
                     </div>
                 )}
 
-                {/* PAGE CONTENT */}
                 <main className="flex-1 overflow-y-auto">
                     <Outlet />
                 </main>
             </div>
 
-            {/* MOBILE BOTTOM NAVIGATION */}
             {renderBottomNav()}
         </div>
     );
