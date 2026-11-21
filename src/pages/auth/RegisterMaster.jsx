@@ -7,7 +7,7 @@ import { extractErrorMessage } from "@/utils/formatters";
 import {
     Sprout, Mail, LockKeyhole, UserRound, Building2,
     CalendarDays, Phone, Globe2, MapPin, CheckCircle2,
-    Eye, EyeOff, ArrowRight, AlertCircle, Coins
+    Eye, EyeOff, ArrowRight, AlertCircle, Coins, Contact
 } from "lucide-react";
 
 import agrivaEmblem from "../../assets/agriva_emblem.png";
@@ -40,6 +40,7 @@ const benefits = [
 
 const initialForm = {
     email: "", name: "", username: "", password: "", farmName: "",
+    nationalId: "", // NEW REQUIRED FIELD
     gender: "", dateOfBirth: "", phoneNumber: "", country: "",
     state: "", city: "", address: "", postalCode: "",
     currency: "XAF", userAgreement: false,
@@ -102,8 +103,6 @@ export default function RegisterMaster() {
         setSubmitting(true);
         try {
             const res = await api.post('/users/register/master', form);
-            // Backend returns AuthResponse (token + refreshToken + profile).
-            // adoptSession stores both tokens and updates the context.
             adoptSession(res.data);
             navigate('/dashboard', { replace: true });
         } catch (err) {
@@ -239,7 +238,7 @@ export default function RegisterMaster() {
                                         </div>
                                         <span className="text-[10px] text-[#77877b]">Use at least {MIN_PASSWORD_LENGTH} characters.</span>
                                     </div>
-                                    <div className="flex flex-col gap-1.5">
+                                    <div className="flex flex-col gap-1.5 sm:col-span-2">
                                         <label htmlFor="farmName" className={labelClasses}>Farm Name</label>
                                         <div className={iconWrapperClasses}>
                                             <Building2 size={17} className={iconClasses} />
@@ -254,6 +253,28 @@ export default function RegisterMaster() {
                                     <UserRound size={17} className="text-[#16a34a]" /> Personal Information
                                 </legend>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-[17px]">
+
+                                    {/* NEW NATIONAL ID FIELD */}
+                                    <div className="flex flex-col gap-1.5 sm:col-span-2">
+                                        <label htmlFor="nationalId" className={labelClasses}>National ID Number</label>
+                                        <div className={iconWrapperClasses}>
+                                            <Contact size={17} className={iconClasses} />
+                                            <input
+                                                id="nationalId"
+                                                name="nationalId"
+                                                type="text"
+                                                placeholder="e.g. CM123456789"
+                                                value={form.nationalId}
+                                                onChange={updateField}
+                                                required
+                                                maxLength={15}
+                                                pattern="^[A-Za-z0-9-]*$"
+                                                title="Only letters, numbers, and hyphens are allowed"
+                                                className={`${inputClasses} pl-[37px]`}
+                                            />
+                                        </div>
+                                    </div>
+
                                     <div className="flex flex-col gap-1.5">
                                         <label htmlFor="gender" className={labelClasses}>Gender</label>
                                         <div className={iconWrapperClasses}>

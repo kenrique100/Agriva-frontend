@@ -1,13 +1,12 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-function Card({ className, size = "default", ...props }) {
+function Card({ className, ...props }) {
     return (
         <div
             data-slot="card"
-            data-size={size}
             className={cn(
-                "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)]",
+                "flex flex-col gap-4 overflow-hidden rounded-xl bg-surface py-6 text-text-primary shadow-sm border border-border/50",
                 className
             )}
             {...props}
@@ -15,19 +14,19 @@ function Card({ className, size = "default", ...props }) {
     )
 }
 function CardHeader({ className, ...props }) {
-    return <div data-slot="card-header" className={cn("grid auto-rows-min items-start gap-1 px-(--card-spacing)", className)} {...props} />
+    return <div data-slot="card-header" className={cn("grid auto-rows-min items-start gap-1 px-6", className)} {...props} />
 }
 function CardTitle({ className, ...props }) {
-    return <div data-slot="card-title" className={cn("text-base leading-snug font-medium", className)} {...props} />
+    return <div data-slot="card-title" className={cn("text-base font-semibold text-text-primary leading-snug", className)} {...props} />
 }
 function CardDescription({ className, ...props }) {
-    return <div data-slot="card-description" className={cn("text-sm text-muted-foreground", className)} {...props} />
+    return <div data-slot="card-description" className={cn("text-sm text-text-secondary", className)} {...props} />
 }
 function CardContent({ className, ...props }) {
-    return <div data-slot="card-content" className={cn("px-(--card-spacing)", className)} {...props} />
+    return <div data-slot="card-content" className={cn("px-6", className)} {...props} />
 }
 function CardFooter({ className, ...props }) {
-    return <div data-slot="card-footer" className={cn("flex items-center rounded-b-xl border-t bg-muted/50 p-(--card-spacing)", className)} {...props} />
+    return <div data-slot="card-footer" className={cn("flex items-center rounded-b-xl px-6 pt-4", className)} {...props} />
 }
 
 export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent }

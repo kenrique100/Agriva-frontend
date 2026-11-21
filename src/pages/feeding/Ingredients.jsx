@@ -1,312 +1,225 @@
-import { useEffect, useRef, useState } from 'react';
-import { useAuth } from '@/context/AuthContext.jsx';
-import { useFeatureFlags } from '@/context/FeatureFlagContext.jsx';
-import { useIngredients } from '@/hooks/useIngredients';
-import { formatCurrency } from '@/utils/formatters.js';
+import { useEffect, useState } from 'react';
+import { useFetch } from '@/hooks/useFetch.js';
 import api from '../../services/api';
-import { Plus, Package, PackagePlus, RefreshCw, Loader2, Upload } from 'lucide-react';
+import { Plus, Edit, Trash2, Power, PowerOff, Eye, Wallet } from 'lucide-react';
+import { formatCurrency, formatDate, extractErrorMessage } from '@/utils/formatters.js';
+import { CURRENCIES } from '@/utils/currencies.js';
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell } from '@/components/shared/DataTable';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 
-import {
-    Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table.jsx';
-import { Badge } from '@/components/ui/badge.jsx';
-import { Button } from '@/components/ui/button.jsx';
-
-import FlashBanner from '@/components/shared/FlashBanner.jsx';
-import EmptyState from '@/components/shared/EmptyState.jsx';
-import PaginationControls from '@/components/shared/PaginationControls.jsx';
-import FeatureNotAvailable from '@/components/shared/FeatureNotAvailable.jsx';
-import IngredientStockBadge from '@/components/feeding/IngredientStockBadge.jsx';
-
-import CreateIngredientDialog from './CreateIngredientDialog.jsx';
-import ReplenishStockDialog from './ReplenishStockDialog.jsx';
-
-const PAGE_SIZE = 20;
-
-const extractErrorMessage = (err, fallback) => {
-    const data = err?.response?.data;
-    if (!data) return err?.message || fallback;
-    if (typeof data === 'string') return data;
-    if (typeof data.message === 'string' && data.message.trim()) return data.message;
-    if (Array.isArray(data.errors) && data.errors.length) return data.errors.join(', ');
-    if (typeof data === 'object' && !Array.isArray(data)) {
-        const parts = Object.entries(data)
-            .filter(([k, v]) => typeof v === 'string' && !['path', 'status', 'timestamp'].includes(k))
-            .map(([k, v]) => `${k}: ${v}`);
-        if (parts.length) return parts.join(', ');
-    }
-    return fallback;
+const initialFormState = {
+    amount: '', currency: 'XAF', investorName: '', type: '', description: '', investmentDate: '', activate: false,
 };
 
-export default function Ingredients() {
-    const { user } = useAuth();
-    const { isEnabled } = useFeatureFlags();
-    const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
+const buildPayload = (formData) => {
+    const amount = Number(formData.amount);
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error('Amount must be greater than 0.');
+    if (!formData.investorName.trim()) throw new Error('Investor name is required.');
+    if (!formData.investmentDate) throw new Error('Investment date is required.');
 
-    const [page, setPage] = useState(0);
+    return {
+        amount, currency: formData.currency, investorName: formData.investorName.trim(),
+        type: formData.type?.trim() || null, description: formData.description?.trim() || null,
+        investmentDate: formData.investmentDate, activate: !!formData.activate,
+    };
+};
 
-    const {
-        ingredients,
-        stats,
-        loading,
-        error,
-        refetch,
-    } = useIngredients(page, PAGE_SIZE);
+export default function Investments() {
+    const { data: response, loading, refetch } = useFetch('/investments');
+    const investments = response?.content || [];
+    const { data: active, refetch: refetchActive } = useFetch('/investments/active');
 
-    const [showCreate, setShowCreate] = useState(false);
-    const [replenishingIngredient, setReplenishingIngredient] = useState(null);
-    const [flash, setFlash] = useState(null);
-    const [isUploading, setIsUploading] = useState(false);
+    const [showModal, setShowModal] = useState(false);
+    const [showDetails, setShowDetails] = useState(null);
+    const [editingId, setEditingId] = useState(null);
+    const [formData, setFormData] = useState(initialFormState);
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState('');
 
-    const bulkInputRef = useRef(null);
+    // Confirm Dialog States
+    const [deactivatingId, setDeactivatingId] = useState(null);
+    const [deletingId, setDeletingId] = useState(null);
+    const [actionBusy, setActionBusy] = useState(false);
 
-    // Auto-dismiss flash after 5 s
-    useEffect(() => {
-        if (!flash) return undefined;
-        const t = setTimeout(() => setFlash(null), 5000);
-        return () => clearTimeout(t);
-    }, [flash]);
+    const openCreateModal = () => { setEditingId(null); setFormData(initialFormState); setShowModal(true); };
 
-    if (!isEnabled('feeding', 'ingredients')) {
-        return (
-            <FeatureNotAvailable
-                title="Feed Ingredients"
-                message="Ingredient management is disabled on this server. Contact your farm administrator."
-            />
-        );
-    }
+    const openEditModal = (inv) => {
+        setEditingId(inv.id);
+        setFormData({ amount: inv.amount, currency: inv.currency || 'XAF', investorName: inv.investorName, type: inv.type || '', description: inv.description || '', investmentDate: inv.investmentDate, activate: inv.active });
+        setShowModal(true);
+    };
 
-    // Pagination state derived from the list response — the backend
-    // PageResponse currently mirrors `content`, `hasNext`, `hasPrevious`.
-    const hasNext = false;
-    const hasPrev = page > 0;
-    const pageNumber = page + 1;
+    const refreshAll = () => { refetch(); refetchActive(); };
 
-    const goNext = () => setPage((p) => p + 1);
-    const goPrev = () => setPage((p) => Math.max(0, p - 1));
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (submitting) return;
+        let payload;
+        try { payload = buildPayload(formData); } catch (ve) { setError(ve.message); return; }
 
-    const columnCount = isMaster ? 6 : 5;
-
-    const processingCount =
-        (stats?.PENDING ?? 0) + (stats?.RETRYING ?? 0);
-
-    const handleBulkUpload = async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        setIsUploading(true);
-        const body = new FormData();
-        body.append('file', file);
+        setSubmitting(true);
+        setError('');
         try {
-            const res = await api.post('/feeding/bulk/ingredients', body);
-            const { totalRows, queued, failed } = res.data || {};
-            setFlash({
-                type: 'success',
-                text: totalRows != null
-                    ? `Uploaded: ${totalRows} rows. Queued: ${queued ?? 0}, Failed: ${failed ?? 0}.`
-                    : 'Upload submitted. It will appear shortly.',
-            });
-            setPage(0);
-            refetch();
+            if (editingId) {
+                await api.put(`/investments/${editingId}`, payload);
+            } else {
+                await api.post('/investments', payload);
+            }
+            setShowModal(false); setFormData(initialFormState); setEditingId(null); refreshAll();
         } catch (err) {
-            setFlash({
-                type: 'error',
-                text: extractErrorMessage(err, 'Bulk upload failed.'),
-            });
+            setError(extractErrorMessage(err, 'Failed to save investment.'));
+        } finally { setSubmitting(false); }
+    };
+
+    const handleActivate = async (id) => {
+        try { await api.post(`/investments/${id}/activate`); refreshAll(); } catch (err) { alert(extractErrorMessage(err, 'Failed.')); }
+    };
+
+    const confirmDeactivate = async () => {
+        setActionBusy(true);
+        try {
+            await api.post(`/investments/${deactivatingId}/deactivate`);
+            setDeactivatingId(null);
+            refreshAll();
+        } catch (err) {
+            alert(extractErrorMessage(err, 'Failed.'));
         } finally {
-            setIsUploading(false);
-            if (bulkInputRef.current) bulkInputRef.current.value = '';
+            setActionBusy(false);
+        }
+    };
+
+    const confirmDelete = async () => {
+        setActionBusy(true);
+        try {
+            await api.delete(`/investments/${deletingId}`);
+            setDeletingId(null);
+            refreshAll();
+        } catch (err) {
+            alert(extractErrorMessage(err, 'Failed.'));
+        } finally {
+            setActionBusy(false);
         }
     };
 
     return (
-        <div className="space-y-6 max-w-6xl mx-auto">
+        <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <h2 className="text-2xl font-bold tracking-tight">Feed Ingredients</h2>
-                    <p className="text-sm text-muted-foreground mt-1">
-                        Master list of ingredients used in feed formulations.
-                    </p>
-                </div>
-                <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                    {isMaster && (
-                        <>
-                            <input
-                                type="file"
-                                accept=".xlsx, .xls, .csv"
-                                className="hidden"
-                                ref={bulkInputRef}
-                                onChange={handleBulkUpload}
-                            />
-                            <Button
-                                variant="outline"
-                                onClick={() => bulkInputRef.current?.click()}
-                                disabled={isUploading}
-                                className="w-full sm:w-auto"
-                            >
-                                <Upload className="w-4 h-4 mr-2" />
-                                {isUploading ? 'Uploading...' : 'Upload Excel'}
-                            </Button>
-                        </>
-                    )}
-                    <Button
-                        variant="outline"
-                        onClick={refetch}
-                        disabled={loading}
-                        className="w-full sm:w-auto"
-                    >
-                        <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-                        Refresh
-                    </Button>
-                    {isMaster && (
-                        <Button
-                            onClick={() => setShowCreate(true)}
-                            className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto"
-                        >
-                            <Plus className="w-4 h-4 mr-2" /> New Ingredient
-                        </Button>
-                    )}
-                </div>
+                <h2 className="text-2xl font-bold tracking-tight">Investments</h2>
+                <Button onClick={openCreateModal} className="bg-primary-800 hover:bg-primary-900 w-full sm:w-auto"><Plus className="w-4 h-4 mr-2" /> Add Investment</Button>
             </div>
 
-            {processingCount > 0 && (
-                <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex items-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Processing {processingCount} bulk-uploaded row
-                    {processingCount === 1 ? '' : 's'} — the list refreshes automatically.
-                </div>
-            )}
+            {/* Form Modal */}
+            <Dialog open={showModal} onOpenChange={(open) => { if (!submitting) setShowModal(open); }}>
+                <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+                    <DialogHeader><DialogTitle>{editingId ? 'Edit Investment' : 'New Investment'}</DialogTitle></DialogHeader>
+                    <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+                        {error && <div className="text-red-600 text-sm bg-red-50 p-2 rounded">{error}</div>}
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Amount</label>
+                                <Input type="number" step="0.01" min="0.01" required value={formData.amount} onChange={e => setFormData({ ...formData, amount: e.target.value })} />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Currency</label>
+                                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={formData.currency} onChange={e => setFormData({ ...formData, currency: e.target.value })}>
+                                    {CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code} - {c.label}</option>)}
+                                </select>
+                            </div>
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium">Investor Name</label>
+                            <Input type="text" required value={formData.investorName} onChange={e => setFormData({ ...formData, investorName: e.target.value })} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Date</label>
+                                <Input type="date" required value={formData.investmentDate} onChange={e => setFormData({ ...formData, investmentDate: e.target.value })} />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Type (optional)</label>
+                                <Input type="text" value={formData.type} onChange={e => setFormData({ ...formData, type: e.target.value })} placeholder="e.g. EQUIPMENT" />
+                            </div>
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium">Description (optional)</label>
+                            <Input type="text" value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} />
+                        </div>
+                        <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                            <input type="checkbox" checked={formData.activate} onChange={e => setFormData({ ...formData, activate: e.target.checked })} className="h-4 w-4" />
+                            Make this the active investment
+                        </label>
+                        <div className="flex justify-end gap-2 pt-4">
+                            <Button type="button" variant="outline" onClick={() => setShowModal(false)} disabled={submitting}>Cancel</Button>
+                            <Button type="submit" disabled={submitting}>{submitting ? 'Saving...' : 'Save'}</Button>
+                        </div>
+                    </form>
+                </DialogContent>
+            </Dialog>
 
-            <FlashBanner flash={flash} onClose={() => setFlash(null)} />
+            {/* Table */}
+            <DataTable>
+                <DataTableHeader>
+                    <DataTableHead>Date</DataTableHead>
+                    <DataTableHead>Investor</DataTableHead>
+                    <DataTableHead align="right">Amount</DataTableHead>
+                    <DataTableHead align="right">Remaining</DataTableHead>
+                    <DataTableHead>Status</DataTableHead>
+                    <DataTableHead align="right">Actions</DataTableHead>
+                </DataTableHeader>
+                <DataTableBody>
+                    {loading ? (
+                        <DataTableRow><DataTableCell colSpan={6} className="text-center py-8">Loading...</DataTableCell></DataTableRow>
+                    ) : investments.length === 0 ? (
+                        <DataTableRow><DataTableCell colSpan={6} className="text-center py-8 text-gray-500">No investments found</DataTableCell></DataTableRow>
+                    ) : investments.map(inv => (
+                        <DataTableRow key={inv.id}>
+                            <DataTableCell>{formatDate(inv.investmentDate)}</DataTableCell>
+                            <DataTableCell className="font-medium text-gray-900">{inv.investorName}</DataTableCell>
+                            <DataTableCell align="right" className="font-semibold">{formatCurrency(inv.amount, inv.currency)}</DataTableCell>
+                            <DataTableCell align="right" className={`font-bold ${Number(inv.remainingAmount) <= 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+                                {formatCurrency(inv.remainingAmount, inv.currency)}
+                            </DataTableCell>
+                            <DataTableCell>
+                                <span className={`px-2 py-1 rounded-md text-xs font-semibold ${inv.active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
+                                    {inv.active ? 'ACTIVE' : 'Inactive'}
+                                </span>
+                            </DataTableCell>
+                            <DataTableCell align="right">
+                                <div className="flex justify-end gap-1">
+                                    {!inv.active && <Button variant="ghost" size="icon" className="text-emerald-600" onClick={() => handleActivate(inv.id)}><Power className="h-4 w-4" /></Button>}
+                                    {inv.active && <Button variant="ghost" size="icon" className="text-amber-600" onClick={() => setDeactivatingId(inv.id)}><PowerOff className="h-4 w-4" /></Button>}
+                                    <Button variant="ghost" size="icon" onClick={() => openEditModal(inv)}><Edit className="h-4 w-4" /></Button>
+                                    <Button variant="ghost" size="icon" className="text-red-500" onClick={() => setDeletingId(inv.id)}><Trash2 className="h-4 w-4" /></Button>
+                                </div>
+                            </DataTableCell>
+                        </DataTableRow>
+                    ))}
+                </DataTableBody>
+            </DataTable>
 
-            <div className="rounded-md border bg-white shadow-sm overflow-x-auto">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Name</TableHead>
-                            <TableHead>Unit</TableHead>
-                            <TableHead className="text-right">Cost / Unit</TableHead>
-                            <TableHead className="hidden md:table-cell">Supplier</TableHead>
-                            <TableHead>Stock on Hand</TableHead>
-                            {isMaster && <TableHead className="text-right w-[140px]">Actions</TableHead>}
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {loading ? (
-                            <TableRow>
-                                <TableCell colSpan={columnCount} className="text-center py-8">
-                                    Loading…
-                                </TableCell>
-                            </TableRow>
-                        ) : error ? (
-                            <TableRow>
-                                <TableCell colSpan={columnCount} className="text-center py-8 text-red-500">
-                                    {error}
-                                </TableCell>
-                            </TableRow>
-                        ) : ingredients.length === 0 ? (
-                            <TableRow>
-                                <TableCell colSpan={columnCount} className="p-0">
-                                    <EmptyState
-                                        icon={Package}
-                                        title="No ingredients yet"
-                                        description={
-                                            isMaster
-                                                ? 'Add your first ingredient, or upload an Excel file using the button above.'
-                                                : 'Ask your farm admin to add ingredients for this farm.'
-                                        }
-                                    />
-                                </TableCell>
-                            </TableRow>
-                        ) : (
-                            ingredients.map((item) => (
-                                <TableRow key={item.id}>
-                                    <TableCell className="font-medium">
-                                        {item.name}
-                                        {item.densityKgPerL && (
-                                            <span className="ml-2 text-xs text-muted-foreground">
-                                                (density {item.densityKgPerL} kg/L)
-                                            </span>
-                                        )}
-                                    </TableCell>
-                                    <TableCell>
-                                        <Badge variant="outline" className="font-mono text-xs">
-                                            {item.unit}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        {item.costPerUnit != null
-                                            ? formatCurrency(item.costPerUnit, item.currency || 'XAF')
-                                            : <span className="text-muted-foreground">—</span>}
-                                    </TableCell>
-                                    <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
-                                        {item.supplier || '—'}
-                                    </TableCell>
-                                    <TableCell>
-                                        <IngredientStockBadge
-                                            currentStock={item.currentStock}
-                                            unit={item.unit}
-                                        />
-                                    </TableCell>
-                                    {isMaster && (
-                                        <TableCell className="text-right">
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => setReplenishingIngredient(item)}
-                                                title="Replenish stock"
-                                            >
-                                                <PackagePlus className="h-4 w-4 mr-1" /> Replenish
-                                            </Button>
-                                        </TableCell>
-                                    )}
-                                </TableRow>
-                            ))
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
-
-            <PaginationControls
-                pageNumber={pageNumber}
-                itemCount={ingredients.length}
-                hasNext={hasNext}
-                hasPrev={hasPrev}
-                onNext={goNext}
-                onPrev={goPrev}
-                loading={loading}
-                itemLabel="ingredient"
+            {/* Confirm Dialogs */}
+            <ConfirmDialog
+                open={!!deactivatingId}
+                onClose={() => !actionBusy && setDeactivatingId(null)}
+                onConfirm={confirmDeactivate}
+                submitting={actionBusy}
+                title="Deactivate Investment"
+                description="Are you sure you want to deactivate this investment? You will not be able to record expenses against it until you activate another one."
+                buttonLabel="Deactivate"
+                destructive={false}
             />
-
-            {showCreate && (
-                <CreateIngredientDialog
-                    open={showCreate}
-                    onClose={() => setShowCreate(false)}
-                    onSaved={(created) => {
-                        setShowCreate(false);
-                        setFlash({
-                            type: 'success',
-                            text: `Ingredient "${created?.name || ''}" created.`,
-                        });
-                        refetch();
-                    }}
-                />
-            )}
-
-            {replenishingIngredient && (
-                <ReplenishStockDialog
-                    open={!!replenishingIngredient}
-                    ingredient={replenishingIngredient}
-                    onClose={() => setReplenishingIngredient(null)}
-                    onSaved={(updated) => {
-                        setReplenishingIngredient(null);
-                        setFlash({
-                            type: 'success',
-                            text: `Stock for "${updated?.name || ''}" replenished.`,
-                        });
-                        refetch();
-                    }}
-                />
-            )}
+            <ConfirmDialog
+                open={!!deletingId}
+                onClose={() => !actionBusy && setDeletingId(null)}
+                onConfirm={confirmDelete}
+                submitting={actionBusy}
+                title="Delete Investment"
+                description="Are you sure you want to delete this investment? This action cannot be undone."
+                buttonLabel="Delete"
+            />
         </div>
     );
 }

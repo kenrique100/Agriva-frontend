@@ -3,17 +3,19 @@ import { useFetch } from '@/hooks/useFetch.js';
 import api from '../../services/api';
 import {
     Plus, Edit, Trash2, FileText, X, CheckCircle2, AlertCircle,
-    MoreHorizontal, Eye, Upload, ChevronLeft, ChevronRight,
+    MoreHorizontal, Eye, Upload,
 } from 'lucide-react';
-import { formatCurrency, formatDate } from '@/utils/formatters.js';
+import { formatCurrency, formatDate, extractErrorMessage } from '@/utils/formatters.js';
 import { openProtectedFile } from '@/utils/files.js';
 import { CURRENCIES } from '@/utils/currencies.js';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell } from '@/components/shared/DataTable';
+import PaginationControls from '@/components/shared/PaginationControls';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 
 const CATEGORIES = ["CROP_SALES", "FISH_SALES", "TABLE_BIRD_SALES", "FEED_SALES", "SUBSIDY", "GRANT", "MISCELLANEOUS"];
 const ALLOWED_TYPES = ".pdf,.docx,.png,.jpeg,.jpg";
@@ -23,19 +25,6 @@ const PAGE_SIZE = 20;
 const initialFormState = {
     reason: '', quantity: 1, amountReceived: '', expectedAmount: '',
     receipt: '', category: 'MISCELLANEOUS', incomeDate: '', currency: 'XAF',
-};
-
-const extractErrorMessage = (err, fallback) => {
-    const data = err?.response?.data;
-    if (!data) return err?.message || fallback;
-    if (typeof data === 'string') return data;
-    if (typeof data.message === 'string' && data.message.trim()) return data.message;
-    if (Array.isArray(data.errors) && data.errors.length) return data.errors.join(', ');
-    if (typeof data === 'object' && !Array.isArray(data)) {
-        const parts = Object.entries(data).filter(([k, v]) => typeof v === 'string' && !['path', 'status', 'timestamp'].includes(k)).map(([k, v]) => `${k}: ${v}`);
-        if (parts.length) return parts.join(', ');
-    }
-    return fallback;
 };
 
 const buildPayload = (formData, transactionId) => {
@@ -58,20 +47,26 @@ const buildPayload = (formData, transactionId) => {
 };
 
 export default function Incomes() {
+    // --- Cursor pagination ---
     const [cursor, setCursor] = useState(null);
     const [cursorHistory, setCursorHistory] = useState([]);
     const pageNumber = cursorHistory.length + 1;
 
-    const cursorUrl = `/incomes/cursor?size=${PAGE_SIZE}` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
-    const { data: response, loading, refetch } = useFetch(cursorUrl);
+    const cursorUrl = `/incomes/cursor?size=${PAGE_SIZE}`
+        + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
+
+    // keepPreviousData: table stays visible during cursor navigation → no blank flash
+    const { data: response, loading, refetch } = useFetch(cursorUrl, { keepPreviousData: true });
 
     const incomes = response?.content || [];
     const hasNext = response?.hasNext === true;
+    const hasPrev = cursorHistory.length > 0;
     const nextCursor = response?.nextCursor || null;
 
     const refetchRef = useRef(refetch);
     useEffect(() => { refetchRef.current = refetch; }, [refetch]);
 
+    // --- Dialog + form state ---
     const [showModal, setShowModal] = useState(false);
     const [showDetails, setShowDetails] = useState(null);
     const [editingId, setEditingId] = useState(null);
@@ -81,6 +76,10 @@ export default function Incomes() {
     const [submitting, setSubmitting] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [flash, setFlash] = useState(null);
+
+    // --- Delete via ConfirmDialog ---
+    const [deletingId, setDeletingId] = useState(null);
+    const [deleteBusy, setDeleteBusy] = useState(false);
 
     const fileInputRef = useRef(null);
     const bulkInputRef = useRef(null);
@@ -101,6 +100,7 @@ export default function Incomes() {
         pollTimersRef.current = [];
     }, []);
 
+    // --- Cursor navigation ---
     const goNext = () => {
         if (!hasNext || !nextCursor) return;
         setCursorHistory(h => [...h, cursor]);
@@ -119,6 +119,7 @@ export default function Incomes() {
         setCursor(null);
     };
 
+    // --- Modal openers ---
     const openCreateModal = () => {
         setEditingId(null);
         setEditingTransactionId(null);
@@ -144,6 +145,7 @@ export default function Incomes() {
         setShowModal(true);
     };
 
+    // --- File picker ---
     const handleFileChange = (e) => {
         const file = e.target.files?.[0];
         if (!file) { setReceiptFile(null); return; }
@@ -156,6 +158,7 @@ export default function Incomes() {
         setReceiptFile(file);
     };
 
+    // --- Polling after async submits (Kafka staging → real row) ---
     const scheduleRefetchPolling = (attempts = 8, intervalMs = 8000) => {
         let i = 0;
         const tick = () => {
@@ -167,7 +170,7 @@ export default function Incomes() {
         pollTimersRef.current.push(setTimeout(tick, intervalMs));
     };
 
-
+    // --- Submit (create / update) ---
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (submitting) return;
@@ -204,6 +207,7 @@ export default function Incomes() {
         }
     };
 
+    // --- Bulk upload ---
     const handleBulkUpload = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -224,22 +228,31 @@ export default function Incomes() {
         }
     };
 
-    const handleDelete = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this income?')) return;
+    // --- Delete (ConfirmDialog) ---
+    const confirmDelete = async () => {
+        if (!deletingId) return;
+        setDeleteBusy(true);
         try {
-            await api.delete(`/incomes/${id}`);
-            if (incomes.length === 1 && cursor !== null) {
+            await api.delete(`/incomes/${deletingId}`);
+            setDeletingId(null);
+            // If this was the last item on the page and we're not on page 1,
+            // go back. Otherwise stay and refetch.
+            if (incomes.length === 1 && cursorHistory.length > 0) {
                 goPrev();
             } else {
                 refetchRef.current?.();
             }
         } catch (err) {
             setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to delete.') });
+            setDeletingId(null);
+        } finally {
+            setDeleteBusy(false);
         }
     };
 
     return (
         <div className="space-y-6 p-4 sm:p-6 lg:p-8">
+            {/* Header */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <h2 className="text-2xl font-bold tracking-tight">Income Records</h2>
                 <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
@@ -253,6 +266,7 @@ export default function Incomes() {
                 </div>
             </div>
 
+            {/* Flash */}
             {flash && (
                 <div role="status" className={`flex items-start gap-2 rounded-md border px-4 py-3 text-sm ${flash.type === 'success' ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'}`}>
                     {flash.type === 'success' ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />}
@@ -261,6 +275,7 @@ export default function Incomes() {
                 </div>
             )}
 
+            {/* Detail dialog */}
             <Dialog open={!!showDetails} onOpenChange={(open) => !open && setShowDetails(null)}>
                 <DialogContent className="sm:max-w-[425px]">
                     <DialogHeader><DialogTitle>Income Details</DialogTitle></DialogHeader>
@@ -289,6 +304,7 @@ export default function Incomes() {
                 </DialogContent>
             </Dialog>
 
+            {/* Create / edit modal */}
             <Dialog open={showModal} onOpenChange={(open) => { if (!submitting) setShowModal(open); }}>
                 <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                     <DialogHeader><DialogTitle>{editingId ? 'Edit Income' : 'Add New Income'}</DialogTitle></DialogHeader>
@@ -334,89 +350,83 @@ export default function Incomes() {
                 </DialogContent>
             </Dialog>
 
-            <div className="rounded-md border bg-white shadow-sm overflow-x-auto">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Date</TableHead>
-                            <TableHead>Reason</TableHead>
-                            <TableHead className="hidden md:table-cell">Category</TableHead>
-                            <TableHead className="text-right">Amount</TableHead>
-                            <TableHead className="hidden md:table-cell">Receipt</TableHead>
-                            <TableHead className="text-right w-[60px]">Actions</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {loading ? (
-                            <TableRow><TableCell colSpan={6} className="text-center py-8">Loading...</TableCell></TableRow>
-                        ) : incomes.length === 0 ? (
-                            <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                                {cursor ? 'No records on this page' : 'No records found'}
-                            </TableCell></TableRow>
-                        ) : (
-                            incomes.map(inc => (
-                                <TableRow key={inc.id} className="cursor-pointer hover:bg-gray-50" onClick={() => setShowDetails(inc)}>
-                                    <TableCell className="whitespace-nowrap">{formatDate(inc.incomeDate)}</TableCell>
-                                    <TableCell className="font-medium">{inc.reason}</TableCell>
-                                    <TableCell className="hidden md:table-cell"><Badge variant="outline">{inc.category?.replace(/_/g, ' ')}</Badge></TableCell>
-                                    <TableCell className="text-right font-semibold text-green-600 whitespace-nowrap">+{formatCurrency(inc.amountReceived, inc.currency)}</TableCell>
-                                    <TableCell className="hidden md:table-cell">
-                                        {inc.receipt
-                                            ? <button type="button" onClick={(e) => { e.stopPropagation(); openProtectedFile(inc.receipt); }} className="text-blue-600 text-sm flex items-center hover:underline"><FileText className="w-4 h-4 mr-1" /> View</button>
-                                            : <span className="text-gray-400 text-sm">N/A</span>}
-                                    </TableCell>
-                                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
-                                        <div className="hidden sm:flex justify-end gap-1">
-                                            <Button variant="ghost" size="icon" onClick={() => openEditModal(inc)}><Edit className="h-4 w-4" /></Button>
-                                            <Button variant="ghost" size="icon" className="text-red-500" onClick={() => handleDelete(inc.id)}><Trash2 className="h-4 w-4" /></Button>
-                                        </div>
-                                        <div className="flex sm:hidden justify-end">
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-5 w-5" /></Button></DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end">
-                                                    <DropdownMenuItem onClick={() => setShowDetails(inc)}><Eye className="h-4 w-4 mr-2" /> View</DropdownMenuItem>
-                                                    <DropdownMenuItem onClick={() => openEditModal(inc)}><Edit className="h-4 w-4 mr-2" /> Edit</DropdownMenuItem>
-                                                    <DropdownMenuItem onClick={() => handleDelete(inc.id)} className="text-red-600"><Trash2 className="h-4 w-4 mr-2" /> Delete</DropdownMenuItem>
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
-
-            {/* Responsive Pagination */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-4">
-                <p className="text-sm text-muted-foreground w-full text-center sm:text-left">
-                    Page <span className="font-semibold text-foreground">{pageNumber}</span>
-                    {incomes.length > 0 && (
-                        <> · showing <span className="font-semibold text-foreground">{incomes.length}</span> record{incomes.length === 1 ? '' : 's'}</>
+            {/* Table — shared DataTable components */}
+            <DataTable>
+                <DataTableHeader>
+                    <DataTableHead>Date</DataTableHead>
+                    <DataTableHead>Reason</DataTableHead>
+                    <DataTableHead className="hidden md:table-cell">Category</DataTableHead>
+                    <DataTableHead align="right">Amount</DataTableHead>
+                    <DataTableHead className="hidden md:table-cell">Receipt</DataTableHead>
+                    <DataTableHead align="right">Actions</DataTableHead>
+                </DataTableHeader>
+                <DataTableBody>
+                    {loading && incomes.length === 0 ? (
+                        <DataTableRow><DataTableCell colSpan={6} className="text-center py-8">Loading...</DataTableCell></DataTableRow>
+                    ) : incomes.length === 0 ? (
+                        <DataTableRow><DataTableCell colSpan={6} className="text-center py-8 text-gray-500">
+                            {cursor ? 'No records on this page' : 'No records found'}
+                        </DataTableCell></DataTableRow>
+                    ) : (
+                        incomes.map(inc => (
+                            <DataTableRow key={inc.id} onClick={() => setShowDetails(inc)}>
+                                <DataTableCell className="whitespace-nowrap text-gray-500">{formatDate(inc.incomeDate)}</DataTableCell>
+                                <DataTableCell className="font-medium text-gray-900">{inc.reason}</DataTableCell>
+                                <DataTableCell className="hidden md:table-cell">
+                                    <Badge variant="outline">{inc.category?.replace(/_/g, ' ')}</Badge>
+                                </DataTableCell>
+                                <DataTableCell align="right" className="font-bold text-emerald-600 whitespace-nowrap">
+                                    +{formatCurrency(inc.amountReceived, inc.currency)}
+                                </DataTableCell>
+                                <DataTableCell className="hidden md:table-cell">
+                                    {inc.receipt
+                                        ? <button type="button" onClick={(e) => { e.stopPropagation(); openProtectedFile(inc.receipt); }} className="text-blue-600 text-sm flex items-center hover:underline"><FileText className="w-4 h-4 mr-1" /> View</button>
+                                        : <span className="text-gray-400 text-sm">N/A</span>}
+                                </DataTableCell>
+                                <DataTableCell align="right" className="text-right" onClick={e => e.stopPropagation()}>
+                                    <div className="hidden sm:flex justify-end gap-1">
+                                        <Button variant="ghost" size="icon" onClick={() => openEditModal(inc)}><Edit className="h-4 w-4" /></Button>
+                                        <Button variant="ghost" size="icon" className="text-red-500" onClick={() => setDeletingId(inc.id)}><Trash2 className="h-4 w-4" /></Button>
+                                    </div>
+                                    <div className="flex sm:hidden justify-end">
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-5 w-5" /></Button></DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuItem onClick={() => setShowDetails(inc)}><Eye className="h-4 w-4 mr-2" /> View</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => openEditModal(inc)}><Edit className="h-4 w-4 mr-2" /> Edit</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => setDeletingId(inc.id)} className="text-red-600"><Trash2 className="h-4 w-4 mr-2" /> Delete</DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </div>
+                                </DataTableCell>
+                            </DataTableRow>
+                        ))
                     )}
-                </p>
-                <div className="flex items-center gap-2 w-full sm:w-auto justify-center sm:justify-end">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={goPrev}
-                        disabled={cursorHistory.length === 0 || loading}
-                        className="flex-1 sm:flex-none"
-                    >
-                        <ChevronLeft className="h-4 w-4 mr-1" /> Previous
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={goNext}
-                        disabled={!hasNext || loading}
-                        className="flex-1 sm:flex-none"
-                    >
-                        Next <ChevronRight className="h-4 w-4 ml-1" />
-                    </Button>
-                </div>
-            </div>
+                </DataTableBody>
+            </DataTable>
+
+            {/* Shared pagination — cursor mode (no page buttons) */}
+            <PaginationControls
+                pageNumber={pageNumber}
+                hasNext={hasNext}
+                hasPrev={hasPrev}
+                onNext={goNext}
+                onPrev={goPrev}
+                loading={loading}
+                itemCount={incomes.length}
+                itemLabel="record"
+            />
+
+            {/* Confirm delete */}
+            <ConfirmDialog
+                open={!!deletingId}
+                onClose={() => !deleteBusy && setDeletingId(null)}
+                onConfirm={confirmDelete}
+                submitting={deleteBusy}
+                title="Delete Income"
+                description="Are you sure you want to delete this income record? This action cannot be undone."
+                buttonLabel="Delete"
+            />
         </div>
     );
 }

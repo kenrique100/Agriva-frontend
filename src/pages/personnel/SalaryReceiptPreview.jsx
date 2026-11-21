@@ -11,6 +11,8 @@ export default function SalaryReceiptPreview({ salaryId, onClose }) {
 
     useEffect(() => {
         let cancelled = false;
+        let objectUrl = null;
+
         (async () => {
             setLoading(true);
             try {
@@ -20,14 +22,19 @@ export default function SalaryReceiptPreview({ salaryId, onClose }) {
                 });
                 if (cancelled) return;
                 const blob = new Blob([response.data], { type: 'application/pdf' });
-                setPdfUrl(window.URL.createObjectURL(blob));
+                objectUrl = window.URL.createObjectURL(blob);
+                setPdfUrl(objectUrl);
             } catch (err) {
                 if (!cancelled) setError('Failed to load receipt');
             } finally {
                 if (!cancelled) setLoading(false);
             }
         })();
-        return () => { cancelled = true; if (pdfUrl) window.URL.revokeObjectURL(pdfUrl); };
+
+        return () => {
+            cancelled = true;
+            if (objectUrl) window.URL.revokeObjectURL(objectUrl); // FIX: Clean up the exact URL created
+        };
     }, [salaryId]);
 
     const download = async () => {
@@ -57,9 +64,7 @@ export default function SalaryReceiptPreview({ salaryId, onClose }) {
                 <div className="flex-1 overflow-hidden bg-gray-100 min-h-[500px]">
                     {loading && <div className="flex items-center justify-center h-full text-gray-500">Loading…</div>}
                     {error && <div className="flex items-center justify-center h-full text-red-500">{error}</div>}
-                    {pdfUrl && (
-                        <iframe src={pdfUrl} title="Salary Receipt" className="w-full h-full min-h-[600px]" />
-                    )}
+                    {pdfUrl && <iframe src={pdfUrl} title="Salary Receipt" className="w-full h-full min-h-[600px]" />}
                 </div>
                 <div className="p-4 border-t flex justify-end gap-2">
                     <Button variant="outline" onClick={onClose}>Close</Button>

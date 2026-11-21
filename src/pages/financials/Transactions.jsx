@@ -1,143 +1,166 @@
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useFetch } from '@/hooks/useFetch.js';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '@/context/AuthContext';
 import { formatCurrency, formatDate } from '@/utils/formatters.js';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Eye } from "lucide-react";
+import { Search } from 'lucide-react';
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell } from '@/components/shared/DataTable';
+import PaginationControls from '@/components/shared/PaginationControls';
+
+const PAGE_SIZE = 20;
 
 export default function Transactions() {
     const { user } = useAuth();
     const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
 
-    const { data: incomeRes, loading: incLoad } = useFetch('/incomes');
-    const { data: expenseRes, loading: expLoad } = useFetch('/expenses');
-    const { data: investRes, loading: invLoad } = useFetch(isMaster ? '/investments' : null);
+    const [page, setPage] = useState(0);
 
-    const [selectedItem, setSelectedItem] = useState(null);
+    const { data: incomeRes,  loading: incLoad } = useFetch(`/incomes?page=${page}&size=${PAGE_SIZE}`, { keepPreviousData: true });
+    const { data: expenseRes, loading: expLoad } = useFetch(`/expenses?page=${page}&size=${PAGE_SIZE}`, { keepPreviousData: true });
+    const { data: investRes,  loading: invLoad } = useFetch(isMaster ? `/investments?page=${page}&size=${PAGE_SIZE}` : null, { keepPreviousData: true });
 
-    const incomes = incomeRes?.content || [];
-    const expenses = expenseRes?.content || [];
-    const investments = investRes?.content || [];
-
-    const ledger = [
-        ...incomes.map(i => ({ ...i, type: 'INCOME', date: i.incomeDate })),
-        ...expenses.map(e => ({ ...e, type: 'EXPENSE', date: e.expenseDate })),
-        ...(isMaster ? investments.map(v => ({ ...v, type: 'INVESTMENT', date: v.investmentDate })) : [])
-    ].sort((a, b) => new Date(b.date) - new Date(a.date));
+    const [search, setSearch] = useState('');
+    const [typeFilter, setTypeFilter] = useState('ALL');
 
     const isLoading = incLoad || expLoad || (isMaster && invLoad);
 
+    useEffect(() => {
+        setPage(0);
+    }, [search, typeFilter]);
+
+    const totalPages = Math.max(
+        1,
+        incomeRes?.totalPages ?? 0,
+        expenseRes?.totalPages ?? 0,
+        isMaster ? (investRes?.totalPages ?? 0) : 0,
+    );
+
+    useEffect(() => {
+        if (page > 0 && page >= totalPages) {
+            setPage(Math.max(0, totalPages - 1));
+        }
+    }, [page, totalPages]);
+
+    const ledger = useMemo(() => {
+        const incomes = incomeRes?.content || [];
+        const expenses = expenseRes?.content || [];
+        const investments = investRes?.content || [];
+
+        let all = [
+            ...incomes.map(i => ({ ...i, type: 'INCOME', date: i.incomeDate, amount: i.amountReceived, title: i.reason })),
+            ...expenses.map(e => ({ ...e, type: 'EXPENSE', date: e.expenseDate, amount: e.amountPaid, title: e.reason })),
+            ...(isMaster ? investments.map(v => ({ ...v, type: 'INVESTMENT', date: v.investmentDate, amount: v.amount, title: v.investorName })) : [])
+        ];
+
+        if (typeFilter !== 'ALL') {
+            all = all.filter(item => item.type === typeFilter);
+        }
+        if (search) {
+            const lower = search.toLowerCase();
+            all = all.filter(item =>
+                item.title.toLowerCase().includes(lower) ||
+                item.createdByUsername?.toLowerCase().includes(lower)
+            );
+        }
+
+        return all.sort((a, b) => new Date(b.date) - new Date(a.date));
+    }, [incomeRes, expenseRes, investRes, isMaster, typeFilter, search]);
+
+    const hasNext = page + 1 < totalPages;
+    const hasPrev = page > 0;
+
+    const goNext = () => { if (hasNext) setPage(p => p + 1); };
+    const goPrev = () => { if (hasPrev) setPage(p => Math.max(0, p - 1)); };
+
     return (
-        <div className="space-y-6">
-            <div className="flex justify-between items-center">
-                <h2 className="text-2xl font-bold tracking-tight">Unified Ledger</h2>
+        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Unified ledger</h1>
+                    <p className="text-sm text-gray-500 mt-1">Track farm income, expenses and investment capital.</p>
+                </div>
             </div>
 
-            {/* Details Modal */}
-            <Dialog open={!!selectedItem} onOpenChange={(open) => !open && setSelectedItem(null)}>
-                <DialogContent className="sm:max-w-[425px]">
-                    <DialogHeader><DialogTitle>{selectedItem?.type} Details</DialogTitle></DialogHeader>
-                    {selectedItem && (
-                        <div className="grid grid-cols-2 gap-4 py-4 text-sm">
-                            <div className="col-span-2">
-                                <p className="text-muted-foreground text-xs uppercase font-semibold">Description / Name</p>
-                                <p className="font-medium text-base">
-                                    {selectedItem.type === 'INVESTMENT' ? selectedItem.investorName : selectedItem.reason}
-                                </p>
-                            </div>
-                            <div>
-                                <p className="text-muted-foreground text-xs uppercase font-semibold">Date</p>
-                                <p className="font-medium">{formatDate(selectedItem.date)}</p>
-                            </div>
-                            <div>
-                                <p className="text-muted-foreground text-xs uppercase font-semibold">Type</p>
-                                <Badge variant="outline">{selectedItem.type}</Badge>
-                            </div>
-                            <div>
-                                <p className="text-muted-foreground text-xs uppercase font-semibold">Amount</p>
-                                <p className={`font-semibold text-lg ${
-                                    selectedItem.type === 'INCOME' ? 'text-green-600' :
-                                        selectedItem.type === 'EXPENSE' ? 'text-red-600' : 'text-blue-600'
-                                }`}>
-                                    {formatCurrency(
-                                        selectedItem.type === 'INCOME' ? selectedItem.amountReceived :
-                                            selectedItem.type === 'EXPENSE' ? selectedItem.amountPaid : selectedItem.amount,
-                                        selectedItem.currency
-                                    )}
-                                </p>
-                            </div>
-                            {selectedItem.type !== 'INVESTMENT' && (
-                                <div>
-                                    <p className="text-muted-foreground text-xs uppercase font-semibold">Category</p>
-                                    <p className="font-medium">{selectedItem.category?.replace(/_/g, ' ')}</p>
-                                </div>
-                            )}
-                            <div className="col-span-2 border-t pt-4 mt-2">
-                                <p className="text-muted-foreground text-xs">Recorded by {selectedItem.createdByUsername || 'Unknown'}</p>
-                            </div>
-                        </div>
-                    )}
-                </DialogContent>
-            </Dialog>
+            <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col md:flex-row gap-4">
+                <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <Input
+                        placeholder="Search records..."
+                        className="pl-9 bg-gray-50 border-transparent focus:bg-white"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                    />
+                </div>
+                <div className="flex gap-2">
+                    <select
+                        className="h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-700 outline-none focus:border-[#0D5F3B]"
+                        value={typeFilter}
+                        onChange={(e) => setTypeFilter(e.target.value)}
+                    >
+                        <option value="ALL">All types</option>
+                        <option value="INCOME">Income</option>
+                        <option value="EXPENSE">Expense</option>
+                        {isMaster && <option value="INVESTMENT">Investment</option>}
+                    </select>
+                    <Button variant="outline" className="border-gray-200" onClick={() => { setSearch(''); setTypeFilter('ALL'); }}>
+                        Clear filters
+                    </Button>
+                </div>
+            </div>
 
-            <Card>
-                <CardContent className="pt-6">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Date</TableHead>
-                                <TableHead>Type</TableHead>
-                                <TableHead>Description / Reason</TableHead>
-                                <TableHead className="text-right">Amount</TableHead>
-                                <TableHead className="hidden md:table-cell">Recorded By</TableHead>
-                                <TableHead className="text-right w-[60px]"></TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {isLoading ? (
-                                <TableRow><TableCell colSpan={6} className="text-center py-8">Loading ledger...</TableCell></TableRow>
-                            ) : ledger.length === 0 ? (
-                                <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No transactions found</TableCell></TableRow>
-                            ) : (
-                                ledger.map(item => (
-                                    <TableRow key={`${item.type}-${item.id}`} className="cursor-pointer hover:bg-gray-50" onClick={() => setSelectedItem(item)}>
-                                        <TableCell>{formatDate(item.date)}</TableCell>
-                                        <TableCell>
-                                            <Badge variant={item.type === 'INCOME' ? 'default' : item.type === 'EXPENSE' ? 'destructive' : 'secondary'}>
-                                                {item.type}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell className="font-medium truncate max-w-[200px]">
-                                            {item.type === 'INCOME' ? item.reason : item.type === 'EXPENSE' ? item.reason : item.investorName}
-                                        </TableCell>
-                                        <TableCell className={`text-right font-semibold ${
-                                            item.type === 'INCOME' ? 'text-green-600' :
-                                                item.type === 'EXPENSE' ? 'text-red-600' : 'text-blue-600'
-                                        }`}>
-                                            {item.type === 'INCOME' ? '+' : item.type === 'EXPENSE' ? '-' : ''}
-                                            {formatCurrency(
-                                                item.type === 'INCOME' ? item.amountReceived :
-                                                    item.type === 'EXPENSE' ? item.amountPaid : item.amount,
-                                                item.currency
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="hidden md:table-cell text-muted-foreground">{item.createdByUsername || 'Unknown'}</TableCell>
-                                        <TableCell className="text-right">
-                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-400">
-                                                <Eye className="h-4 w-4" />
-                                            </Button>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
+            <DataTable>
+                <DataTableHeader>
+                    <DataTableHead>Date</DataTableHead>
+                    <DataTableHead>Description</DataTableHead>
+                    <DataTableHead>Type</DataTableHead>
+                    <DataTableHead>Recorded by</DataTableHead>
+                    <DataTableHead align="right">Amount</DataTableHead>
+                </DataTableHeader>
+                <DataTableBody>
+                    {isLoading && ledger.length === 0 ? (
+                        <DataTableRow><DataTableCell colSpan={5} className="text-center py-8">Loading ledger...</DataTableCell></DataTableRow>
+                    ) : ledger.length === 0 ? (
+                        <DataTableRow><DataTableCell colSpan={5} className="text-center py-8 text-gray-500">No transactions found matching your filters.</DataTableCell></DataTableRow>
+                    ) : ledger.map((item) => (
+                        <DataTableRow key={`${item.type}-${item.id}`}>
+                            <DataTableCell className="whitespace-nowrap text-gray-500">{formatDate(item.date)}</DataTableCell>
+                            <DataTableCell className="font-medium text-gray-900">{item.title}</DataTableCell>
+                            <DataTableCell>
+                                <span className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-semibold ${
+                                    item.type === 'INCOME' ? 'bg-emerald-50 text-emerald-700' :
+                                        item.type === 'EXPENSE' ? 'bg-red-50 text-red-700' :
+                                            'bg-blue-50 text-blue-700'
+                                }`}>
+                                    {item.type.charAt(0) + item.type.slice(1).toLowerCase()}
+                                </span>
+                            </DataTableCell>
+                            <DataTableCell className="text-gray-500">{item.createdByUsername || 'System'}</DataTableCell>
+                            <DataTableCell align="right" className={`font-bold ${
+                                item.type === 'INCOME' ? 'text-emerald-600' :
+                                    item.type === 'EXPENSE' ? 'text-red-600' :
+                                        'text-blue-600'
+                            }`}>
+                                {item.type === 'INCOME' ? '+' : item.type === 'EXPENSE' ? '-' : ''}
+                                {formatCurrency(item.amount, item.currency)}
+                            </DataTableCell>
+                        </DataTableRow>
+                    ))}
+                </DataTableBody>
+            </DataTable>
+
+            <PaginationControls
+                pageNumber={page + 1}
+                totalPages={totalPages}
+                hasNext={hasNext}
+                hasPrev={hasPrev}
+                onNext={goNext}
+                onPrev={goPrev}
+                onPageNumberChange={(n) => setPage(n - 1)}
+                loading={isLoading}
+                itemCount={ledger.length}
+                itemLabel="entry"
+            />
         </div>
     );
 }

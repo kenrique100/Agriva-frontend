@@ -1,27 +1,50 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { useFetch } from '@/hooks/useFetch';
+import { useSalaryList } from '@/hooks/useSalaries';
 import { formatCurrency, formatDate, extractErrorMessage } from '@/utils/formatters';
 import { Plus, Download, Eye, Upload, X as XIcon } from 'lucide-react';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell } from '@/components/shared/DataTable';
+import PaginationControls from '@/components/shared/PaginationControls';
 import SalaryStatusBadge from '@/components/personnel/SalaryStatusBadge';
 import SalaryCreateDialog from './SalaryCreateDialog';
 import SalaryReceiptPreview from './SalaryReceiptPreview';
 import api from '@/services/api';
 
+const PAGE_SIZE = 20;
+
 export default function SalaryList() {
     const { user } = useAuth();
     const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
 
-    const { data: response, loading, refetch } = useFetch('/salaries');
+    const [page, setPage] = useState(0);
+    const { data: response, loading, refetch } = useSalaryList(null, page, PAGE_SIZE);
+
     const salaries = response?.content || [];
+    const hasNext = response?.hasNext === true;
+    const hasPrev = response?.hasPrevious === true;
+    const totalPages = response?.totalPages ?? 1;
 
     const [showCreate, setShowCreate] = useState(false);
     const [previewId, setPreviewId] = useState(null);
     const [flash, setFlash] = useState(null);
     const [uploading, setUploading] = useState(false);
     const bulkInputRef = useRef(null);
+
+    useEffect(() => {
+        if (response && page > 0 && page >= totalPages) {
+            setPage(Math.max(0, totalPages - 1));
+        }
+    }, [response, page, totalPages]);
+
+    useEffect(() => {
+        if (!flash) return;
+        const t = setTimeout(() => setFlash(null), 5000);
+        return () => clearTimeout(t);
+    }, [flash]);
+
+    const goNext = () => { if (hasNext) setPage(p => p + 1); };
+    const goPrev = () => { if (hasPrev) setPage(p => Math.max(0, p - 1)); };
 
     const download = async (id) => {
         try {
@@ -60,7 +83,7 @@ export default function SalaryList() {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h2 className="text-2xl font-bold tracking-tight">
@@ -94,47 +117,56 @@ export default function SalaryList() {
                 </div>
             )}
 
-            <div className="rounded-md border bg-white dark:bg-gray-950 shadow-sm overflow-x-auto">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Payment Date</TableHead>
-                            {isMaster && <TableHead>Personnel</TableHead>}
-                            <TableHead>Amount</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead>Reference</TableHead>
-                            <TableHead className="text-right">Receipt</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {loading ? (
-                            <TableRow><TableCell colSpan={isMaster ? 6 : 5} className="text-center py-8">Loading...</TableCell></TableRow>
-                        ) : salaries.length === 0 ? (
-                            <TableRow><TableCell colSpan={isMaster ? 6 : 5} className="text-center py-8 text-muted-foreground">
-                                No salary payments yet
-                            </TableCell></TableRow>
-                        ) : salaries.map(s => (
-                            <TableRow key={s.id}>
-                                <TableCell className="text-sm">{formatDate(s.paymentDate)}</TableCell>
-                                {isMaster && <TableCell className="font-medium">{s.personnelName || '—'}</TableCell>}
-                                <TableCell className="font-semibold">{formatCurrency(s.amount)}</TableCell>
-                                <TableCell><SalaryStatusBadge status={s.status} /></TableCell>
-                                <TableCell className="text-xs font-mono text-gray-500">{s.paymentReference}</TableCell>
-                                <TableCell className="text-right">
-                                    <div className="flex justify-end gap-1">
-                                        <Button variant="ghost" size="icon" title="Preview" onClick={() => setPreviewId(s.id)}>
-                                            <Eye className="h-4 w-4" />
-                                        </Button>
-                                        <Button variant="ghost" size="icon" title="Download" onClick={() => download(s.id)}>
-                                            <Download className="h-4 w-4" />
-                                        </Button>
-                                    </div>
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </div>
+            <DataTable>
+                <DataTableHeader>
+                    <DataTableHead>Payment Date</DataTableHead>
+                    {isMaster && <DataTableHead>Personnel</DataTableHead>}
+                    <DataTableHead align="right">Amount</DataTableHead>
+                    <DataTableHead>Status</DataTableHead>
+                    <DataTableHead className="hidden md:table-cell">Reference</DataTableHead>
+                    <DataTableHead align="right">Receipt</DataTableHead>
+                </DataTableHeader>
+                <DataTableBody>
+                    {loading && salaries.length === 0 ? (
+                        <DataTableRow><DataTableCell colSpan={isMaster ? 6 : 5} className="text-center py-8">Loading...</DataTableCell></DataTableRow>
+                    ) : salaries.length === 0 ? (
+                        <DataTableRow><DataTableCell colSpan={isMaster ? 6 : 5} className="text-center py-8 text-gray-500">
+                            No salary payments yet
+                        </DataTableCell></DataTableRow>
+                    ) : salaries.map(s => (
+                        <DataTableRow key={s.id}>
+                            <DataTableCell className="text-gray-500">{formatDate(s.paymentDate)}</DataTableCell>
+                            {isMaster && <DataTableCell className="font-medium text-gray-900">{s.personnelName || '—'}</DataTableCell>}
+                            <DataTableCell align="right" className="font-semibold">{formatCurrency(s.amount, s.currency)}</DataTableCell>
+                            <DataTableCell><SalaryStatusBadge status={s.status} /></DataTableCell>
+                            <DataTableCell className="hidden md:table-cell text-xs font-mono text-gray-500">{s.paymentReference}</DataTableCell>
+                            <DataTableCell align="right">
+                                <div className="flex justify-end gap-1">
+                                    <Button variant="ghost" size="icon" title="Preview" onClick={() => setPreviewId(s.id)}>
+                                        <Eye className="h-4 w-4" />
+                                    </Button>
+                                    <Button variant="ghost" size="icon" title="Download" onClick={() => download(s.id)}>
+                                        <Download className="h-4 w-4" />
+                                    </Button>
+                                </div>
+                            </DataTableCell>
+                        </DataTableRow>
+                    ))}
+                </DataTableBody>
+            </DataTable>
+
+            <PaginationControls
+                pageNumber={page + 1}
+                totalPages={totalPages}
+                hasNext={hasNext}
+                hasPrev={hasPrev}
+                onNext={goNext}
+                onPrev={goPrev}
+                onPageNumberChange={(n) => setPage(n - 1)}
+                loading={loading}
+                itemCount={salaries.length}
+                itemLabel="salary"
+            />
 
             {showCreate && <SalaryCreateDialog open={showCreate} onClose={() => setShowCreate(false)} onSaved={() => { refetch(); setShowCreate(false); }} />}
             {previewId && <SalaryReceiptPreview salaryId={previewId} onClose={() => setPreviewId(null)} />}

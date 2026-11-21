@@ -1,7 +1,6 @@
-// src/pages/users/FarmUsers.jsx
 import { useState } from 'react';
 import { useFetch } from '@/hooks/useFetch.js';
-import { useAuth } from '../../context/AuthContext';
+import { useIsMaster } from '@/hooks/useIsMaster';
 import api from '../../services/api';
 import { extractErrorMessage } from '@/utils/formatters';
 import { Plus, Edit, Trash2 } from 'lucide-react';
@@ -23,7 +22,7 @@ const initialFormState = {
 };
 
 export default function FarmUsers() {
-    useAuth(); // keeps context in scope for future usage
+    const isMaster = useIsMaster(); // FIX: Using centralized hook
     const { data: users, loading, refetch } = useFetch('/users/farm/users');
 
     const [showModal, setShowModal] = useState(false);
@@ -47,7 +46,7 @@ export default function FarmUsers() {
             username: u.username || '',
             password: '',
             gender: u.gender || 'MALE',
-            dateOfBirth: '',
+            dateOfBirth: '', // Requires separate fetch if you want to populate this in edit mode
             phoneNumber: u.phoneNumber || '',
             address: '',
             department: u.department || 'ADMINISTRATION',
@@ -89,8 +88,6 @@ export default function FarmUsers() {
                     return;
                 }
 
-                // NOTE: farmId is NOT sent — the backend derives it from the MASTER's token.
-                // Response shape: { userId, email, farmId }.
                 await api.post('/users/register/sub-user', {
                     email: formData.email,
                     name: formData.name,
@@ -126,7 +123,7 @@ export default function FarmUsers() {
         <div className="space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <h2 className="text-2xl font-bold tracking-tight">Farm Users</h2>
-                <Button onClick={openCreateModal} className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto">
+                <Button onClick={openCreateModal} className="bg-primary-800 hover:bg-primary-900 w-full sm:w-auto">
                     <Plus className="w-4 h-4 mr-2" /> Add Sub-User
                 </Button>
             </div>

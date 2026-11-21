@@ -7,6 +7,7 @@ import AuthLayout from '../layouts/AuthLayout';
 import Login from '../pages/auth/Login';
 import RegisterMaster from '../pages/auth/RegisterMaster';
 import ForgotPassword from '../pages/auth/ForgotPassword';
+import ResetPassword from '../pages/auth/ResetPassword';
 import Dashboard from '../pages/dashboard/Dashboard';
 import Incomes from '../pages/financials/Incomes';
 import Expenses from '../pages/financials/Expenses';
@@ -47,6 +48,9 @@ import PoultryHouses from '../pages/poultry/PoultryHouses';
 import PoultryHouseDetail from '../pages/poultry/PoultryHouseDetail';
 import PoultryBatchDetail from '../pages/poultry/PoultryBatchDetail';
 
+// Coming Soon Placeholder
+import ComingSoon from '../pages/shared/ComingSoon';
+
 const ProtectedRoute = ({ children, allowedRoles }) => {
     const { user, loading } = useAuth();
     if (loading) return <div className="flex h-screen items-center justify-center">Loading...</div>;
@@ -65,6 +69,7 @@ export default function AppRoutes() {
                 { index: true, element: <Navigate to="/login" replace /> },
                 { path: 'login', element: <Login /> },
                 { path: 'forgot-password', element: <ForgotPassword /> },
+                { path: 'reset-password', element: <ResetPassword /> },
             ],
         },
         { path: '/register', element: <RegisterMaster /> },
@@ -80,6 +85,9 @@ export default function AppRoutes() {
                 { path: '/investments', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><Investments /></ProtectedRoute> },
 
                 { path: '/settings', element: <Settings /> },
+
+                // HELP & SUPPORT ROUTE
+                { path: '/help', element: <ComingSoon title="Help & Support" description="Our support team is building a dedicated help center for you." /> },
 
                 { path: '/personnel', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><PersonnelList /></ProtectedRoute> },
                 { path: '/personnel/me', element: <ProtectedRoute allowedRoles={['SUB_USER', 'MASTER', 'ADMIN']}><PersonnelProfile self /></ProtectedRoute> },

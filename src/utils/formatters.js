@@ -1,3 +1,4 @@
+
 export const formatCurrency = (amount, currency = 'XAF') => {
     if (amount === undefined || amount === null) return '';
     const currencyStr = typeof currency === 'string' ? currency : currency?.name || 'XAF';
@@ -52,6 +53,7 @@ export const extractErrorMessage = (err, fallback = 'Something went wrong') => {
     if (!data) return err?.message || fallback;
     if (typeof data === 'string') return data;
     if (typeof data.message === 'string' && data.message.trim()) return data.message;
+    if (Array.isArray(data.errors) && data.errors.length) return data.errors.join(', ');
     if (typeof data === 'object' && !Array.isArray(data)) {
         const parts = Object.entries(data)
             .filter(([k, v]) => typeof v === 'string' && !['path', 'status', 'timestamp'].includes(k))
@@ -60,3 +62,5 @@ export const extractErrorMessage = (err, fallback = 'Something went wrong') => {
     }
     return fallback;
 };
+
+export const shortId = (id) => (id ? String(id).slice(0, 8) : '—');

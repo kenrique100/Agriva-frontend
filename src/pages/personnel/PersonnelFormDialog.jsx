@@ -18,20 +18,29 @@ export default function PersonnelFormDialog({ open, onClose, personnel, onSaved 
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
 
+    // FIX: Added 'open' to dependency array
     useEffect(() => {
-        if (personnel) {
-            setForm({
-                name: personnel.name || '',
-                gender: personnel.gender || '',
-                dateOfBirth: personnel.dateOfBirth || '',
-                email: personnel.email || '',
-                nationalId: personnel.nationalId || '',
-                phoneNumber: personnel.phoneNumber || '',
-                department: personnel.department || '',
-                dateOfEmployment: personnel.dateOfEmployment || '',
-            });
+        if (open) {
+            if (personnel) {
+                setForm({
+                    name: personnel.name || '',
+                    gender: personnel.gender || '',
+                    dateOfBirth: personnel.dateOfBirth || '',
+                    email: personnel.email || '',
+                    nationalId: personnel.nationalId || '',
+                    phoneNumber: personnel.phoneNumber || '',
+                    department: personnel.department || '',
+                    dateOfEmployment: personnel.dateOfEmployment || '',
+                });
+            } else {
+                setForm({
+                    name: '', gender: '', dateOfBirth: '', email: '', nationalId: '',
+                    phoneNumber: '', department: '', dateOfEmployment: '',
+                });
+            }
+            setError('');
         }
-    }, [personnel]);
+    }, [open, personnel]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();

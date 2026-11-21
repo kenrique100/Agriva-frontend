@@ -1,26 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '@/services/api';
 
-export function useFetch(url) {
+export function useFetch(url, options = {}) {
+    const { keepPreviousData = false, skip = false } = options;
+
     const [data, setData]       = useState(null);
-    const [loading, setLoading] = useState(!!url);
+    const [loading, setLoading] = useState(!!url && !skip);
     const [error, setError]     = useState(null);
     const [tick, setTick]       = useState(0);
     const requestIdRef = useRef(0);
 
     useEffect(() => {
-        if (!url) { setData(null); setLoading(false); setError(null); return; }
+        if (skip || !url) {
+            if (!keepPreviousData) setData(null);
+            setLoading(false);
+            setError(null);
+            return;
+        }
 
         const requestId = ++requestIdRef.current;
         let cancelled = false;
-        setLoading(true); setError(null);
+
+        setLoading(true);
+        setError(null);
+        if (!keepPreviousData) setData(null);
 
         api.get(url)
-            .then(res => { if (!cancelled && requestId === requestIdRef.current) setData(res.data); })
+            .then(res => {
+                if (cancelled || requestId !== requestIdRef.current) return;
+                setData(res.data);
+            })
             .catch(err => {
                 if (cancelled || requestId !== requestIdRef.current) return;
                 setError(err?.response?.data?.message || err?.message || 'Request failed');
-                setData(null);
+                if (!keepPreviousData) setData(null);
             })
             .finally(() => {
                 if (cancelled || requestId !== requestIdRef.current) return;
@@ -28,7 +41,7 @@ export function useFetch(url) {
             });
 
         return () => { cancelled = true; };
-    }, [url, tick]);
+    }, [url, tick, skip, keepPreviousData]);
 
     const refetch = useCallback(() => setTick(t => t + 1), []);
     return { data, loading, error, refetch };

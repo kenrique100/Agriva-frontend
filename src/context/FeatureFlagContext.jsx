@@ -1,31 +1,5 @@
 import { createContext, useContext, useMemo } from 'react';
 
-/**
- * Static feature-flag map. Mirrors the current state of the Spring
- * `@ConditionalOnProperty` flags exposed in `application.properties`.
- *
- * The backend feature flags are:
- *   agriva.feeding.ingredients.enabled   = true
- *   agriva.feeding.forecast.enabled      = true
- *   agriva.feeding.formulation.enabled   = true
- *   agriva.feeding.production.enabled    = true
- *   agriva.feeding.consumption.enabled   = true
- *   agriva.feeding.bulk.enabled          = true
- *   agriva.fishery.enabled               = true
- *   agriva.fishery.treatments.enabled    = true
- *   agriva.fishery.mortality.enabled     = true
- *   agriva.fishery.growth-samples.enabled= true
- *   agriva.poultry.enabled               = true
- *   agriva.poultry.mortality.enabled     = true
- *   agriva.poultry.weight-samples.enabled= true
- *   agriva.poultry.egg-records.enabled   = true
- *   agriva.poultry.fcr.enabled           = true
- *   agriva.poultry.health.enabled        = false
- *
- * To change a flag, edit DEFAULT_FLAGS below. When a `/config/features`
- * endpoint exists, replace with a fetch — the rest of the app does not
- * change because consumers only call `isEnabled()`.
- */
 const DEFAULT_FLAGS = {
     feeding: {
         enabled: true,

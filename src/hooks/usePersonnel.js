@@ -1,8 +1,9 @@
 import { useFetch } from './useFetch';
 
-export function usePersonnelList(status) {
-    const url = status ? `/personnel?status=${status}` : '/personnel';
-    return useFetch(url);
+export function usePersonnelList(status, page = 0, size = 20) {
+    let url = `/personnel?page=${page}&size=${size}`;
+    if (status) url += `&status=${status}`;
+    return useFetch(url, { keepPreviousData: true });
 }
 
 export function usePersonnel(id) {

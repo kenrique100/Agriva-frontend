@@ -41,7 +41,8 @@ export default function LogHarvestDialog({ open, onClose, cycleId, onSaved, harv
             if (harvest) {
                 await api.put(`/crops/cycles/${cycleId}/harvests/${harvest.id}`, payload);
             } else {
-                await api.post(`/crops/cycles/${cycleId}/harvest`, payload);
+                // FIX: Changed from /harvest to /harvests to match the GET/DELETE endpoints
+                await api.post(`/crops/cycles/${cycleId}/harvests`, payload);
             }
             onSaved();
         } catch (err) {
