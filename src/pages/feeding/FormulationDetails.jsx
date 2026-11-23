@@ -3,25 +3,17 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext.jsx';
 import { useFormulation } from '@/hooks/useFormulations.js';
 import api from '@/services/api.js';
-import { extractErrorMessage, formatCurrency, formatDateTime } from '@/utils/formatters.js';
-import {
-    ArrowLeft, FlaskConical, AlertTriangle, Layers, Trash2, Sparkles,
-} from 'lucide-react';
-
-import {
-    Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table.jsx';
+import { extractErrorMessage, formatCurrency, formatDateTime, fmtPct } from '@/utils/formatters.js';
+import { ArrowLeft, FlaskConical, AlertTriangle, Layers, Trash2, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge.jsx';
 import { Button } from '@/components/ui/button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.jsx';
-
+import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell } from '@/components/shared/DataTable';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import FormulationModeBadge from '@/components/feeding/FormulationModeBadge.jsx';
 
-const fmtKg = (v) =>
-    v == null ? '—' : `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 4 })} kg`;
-const fmtPct = (v) => (v == null ? '—' : `${Number(v).toFixed(2)}%`);
-const fmtMoney = (v, currency) =>
-    v == null ? '—' : formatCurrency(v, currency);
+const fmtKg = (v) => v == null ? '—' : `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 4 })} kg`;
+const fmtMoney = (v, currency) => v == null ? '—' : formatCurrency(v, currency);
 
 export default function FormulationDetails() {
     const { id } = useParams();
@@ -30,17 +22,13 @@ export default function FormulationDetails() {
     const currency = user?.preferredCurrency || 'XAF';
     const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
 
-    const { data: formulation, loading, error, refetch } = useFormulation(id);
+    const { data: formulation, loading, error } = useFormulation(id);
 
+    const [showDelete, setShowDelete] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState('');
 
     const handleDelete = async () => {
-        if (!window.confirm(
-            'Delete this formulation? It will be hidden from all lists. '
-            + 'Existing production batches that reference it are not affected.'
-        )) return;
-
         setDeleting(true);
         setDeleteError('');
         try {
@@ -49,12 +37,11 @@ export default function FormulationDetails() {
         } catch (err) {
             setDeleteError(extractErrorMessage(err, 'Failed to delete formulation.'));
             setDeleting(false);
+            setShowDelete(false);
         }
     };
 
-    if (loading) {
-        return <div className="p-8 text-center text-muted-foreground">Loading formulation…</div>;
-    }
+    if (loading) return <div className="p-8 text-center text-muted-foreground">Loading formulation…</div>;
 
     if (error || !formulation) {
         return (
@@ -81,26 +68,14 @@ export default function FormulationDetails() {
     const nutrientEntries = Object.entries(formulation.nutrientSummary || {});
 
     return (
-        <div className="space-y-6 max-w-6xl mx-auto">
+        <div className="space-y-6 max-w-6xl mx-auto p-4 sm:p-6 lg:p-8">
             <div className="flex items-center justify-between">
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => navigate('/feeding/formulations')}
-                    className="-ml-2"
-                >
+                <Button variant="ghost" size="sm" onClick={() => navigate('/feeding/formulations')} className="-ml-2">
                     <ArrowLeft className="h-4 w-4 mr-1" /> Back to Formulations
                 </Button>
                 {isMaster && (
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-red-600 border-red-200 hover:bg-red-50"
-                        onClick={handleDelete}
-                        disabled={deleting}
-                    >
-                        <Trash2 className="h-4 w-4 mr-1" />
-                        {deleting ? 'Deleting…' : 'Delete'}
+                    <Button variant="outline" size="sm" className="text-red-600 border-red-200 hover:bg-red-50" onClick={() => setShowDelete(true)}>
+                        <Trash2 className="h-4 w-4 mr-1" /> Delete
                     </Button>
                 )}
             </div>
@@ -111,60 +86,43 @@ export default function FormulationDetails() {
                 </div>
             )}
 
-            {/* Header */}
             <div className="bg-white rounded-2xl border shadow-sm p-6">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-start gap-4">
                     <div>
                         <div className="flex flex-wrap items-center gap-2 mb-2">
                             <FlaskConical className="h-6 w-6 text-primary-600" />
                             <h1 className="text-2xl font-bold tracking-tight">{formulation.name}</h1>
-                            <Badge variant="outline" className="font-mono text-xs">
-                                {formulation.targetSpecies}
-                            </Badge>
+                            <Badge variant="outline" className="font-mono text-xs">{formulation.targetSpecies}</Badge>
                             <FormulationModeBadge mode={formulation.mode} />
                         </div>
                         <p className="text-sm text-muted-foreground">
-                            Created {formatDateTime(formulation.createdAt)} ·{' '}
-                            Algorithm <span className="font-mono text-xs">{formulation.algorithmVersion}</span>
+                            Created {formatDateTime(formulation.createdAt)} · Algorithm <span className="font-mono text-xs">{formulation.algorithmVersion}</span>
                         </p>
                     </div>
                 </div>
 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t">
                     <div>
-                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Total Weight
-                        </p>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Weight</p>
                         <p className="text-lg font-bold mt-1">{fmtKg(formulation.totalKg)}</p>
                     </div>
                     <div>
-                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Total Cost
-                        </p>
-                        <p className="text-lg font-bold mt-1">
-                            {fmtMoney(formulation.totalCost, currency)}
-                        </p>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Cost</p>
+                        <p className="text-lg font-bold mt-1">{fmtMoney(formulation.totalCost, currency)}</p>
                     </div>
                     <div>
-                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Target Quantity
-                        </p>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Target Quantity</p>
                         <p className="text-lg font-bold mt-1">{fmtKg(formulation.targetQuantityKg)}</p>
                     </div>
                     <div>
-                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Target CP
-                        </p>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Target CP</p>
                         <p className="text-lg font-bold mt-1">
-                            {formulation.targetCpValue != null
-                                ? fmtPct(formulation.targetCpValue)
-                                : <span className="text-muted-foreground">—</span>}
+                            {formulation.targetCpValue != null ? fmtPct(formulation.targetCpValue) : <span className="text-muted-foreground">—</span>}
                         </p>
                     </div>
                 </div>
             </div>
 
-            {/* Nutrient summary (only shown when present) */}
             {nutrientEntries.length > 0 && (
                 <Card className="border-0 shadow-sm">
                     <CardHeader>
@@ -188,7 +146,6 @@ export default function FormulationDetails() {
                 </Card>
             )}
 
-            {/* Ingredient lines */}
             <Card className="border-0 shadow-sm">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-base">
@@ -197,59 +154,53 @@ export default function FormulationDetails() {
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
-                    <div className="overflow-x-auto">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className="w-12">#</TableHead>
-                                    <TableHead>Ingredient</TableHead>
-                                    <TableHead className="text-right">Quantity *</TableHead>
-                                    <TableHead className="text-right">Share</TableHead>
-                                    <TableHead className="text-right hidden md:table-cell">Unit Cost</TableHead>
-                                    <TableHead className="text-right">Line Cost</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {lines.length === 0 ? (
-                                    <TableRow>
-                                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                                            No ingredient lines recorded.
-                                        </TableCell>
-                                    </TableRow>
-                                ) : (
-                                    lines.map((l, i) => (
-                                        <TableRow key={l.ingredientId ?? i}>
-                                            <TableCell className="text-muted-foreground text-sm">
-                                                {i + 1}
-                                            </TableCell>
-                                            <TableCell className="font-medium">
-                                                {l.ingredientName}
-                                            </TableCell>
-                                            <TableCell className="text-right text-sm">
-                                                {Number(l.quantityKg ?? 0).toLocaleString(undefined, {
-                                                    maximumFractionDigits: 4,
-                                                })}
-                                            </TableCell>
-                                            <TableCell className="text-right text-sm">
-                                                {fmtPct(l.percentage)}
-                                            </TableCell>
-                                            <TableCell className="text-right text-sm hidden md:table-cell">
-                                                {fmtMoney(l.unitCost, currency)}
-                                            </TableCell>
-                                            <TableCell className="text-right text-sm font-medium">
-                                                {fmtMoney(l.lineCost, currency)}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))
-                                )}
-                            </TableBody>
-                        </Table>
-                    </div>
+                    <DataTable>
+                        <DataTableHeader>
+                            <DataTableHead className="w-12">#</DataTableHead>
+                            <DataTableHead>Ingredient</DataTableHead>
+                            <DataTableHead align="right">Quantity *</DataTableHead>
+                            <DataTableHead align="right">Share</DataTableHead>
+                            <DataTableHead align="right" className="hidden md:table-cell">Unit Cost</DataTableHead>
+                            <DataTableHead align="right">Line Cost</DataTableHead>
+                        </DataTableHeader>
+                        <DataTableBody>
+                            {lines.length === 0 ? (
+                                <DataTableRow>
+                                    <DataTableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                                        No ingredient lines recorded.
+                                    </DataTableCell>
+                                </DataTableRow>
+                            ) : (
+                                lines.map((l, i) => (
+                                    <DataTableRow key={l.ingredientId ?? i}>
+                                        <DataTableCell className="text-muted-foreground text-sm">{i + 1}</DataTableCell>
+                                        <DataTableCell className="font-medium">{l.ingredientName}</DataTableCell>
+                                        <DataTableCell align="right" className="text-sm">
+                                            {Number(l.quantityKg ?? 0).toLocaleString(undefined, { maximumFractionDigits: 4 })}
+                                        </DataTableCell>
+                                        <DataTableCell align="right" className="text-sm">{fmtPct(l.percentage)}</DataTableCell>
+                                        <DataTableCell align="right" className="text-sm hidden md:table-cell">{fmtMoney(l.unitCost, currency)}</DataTableCell>
+                                        <DataTableCell align="right" className="text-sm font-medium">{fmtMoney(l.lineCost, currency)}</DataTableCell>
+                                    </DataTableRow>
+                                ))
+                            )}
+                        </DataTableBody>
+                    </DataTable>
                     <p className="text-[11px] text-muted-foreground px-4 py-3 border-t">
                         * Quantities are expressed in each ingredient's stock unit (KG or L).
                     </p>
                 </CardContent>
             </Card>
+
+            <ConfirmDialog
+                open={showDelete}
+                onClose={() => !deleting && setShowDelete(false)}
+                onConfirm={handleDelete}
+                submitting={deleting}
+                title="Delete Formulation"
+                description="Are you sure you want to delete this formulation? It will be hidden from all lists. Existing production batches that reference it are not affected."
+                buttonLabel="Delete"
+            />
         </div>
     );
 }

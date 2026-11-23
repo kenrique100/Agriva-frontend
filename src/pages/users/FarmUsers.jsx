@@ -22,7 +22,7 @@ const initialFormState = {
 };
 
 export default function FarmUsers() {
-    const isMaster = useIsMaster(); // FIX: Using centralized hook
+    const isMaster = useIsMaster();
     const { data: users, loading, refetch } = useFetch('/users/farm/users');
 
     const [showModal, setShowModal] = useState(false);
@@ -46,7 +46,7 @@ export default function FarmUsers() {
             username: u.username || '',
             password: '',
             gender: u.gender || 'MALE',
-            dateOfBirth: '', // Requires separate fetch if you want to populate this in edit mode
+            dateOfBirth: '',
             phoneNumber: u.phoneNumber || '',
             address: '',
             department: u.department || 'ADMINISTRATION',

@@ -6,7 +6,7 @@ import { usePonds } from '@/hooks/usePonds';
 import api from '@/services/api';
 import { Plus, Filter, Waves } from 'lucide-react';
 import { Button } from "@/components/ui/button";
-import StatCard from '@/components/shared/StatCard';
+import StatCard from '@/components/feeding/StatCard.jsx';
 import EntityCard from '@/components/shared/EntityCard';
 import PageHeader from '@/components/shared/PageHeader';
 import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell } from '@/components/shared/DataTable';

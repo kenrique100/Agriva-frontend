@@ -26,7 +26,7 @@ export default function FeedStoreCard({ store, loading, error, onRefresh }) {
     const rem     = Number(store?.remainderKg ?? 0);
     const updated = store?.lastUpdatedAt;
 
-    // Colour banding — same thresholds the alerting layer uses.
+    // Color banding — same thresholds the alerting layer uses.
     let tone = 'from-emerald-50 to-emerald-100/40 border-emerald-200';
     let iconTone = 'text-emerald-600';
     let iconBg = 'bg-emerald-100';

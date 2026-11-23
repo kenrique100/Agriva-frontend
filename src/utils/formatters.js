@@ -1,4 +1,3 @@
-
 export const formatCurrency = (amount, currency = 'XAF') => {
     if (amount === undefined || amount === null) return '';
     const currencyStr = typeof currency === 'string' ? currency : currency?.name || 'XAF';
@@ -24,6 +23,7 @@ export const formatDateTime = (dateString) => {
     });
 };
 
+// FIXED: Added missing formatDuration
 export const formatDuration = (isoDuration) => {
     if (!isoDuration) return '—';
     const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(isoDuration);
@@ -35,20 +35,13 @@ export const formatDuration = (isoDuration) => {
     return parts.length ? parts.join(' ') : '0m';
 };
 
-export const getFileUrl = (filename) => {
-    if (!filename) return null;
-    const apiBase = import.meta.env.VITE_API_URL || '/api/v1';
-    const base = apiBase.endsWith('/') ? apiBase.slice(0, -1) : apiBase;
-    return `${base}/files/${encodeURIComponent(filename)}`;
-};
-
 export const extractErrorMessage = (err, fallback = 'Something went wrong') => {
     const status = err?.response?.status;
     if (status === 429) {
-        const retryAfter = err?.response?.headers?.['retry-after'];
-        return `Too many requests. Try again in ${retryAfter || 60}s.`;
+        const retryAfter = err?.response?.headers?.['retry-after'] || 60;
+        const timeMsg = retryAfter >= 60 ? `${Math.ceil(retryAfter / 60)} minutes` : `${retryAfter} seconds`;
+        return `Too many requests. Try again in ${timeMsg}.`;
     }
-
     const data = err?.response?.data;
     if (!data) return err?.message || fallback;
     if (typeof data === 'string') return data;
@@ -64,3 +57,10 @@ export const extractErrorMessage = (err, fallback = 'Something went wrong') => {
 };
 
 export const shortId = (id) => (id ? String(id).slice(0, 8) : '—');
+export const fmtKg = (v) => (v == null ? '—' : `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 4 })} kg`);
+export const fmtTonne = (v) => (v == null ? '—' : `${(Number(v) / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} t`);
+export const fmtNum = (v) => (v == null ? '—' : Number(v).toLocaleString());
+export const fmtPct = (v) => (v == null ? '—' : `${Number(v).toFixed(1)}%`);
+
+export const DEFAULT_REORDER_KG = 100;
+export const isLowStock = (qtyKg) => (Number(qtyKg) || 0) < DEFAULT_REORDER_KG;

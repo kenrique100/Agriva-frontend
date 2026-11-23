@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react';
 import api from '@/services/api.js';
-import { extractErrorMessage, formatDateTime } from '@/utils/formatters.js';
-import {
-    Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from '@/components/ui/dialog.jsx';
-import { Button } from '@/components/ui/button.jsx';
-import { Input } from '@/components/ui/input.jsx';
+import { extractErrorMessage, formatDateTime } from '@/utils/formatters';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { PackagePlus } from 'lucide-react';
 
 export default function ReplenishStockDialog({ open, ingredient, onClose, onSaved }) {
@@ -40,10 +38,8 @@ export default function ReplenishStockDialog({ open, ingredient, onClose, onSave
 
         setSubmitting(true);
         try {
-            const res = await api.post(
-                `/feeding/ingredients/${ingredient.id}/stock`,
-                { quantity: num },
-            );
+            // FIXED: Changed /stock to /replenish
+            const res = await api.post(`/feeding/ingredients/${ingredient.id}/replenish`, { quantity: num });
             onSaved?.(res.data);
         } catch (err) {
             setError(extractErrorMessage(err, 'Failed to replenish stock.'));
@@ -61,18 +57,12 @@ export default function ReplenishStockDialog({ open, ingredient, onClose, onSave
                         Replenish Stock — {ingredient.name}
                     </DialogTitle>
                 </DialogHeader>
-
                 <form onSubmit={handleSubmit} className="space-y-4 pt-4">
-                    {error && (
-                        <div className="text-red-600 text-sm bg-red-50 p-2 rounded">{error}</div>
-                    )}
-
+                    {error && <div className="text-red-600 text-sm bg-red-50 p-2 rounded">{error}</div>}
                     <div className="bg-muted/50 border rounded-md p-3 text-sm space-y-1.5">
                         <div className="flex justify-between">
                             <span className="text-muted-foreground">Current stock:</span>
-                            <span className="font-semibold">
-                                {currentQty.toLocaleString()} {unit}
-                            </span>
+                            <span className="font-semibold">{currentQty.toLocaleString()} {unit}</span>
                         </div>
                         {lastReplenished && (
                             <div className="flex justify-between text-xs">
@@ -80,50 +70,22 @@ export default function ReplenishStockDialog({ open, ingredient, onClose, onSave
                                 <span>{formatDateTime(lastReplenished)}</span>
                             </div>
                         )}
-                        {ingredient.currentStock?.unit && ingredient.currentStock.unit !== ingredient.unit && (
-                            <p className="text-[11px] text-amber-700 pt-1">
-                                ⚠ Stock unit ({ingredient.currentStock.unit}) differs from ingredient unit ({ingredient.unit}).
-                            </p>
-                        )}
                     </div>
-
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">
-                            Quantity to add ({unit})
-                        </label>
-                        <Input
-                            type="number"
-                            step="any"
-                            min="0.0001"
-                            required
-                            autoFocus
-                            value={quantity}
-                            onChange={(e) => setQuantity(e.target.value)}
-                            placeholder="e.g. 500"
-                        />
-                        <p className="text-[11px] text-muted-foreground">
-                            Replenishment is additive — existing stock is not replaced.
-                        </p>
+                        <label className="text-sm font-medium">Quantity to add ({unit})</label>
+                        <Input type="number" step="any" min="0.0001" required autoFocus value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="e.g. 500" />
                     </div>
-
                     {quantity && Number(quantity) > 0 && (
                         <div className="bg-emerald-50 border border-emerald-200 rounded-md p-3 text-sm">
                             <div className="flex justify-between">
                                 <span className="text-emerald-900">Stock after replenish:</span>
-                                <span className="font-bold text-emerald-700">
-                                    {projectedQty.toLocaleString()} {unit}
-                                </span>
+                                <span className="font-bold text-emerald-700">{projectedQty.toLocaleString()} {unit}</span>
                             </div>
                         </div>
                     )}
-
                     <DialogFooter>
-                        <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={submitting}>
-                            {submitting ? 'Replenishing…' : 'Replenish'}
-                        </Button>
+                        <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>Cancel</Button>
+                        <Button type="submit" disabled={submitting}>{submitting ? 'Replenishing…' : 'Replenish'}</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

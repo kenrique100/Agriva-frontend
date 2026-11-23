@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import axios from 'axios';
 import api from '@/services/api';
 
 export function useFetch(url, options = {}) {
@@ -15,35 +16,40 @@ export function useFetch(url, options = {}) {
             if (!keepPreviousData) setData(null);
             setLoading(false);
             setError(null);
-            return;
+            return undefined;
         }
 
         const requestId = ++requestIdRef.current;
-        let cancelled = false;
+        const controller = new AbortController();
 
         setLoading(true);
         setError(null);
         if (!keepPreviousData) setData(null);
 
-        api.get(url)
-            .then(res => {
-                if (cancelled || requestId !== requestIdRef.current) return;
+        api.get(url, { signal: controller.signal })
+            .then((res) => {
+                if (requestId !== requestIdRef.current) return;
                 setData(res.data);
             })
-            .catch(err => {
-                if (cancelled || requestId !== requestIdRef.current) return;
+            .catch((err) => {
+                if (requestId !== requestIdRef.current) return;
+                // Axios wraps aborts as CanceledError — ignore them.
+                if (axios.isCancel?.(err) || err?.name === 'CanceledError'
+                    || err?.code === 'ERR_CANCELED') return;
                 setError(err?.response?.data?.message || err?.message || 'Request failed');
                 if (!keepPreviousData) setData(null);
             })
             .finally(() => {
-                if (cancelled || requestId !== requestIdRef.current) return;
+                if (requestId !== requestIdRef.current) return;
                 setLoading(false);
             });
 
-        return () => { cancelled = true; };
+        return () => {
+            controller.abort();
+        };
     }, [url, tick, skip, keepPreviousData]);
 
-    const refetch = useCallback(() => setTick(t => t + 1), []);
+    const refetch = useCallback(() => setTick((t) => t + 1), []);
     return { data, loading, error, refetch };
 }
 

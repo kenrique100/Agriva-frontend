@@ -10,7 +10,7 @@ export function useFeedings(page = 0, size = 20, consumerType = null, consumerId
             return u;
         })();
 
-    return useFetch(url);
+    return useFetch(url, { keepPreviousData: true });
 }
 
 export function usePondOptions(enabled = true) {

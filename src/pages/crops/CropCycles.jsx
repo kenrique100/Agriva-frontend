@@ -6,7 +6,7 @@ import { formatDate, extractErrorMessage } from '@/utils/formatters';
 import { Plus, Upload, Filter, Sprout, Droplets, FlaskConical, Bug, LayoutGrid } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import DonutChart from '@/components/shared/DonutChart';
+import DonutChart from '@/components/feeding/DonutChart.jsx';
 import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell } from '@/components/shared/DataTable';
 import api from '@/services/api';
 import { CYCLE_STATUS_COLORS, getDaysLeft, calculateProgress } from '@/utils/cropUtils';

@@ -9,7 +9,7 @@ import {
 } from 'recharts';
 import { formatCurrency, formatDate } from '@/utils/formatters.js';
 import { Button } from "@/components/ui/button";
-import StatCard from '@/components/shared/StatCard';
+import StatCard from '@/components/feeding/StatCard.jsx';
 
 export default function Dashboard() {
     const { user } = useAuth();

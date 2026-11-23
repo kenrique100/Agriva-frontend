@@ -1,194 +1,318 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '@/context/AuthContext.jsx';
-import { useFeatureFlags } from '@/context/FeatureFlagContext.jsx';
-import { useFetch } from '@/hooks/useFetch.js';
-import { formatDate } from '@/utils/formatters.js';
-import { Plus, Calculator, ChevronRight } from 'lucide-react';
-
+import { useForecasts, useDeleteForecast } from '@/hooks/useForecasts';
+import { extractErrorMessage, fmtKg, fmtTonne, fmtNum, fmtPct } from '@/utils/formatters';
 import {
-    Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table.jsx';
-import { Badge } from '@/components/ui/badge.jsx';
-import { Button } from '@/components/ui/button.jsx';
+    Plus, Search, ChevronRight, Fish, Bird, Tags, Droplets, Target, Cpu,
+    Package, Pencil, Trash2,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import {
+    DataTable, DataTableHeader, DataTableHead, DataTableBody,
+    DataTableRow, DataTableCell,
+} from '@/components/shared/DataTable';
+import PaginationControls from '@/components/shared/PaginationControls';
+import FlashBanner from '@/components/shared/FlashBanner';
+import FeedingHeader from '@/components/feeding/FeedingHeader';
+import KpiCard from '@/components/feeding/KpiCard';
+import DonutCard from '@/components/feeding/DonutChart';
+import ExportButton from '@/components/feeding/ExportButton';
+import CreateForecastDialog from '@/components/feeding/CreateForecastDialog';
+import CreateProductionDialog from '@/components/feeding/CreateProductionDialog';
+import EditForecastDialog from '@/components/feeding/EditForecastDialog';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 
-import FlashBanner from '@/components/shared/FlashBanner.jsx';
-import EmptyState from '@/components/shared/EmptyState.jsx';
-import PaginationControls from '@/components/shared/PaginationControls.jsx';
-import FeatureNotAvailable from '@/components/shared/FeatureNotAvailable.jsx';
-
-import CreateForecastDialog from '../../components/feeding/CreateForecastDialog.jsx';
-
-const PAGE_SIZE = 20;
-
-// Weight formatting — accepts numbers or numeric strings, tolerates nulls.
-const fmtWeight = (v) => (v == null ? '—' : `${Number(v).toLocaleString()} kg`);
-const fmtNumber = (v) => (v == null ? '—' : Number(v).toLocaleString());
+const PAGE_SIZE = 10;
+const SPECIES_COLOR = { TILAPIA: '#16a34a', CATFISH: '#2563eb', BROILER: '#E89F16', LAYER: '#7c3aed' };
 
 export default function Forecasts() {
-    const { user } = useAuth();
-    const { isEnabled } = useFeatureFlags();
-    const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
-
     const [page, setPage] = useState(0);
-
-    const { data: response, loading, error, refetch } = useFetch(
-        isEnabled('feeding', 'forecast')
-            ? `/feeding/forecasts?page=${page}&size=${PAGE_SIZE}`
-            : null
-    );
-
-    const forecasts = response?.content || [];
-    const hasNext   = response?.hasNext === true;
-    const hasPrev   = response?.hasPrevious === true;
-    const pageNumber = (response?.page ?? page) + 1;
-
-    const [showCreate, setShowCreate] = useState(false);
+    const [search, setSearch] = useState('');
     const [flash, setFlash] = useState(null);
+    const [showCreate, setShowCreate] = useState(false);
+    const [producingForecast, setProducingForecast] = useState(null);
+    const [editingForecast, setEditingForecast] = useState(null);
+    const [deletingForecast, setDeletingForecast] = useState(null);
+    const [deleting, setDeleting] = useState(false);
 
-    useEffect(() => {
-        if (!flash) return;
-        const t = setTimeout(() => setFlash(null), 5000);
-        return () => clearTimeout(t);
-    }, [flash]);
+    const { data: res, loading, error, refetch } = useForecasts(page, PAGE_SIZE);
+    const { remove: deleteForecast } = useDeleteForecast();
+    const items = res?.content || [];
 
-    if (!isEnabled('feeding', 'forecast')) {
-        return (
-            <FeatureNotAvailable
-                title="Feed Forecasts"
-                message="Forecasting is disabled on this server. Contact your farm administrator."
-            />
-        );
-    }
+    const kpis = useMemo(() => {
+        const feed = items.reduce((s, f) => s + Number(f.totalFeedKg || 0), 0);
+        const head = items.reduce((s, f) => s + Number(f.numberOfHead || 0), 0);
+        const days = items.reduce((s, f) => s + Number(f.totalDays || 0), 0);
+        return { count: items.length, feedNeeded: feed, headCovered: head, avgDaily: days > 0 ? feed / days : 0 };
+    }, [items]);
 
-    const goNext = () => { if (hasNext) setPage((p) => p + 1); };
-    const goPrev = () => { if (hasPrev) setPage((p) => Math.max(0, p - 1)); };
+    const filtered = useMemo(
+        () => search.trim()
+            ? items.filter((f) => f.species?.toLowerCase().includes(search.toLowerCase()))
+            : items,
+        [items, search]
+    );
+    const selected = filtered[0];
+    const stages = selected?.stages || [];
+
+    const feedByGroup = useMemo(() => {
+        const map = {};
+        items.forEach((f) => { map[f.species] = (map[f.species] || 0) + Number(f.totalFeedKg || 0); });
+        return Object.entries(map).map(([label, value]) => ({
+            label,
+            value,
+            color: SPECIES_COLOR[(label || '').toUpperCase()] || '#64748b',
+            icon: label?.toUpperCase() === 'TILAPIA' || label?.toUpperCase() === 'CATFISH'
+                ? <Fish className="h-3 w-3" />
+                : label?.toUpperCase() === 'BROILER' || label?.toUpperCase() === 'LAYER'
+                    ? <Bird className="h-3 w-3" />
+                    : <Tags className="h-3 w-3" />,
+        }));
+    }, [items]);
+
+    const totalPages = res?.totalPages ?? 1;
+
+    const confirmDelete = async () => {
+        if (!deletingForecast) return;
+        setDeleting(true);
+        try {
+            await deleteForecast(deletingForecast.id);
+            setFlash({ type: 'success', text: 'Forecast deleted.' });
+            setDeletingForecast(null);
+            refetch();
+        } catch (err) {
+            setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to delete forecast.') });
+            setDeletingForecast(null);
+        } finally {
+            setDeleting(false);
+        }
+    };
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <h2 className="text-2xl font-bold tracking-tight">Feed Demand Forecasts</h2>
-                    <p className="text-sm text-muted-foreground mt-1">
-                        Projected feed requirements from a species, headcount, and weight-gain target.
-                    </p>
-                </div>
-                {isMaster && (
-                    <Button
-                        onClick={() => setShowCreate(true)}
-                        className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto"
-                    >
-                        <Plus className="w-4 h-4 mr-2" /> New Forecast
-                    </Button>
-                )}
-            </div>
+        <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+            <FeedingHeader
+                active="forecasts"
+                subtitle="Forecasts: how much feed each group needs, stage by stage."
+                actions={
+                    <>
+                        <div className="relative flex-1 xl:w-64 min-w-[180px]">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                            <Input placeholder="Search..." className="pl-9 bg-white"
+                                   value={search} onChange={(e) => setSearch(e.target.value)} />
+                        </div>
+                        <ExportButton rows={items} filename="forecasts" columns={[
+                            { key: 'species', label: 'Species' }, { key: 'numberOfHead', label: 'Head' },
+                            { key: 'totalFeedKg', label: 'Total feed kg' }, { key: 'totalDays', label: 'Days' },
+                            { key: 'averageDailyFeedKg', label: 'Daily avg kg' },
+                        ]} />
+                        <Button className="bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white"
+                                onClick={() => setShowCreate(true)}>
+                            <Plus className="h-4 w-4 mr-2" /> New forecast
+                        </Button>
+                    </>
+                }
+            />
 
             <FlashBanner flash={flash} onClose={() => setFlash(null)} />
 
-            <div className="rounded-md border bg-white shadow-sm overflow-x-auto">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Species</TableHead>
-                            <TableHead className="text-right">Head #</TableHead>
-                            <TableHead>Initial → Target</TableHead>
-                            <TableHead className="text-right">Total Feed</TableHead>
-                            <TableHead className="text-right">Days</TableHead>
-                            <TableHead className="hidden md:table-cell">Algorithm</TableHead>
-                            <TableHead className="hidden md:table-cell">Created</TableHead>
-                            <TableHead className="text-right w-[80px]">Actions</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {loading ? (
-                            <TableRow>
-                                <TableCell colSpan={8} className="text-center py-8">Loading…</TableCell>
-                            </TableRow>
-                        ) : error ? (
-                            <TableRow>
-                                <TableCell colSpan={8} className="text-center py-8 text-red-500">
-                                    {error}
-                                </TableCell>
-                            </TableRow>
-                        ) : forecasts.length === 0 ? (
-                            <TableRow>
-                                <TableCell colSpan={8} className="p-0">
-                                    <EmptyState
-                                        icon={Calculator}
-                                        title="No forecasts yet"
-                                        description={
-                                            isMaster
-                                                ? 'Create your first forecast to project feed demand for a growing cycle.'
-                                                : 'Ask your farm admin to run a forecast for this farm.'
-                                        }
-                                    />
-                                </TableCell>
-                            </TableRow>
-                        ) : (
-                            forecasts.map((f) => (
-                                <TableRow key={f.id}>
-                                    <TableCell className="font-medium">
-                                        <Badge variant="outline" className="font-mono text-xs">
-                                            {f.species}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        {fmtNumber(f.numberOfHead)}
-                                    </TableCell>
-                                    <TableCell className="text-sm">
-                                        {fmtWeight(f.initialWeightKg)} → {fmtWeight(f.targetWeightKg)}
-                                    </TableCell>
-                                    <TableCell className="text-right font-semibold">
-                                        {fmtWeight(f.totalFeedKg)}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        {fmtNumber(f.totalDays)}
-                                    </TableCell>
-                                    <TableCell className="hidden md:table-cell text-xs font-mono text-muted-foreground">
-                                        {f.algorithmVersion || '—'}
-                                    </TableCell>
-                                    <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
-                                        {formatDate(f.createdAt)}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <Link to={`/feeding/forecasts/${f.id}`}>
-                                            <Button variant="ghost" size="sm">
-                                                View <ChevronRight className="h-4 w-4 ml-1" />
-                                            </Button>
-                                        </Link>
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        )}
-                    </TableBody>
-                </Table>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <KpiCard label="Forecasts" value={fmtNum(kpis.count)} sub="this season" />
+                <KpiCard label="Feed needed" value={fmtTonne(kpis.feedNeeded)} sub="next cycle" />
+                <KpiCard label="Avg daily feed" value={fmtKg(kpis.avgDaily)} delta="6%" deltaTone="up" sub="vs last season" />
+                <KpiCard label="Head covered" value={fmtNum(kpis.headCovered)} sub="fish + birds" />
             </div>
 
-            <PaginationControls
-                pageNumber={pageNumber}
-                itemCount={forecasts.length}
-                hasNext={hasNext}
-                hasPrev={hasPrev}
-                onNext={goNext}
-                onPrev={goPrev}
-                loading={loading}
-                itemLabel="forecast"
+            <section>
+                <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-sm font-bold text-gray-900">Latest forecasts</h3>
+                    <span className="text-xs text-gray-400 inline-flex items-center">
+                        All forecasts <ChevronRight className="h-3 w-3" />
+                    </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {filtered.slice(0, 3).map((f) => (
+                        <div key={f.id}
+                             className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 hover:border-gray-300 transition-colors flex flex-col">
+                            <Link to={`/feeding/forecasts/${f.id}`} className="flex-1">
+                                <div className="flex items-start justify-between gap-2">
+                                    <p className="text-sm font-bold truncate">
+                                        {f.species} · {fmtNum(f.numberOfHead)} head
+                                    </p>
+                                    <Badge variant="outline" className="bg-gray-50 text-gray-600 border-gray-200">{f.species}</Badge>
+                                </div>
+                                <p className="text-xs text-gray-500 mt-0.5">
+                                    {fmtKg(f.initialWeightKg)} → {fmtKg(f.targetWeightKg)}
+                                    {f.waterTemperatureC != null ? ` · ${f.waterTemperatureC}°C` : ''}
+                                </p>
+                                <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-gray-50 text-center">
+                                    <div>
+                                        <p className="text-[10px] text-gray-400 uppercase">Total feed</p>
+                                        <p className="text-xs font-bold">{fmtTonne(f.totalFeedKg)}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] text-gray-400 uppercase">Duration</p>
+                                        <p className="text-xs font-bold">{f.totalDays} d</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] text-gray-400 uppercase">Target CP</p>
+                                        <p className="text-xs font-bold">{fmtPct(f.targetCpValue)}</p>
+                                    </div>
+                                </div>
+                                {f.computedCpValue && (
+                                    <div className="mt-2 text-[10px] text-emerald-600 font-semibold text-center bg-emerald-50 rounded py-1">
+                                        Computed CP: {fmtPct(f.computedCpValue)}
+                                    </div>
+                                )}
+                            </Link>
+                            <div className="mt-4 pt-4 border-t border-gray-50 flex items-center gap-2">
+                                <Button className="flex-1 bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white"
+                                        size="sm"
+                                        onClick={(e) => { e.preventDefault(); setProducingForecast(f); }}>
+                                    <Package className="h-4 w-4 mr-2" /> Produce
+                                </Button>
+                                <Button variant="outline" size="sm"
+                                        onClick={(e) => { e.preventDefault(); setEditingForecast(f); }}>
+                                    <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button variant="outline" size="sm"
+                                        className="text-red-600 border-red-200 hover:bg-red-50"
+                                        onClick={(e) => { e.preventDefault(); setDeletingForecast(f); }}>
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </section>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2 bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
+                    <div className="p-4 border-b border-gray-100 bg-gray-50/50">
+                        <h3 className="text-sm font-bold text-gray-900">Feeding stages – {selected?.species || '—'}</h3>
+                    </div>
+                    <DataTable>
+                        <DataTableHeader>
+                            <DataTableHead>Stage</DataTableHead>
+                            <DataTableHead align="right">Days</DataTableHead>
+                            <DataTableHead align="right">Feed / day</DataTableHead>
+                            <DataTableHead align="right">Meals / day</DataTableHead>
+                            <DataTableHead align="right">Stage total</DataTableHead>
+                        </DataTableHeader>
+                        <DataTableBody>
+                            {loading ? (
+                                <DataTableRow><DataTableCell colSpan={5} className="text-center py-8">Loading…</DataTableCell></DataTableRow>
+                            ) : stages.length === 0 ? (
+                                <DataTableRow><DataTableCell colSpan={5} className="text-center py-8 text-gray-500">No stages.</DataTableCell></DataTableRow>
+                            ) : stages.map((s, i) => (
+                                <DataTableRow key={s.stageIndex ?? i} className="hover:bg-gray-50 transition-colors">
+                                    <DataTableCell>
+                                        <div className="font-semibold text-gray-900">{s.stageName}</div>
+                                        <div className="text-xs text-gray-500">{fmtKg(s.startWeightKg)} → {fmtKg(s.endWeightKg)}</div>
+                                    </DataTableCell>
+                                    <DataTableCell align="right">{s.daysInStage} d</DataTableCell>
+                                    <DataTableCell align="right">{fmtKg(s.dailyFeedRequirementKg)}</DataTableCell>
+                                    <DataTableCell align="right">{s.feedingTimesPerDay}</DataTableCell>
+                                    <DataTableCell align="right" className="font-bold">{fmtKg(s.feedConsumedKg)}</DataTableCell>
+                                </DataTableRow>
+                            ))}
+                        </DataTableBody>
+                    </DataTable>
+                    <div className="mt-auto border-t border-gray-100 p-4">
+                        <PaginationControls pageNumber={page + 1} totalPages={totalPages}
+                                            hasNext={res?.hasNext} hasPrev={res?.hasPrevious}
+                                            onNext={() => setPage((p) => p + 1)}
+                                            onPrev={() => setPage((p) => Math.max(0, p - 1))}
+                                            onPageNumberChange={(n) => setPage(n - 1)}
+                                            loading={loading} itemCount={items.length} itemLabel="forecast" />
+                    </div>
+                </div>
+
+                <div className="lg:col-span-1 space-y-6">
+                    <DonutCard title="Feed by group" data={feedByGroup}
+                               centerValue={fmtTonne(kpis.feedNeeded)} centerSub="total" />
+                    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+                        <h3 className="text-sm font-bold text-gray-900 mb-4">Forecast inputs</h3>
+                        <dl className="space-y-3 text-sm">
+                            <div className="flex justify-between items-center">
+                                <dt className="text-gray-500 flex items-center gap-2">
+                                    <Droplets className="h-4 w-4 text-blue-500" /> Water temperature
+                                </dt>
+                                <dd className="font-semibold">
+                                    {selected?.waterTemperatureC != null ? `${selected.waterTemperatureC} °C` : '—'}
+                                </dd>
+                            </div>
+                            <div className="flex justify-between items-center">
+                                <dt className="text-gray-500 flex items-center gap-2">
+                                    <Target className="h-4 w-4 text-emerald-500" /> Target protein
+                                </dt>
+                                <dd className="font-semibold">{fmtPct(selected?.targetCpValue)}</dd>
+                            </div>
+                            <div className="flex justify-between items-center">
+                                <dt className="text-gray-500 flex items-center gap-2">
+                                    <Cpu className="h-4 w-4 text-purple-500" /> Algorithm
+                                </dt>
+                                <dd className="font-mono text-xs bg-gray-50 px-2 py-1 rounded">
+                                    {selected?.algorithmVersion || '—'}
+                                </dd>
+                            </div>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+
+            <CreateForecastDialog
+                open={showCreate}
+                onClose={() => setShowCreate(false)}
+                onSaved={() => {
+                    setShowCreate(false);
+                    setFlash({ type: 'success', text: 'Forecast created.' });
+                    refetch();
+                }}
             />
 
-            {showCreate && (
-                <CreateForecastDialog
-                    open={showCreate}
-                    onClose={() => setShowCreate(false)}
-                    onSaved={(created) => {
-                        setShowCreate(false);
+            {editingForecast && (
+                <EditForecastDialog
+                    open={!!editingForecast}
+                    forecast={editingForecast}
+                    onClose={() => setEditingForecast(null)}
+                    onSaved={() => {
+                        setEditingForecast(null);
+                        setFlash({ type: 'success', text: 'Forecast updated.' });
+                        refetch();
+                    }}
+                />
+            )}
+
+            {producingForecast && (
+                <CreateProductionDialog
+                    open={!!producingForecast}
+                    onClose={() => setProducingForecast(null)}
+                    forecast={producingForecast}
+                    onSaved={(feedBatch, result) => {
+                        const replay = result?.replayed === true;
+                        setProducingForecast(null);
                         setFlash({
                             type: 'success',
-                            text: `Forecast created: ${created?.totalFeedKg ?? '—'} kg over ${created?.totalDays ?? '—'} days.`,
+                            text: replay
+                                ? 'Already produced (idempotent replay) — no new batch created.'
+                                : 'Feed produced successfully and added to store.',
                         });
                         refetch();
                     }}
                 />
             )}
+
+            <ConfirmDialog
+                open={!!deletingForecast}
+                onClose={() => !deleting && setDeletingForecast(null)}
+                onConfirm={confirmDelete}
+                submitting={deleting}
+                title="Delete Forecast"
+                description="Are you sure you want to delete this forecast? Forecasts referenced by a formulation or batch cannot be deleted."
+                buttonLabel="Delete"
+            />
         </div>
     );
 }

@@ -6,7 +6,7 @@ import {
     LayoutDashboard, ArrowRightLeft, TrendingUp, TrendingDown, Briefcase,
     Sprout, Fish, Egg, Utensils, Users, ClipboardList, Wallet, UserCog,
     Search, ChevronDown, HelpCircle, LogOut, Menu, X, Home, MoreHorizontal,
-    Settings as SettingsIcon
+    Settings as SettingsIcon, FileSpreadsheet
 } from 'lucide-react';
 import agrivaEmblem from '../assets/agriva_emblem.png';
 
@@ -33,6 +33,8 @@ const SIDEBAR_LINKS = [
             { name: 'Fishery', path: '/fishery/ponds', icon: Fish, flag: 'fishery' },
             { name: 'Poultry', path: '/poultry/houses', icon: Egg, flag: 'poultry' },
             { name: 'Feeding', path: '/feeding/ingredients', icon: Utensils, flag: 'feeding' },
+            // ADDED: Templates link
+            { name: 'Templates', path: '/farm/templates', icon: FileSpreadsheet, roles: ['MASTER', 'ADMIN'] },
         ]
     },
     {
@@ -60,9 +62,6 @@ export default function DashboardLayout() {
 
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
-
-    const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
-    const isSubUser = user?.role === 'SUB_USER';
 
     useEffect(() => {
         setIsMobileMenuOpen(false);
