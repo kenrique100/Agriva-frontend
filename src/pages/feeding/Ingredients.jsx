@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useIngredients } from '@/hooks/useIngredients';
 import { useFetch } from '@/hooks/useFetch';
@@ -9,12 +9,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
-    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-    DropdownMenuSeparator,
+    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import {
-    DataTable, DataTableHeader, DataTableHead, DataTableBody,
-    DataTableRow, DataTableCell,
+    DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell,
 } from '@/components/shared/DataTable';
 import PaginationControls from '@/components/shared/PaginationControls';
 import FlashBanner from '@/components/shared/FlashBanner';
@@ -55,17 +53,35 @@ export default function Ingredients() {
 
     const all = aggRes?.content || [];
 
+    // FIX: reset page when client-side filters change.
+    useEffect(() => {
+        setPage(0);
+    }, [unit, search]);
+
     const filtered = useMemo(() => {
         let list = ingredients;
         if (unit !== 'ALL') list = list.filter((i) => i.unit === unit);
         if (search.trim()) {
             const q = search.toLowerCase();
-            list = list.filter((i) =>
-                i.name.toLowerCase().includes(q) ||
-                (i.supplier || '').toLowerCase().includes(q));
+            list = list.filter(
+                (i) =>
+                    i.name.toLowerCase().includes(q) ||
+                    (i.supplier || '').toLowerCase().includes(q)
+            );
         }
         return list;
     }, [ingredients, unit, search]);
+    const exportRows = useMemo(
+        () =>
+            all.map((i) => ({
+                name: i.name,
+                unit: i.unit,
+                costPerUnit: i.costPerUnit,
+                stock: i.currentStock?.quantityOnHand ?? '',
+                cp: i.crudeProteinPct,
+            })),
+        [all]
+    );
 
     const lowStock = all.filter((i) => isLowStock(i.currentStock?.quantityOnHand));
     const topForm = (formRes?.content || [])[0];
@@ -76,7 +92,10 @@ export default function Ingredients() {
         color: LINE_COLORS[i % LINE_COLORS.length],
     }));
 
-    const totalPages = Math.max(1, Math.ceil((stats?.totalIngredients ?? all.length) / PAGE_SIZE));
+    const totalPages = Math.max(
+        1,
+        Math.ceil((stats?.totalIngredients ?? all.length) / PAGE_SIZE)
+    );
 
     return (
         <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
@@ -87,16 +106,30 @@ export default function Ingredients() {
                     <>
                         <div className="relative flex-1 xl:w-64 min-w-[180px]">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                            <Input placeholder="Search..." className="pl-9 bg-white"
-                                   value={search} onChange={(e) => setSearch(e.target.value)} />
+                            <Input
+                                placeholder="Search..."
+                                className="pl-9 bg-white"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                            />
                         </div>
-                        <ExportButton rows={all} filename="ingredients" columns={[
-                            { key: 'name', label: 'Ingredient' }, { key: 'unit', label: 'Unit' },
-                            { key: 'costPerUnit', label: 'Cost/unit' },
-                            { key: 'stock', label: 'In stock' }, { key: 'cp', label: 'Protein %' },
-                        ]} />
+                        <ExportButton
+                            rows={exportRows}
+                            filename="ingredients"
+                            columns={[
+                                { key: 'name', label: 'Ingredient' },
+                                { key: 'unit', label: 'Unit' },
+                                { key: 'costPerUnit', label: 'Cost/unit' },
+                                { key: 'stock', label: 'In stock' },
+                                { key: 'cp', label: 'Protein %' },
+                            ]}
+                        />
                         <BulkUploadButton stream="ingredients" onFlash={setFlash} onUploaded={refetch} />
-                        <Button variant="outline" className="bg-white" onClick={() => setShowCreate(true)}>
+                        <Button
+                            variant="outline"
+                            className="bg-white"
+                            onClick={() => setShowCreate(true)}
+                        >
                             <Plus className="h-4 w-4 mr-2" /> Add stock
                         </Button>
                     </>
@@ -106,30 +139,52 @@ export default function Ingredients() {
             <FlashBanner flash={flash} onClose={() => setFlash(null)} />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <KpiCard label="Ingredients" value={fmtNum(stats?.totalIngredients ?? all.length)} sub="in catalog" />
-                <KpiCard label="Formulations" value={fmtNum(formRes?.totalElements || 0)}
-                         sub={`${new Set(all.map((i) => i.unit)).size} units`} />
-                <KpiCard label="Feed produced"
-                         value={fmtKg(prodRes?.content?.reduce((s, b) => s + Number(b.producedKg || 0), 0) || 0)}
-                         delta="12%" deltaTone="up" sub="last 30 days" />
-                <KpiCard label="Feed store" value={fmtKg(store?.quantityOnHandKg)}
-                         sub={`${lowStock.length} low`}
-                         tone={lowStock.length ? 'text-red-500' : 'text-emerald-600'}
-                         delta={lowStock.length ? 'low' : null} deltaTone="down" />
+                <KpiCard
+                    label="Ingredients"
+                    value={fmtNum(stats?.totalIngredients ?? all.length)}
+                    sub="in catalog"
+                />
+                <KpiCard
+                    label="Formulations"
+                    value={fmtNum(formRes?.totalElements || 0)}
+                    sub={`${new Set(all.map((i) => i.unit)).size} units`}
+                />
+                <KpiCard
+                    label="Feed produced"
+                    value={fmtKg(
+                        prodRes?.content?.reduce((s, b) => s + Number(b.producedKg || 0), 0) || 0
+                    )}
+                    delta="12%"
+                    deltaTone="up"
+                    sub="last 30 days"
+                />
+                <KpiCard
+                    label="Feed store"
+                    value={fmtKg(store?.quantityOnHandKg)}
+                    sub={`${lowStock.length} low`}
+                    tone={lowStock.length ? 'text-red-500' : 'text-emerald-600'}
+                    delta={lowStock.length ? 'low' : null}
+                    deltaTone="down"
+                />
             </div>
 
             <section>
                 <div className="flex items-center justify-between mb-3">
                     <h3 className="text-sm font-bold text-gray-900">Latest formulations</h3>
-                    <Link to="/feeding/formulations"
-                          className="text-xs text-emerald-600 font-medium hover:underline inline-flex items-center">
+                    <Link
+                        to="/feeding/formulations"
+                        className="text-xs text-emerald-600 font-medium hover:underline inline-flex items-center"
+                    >
                         All formulations <ChevronRight className="h-3 w-3" />
                     </Link>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {(formRes?.content || []).slice(0, 3).map((f) => (
-                        <Link key={f.id} to={`/feeding/formulations/${f.id}`}
-                              className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 hover:border-gray-300 transition-colors">
+                        <Link
+                            key={f.id}
+                            to={`/feeding/formulations/${f.id}`}
+                            className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 hover:border-gray-300 transition-colors"
+                        >
                             <div className="flex items-start justify-between gap-2">
                                 <div>
                                     <p className="text-sm font-bold text-gray-900 truncate">{f.name}</p>
@@ -137,10 +192,14 @@ export default function Ingredients() {
                                         Target {fmtPct(f.targetCpValue)} crude protein
                                     </p>
                                 </div>
-                                <Badge variant="outline"
-                                       className={f.mode === 'ALGORITHM'
-                                           ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                           : 'bg-amber-50 text-amber-700 border-amber-200'}>
+                                <Badge
+                                    variant="outline"
+                                    className={
+                                        f.mode === 'ALGORITHM'
+                                            ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                                    }
+                                >
                                     {f.mode === 'ALGORITHM' ? 'Auto' : 'Manual'}
                                 </Badge>
                             </div>
@@ -151,7 +210,9 @@ export default function Ingredients() {
                                 </div>
                                 <div>
                                     <p className="text-[10px] text-gray-400 uppercase font-semibold">Cost</p>
-                                    <p className="text-sm font-bold text-gray-900 mt-0.5">{formatCurrency(f.totalCost, currency)}</p>
+                                    <p className="text-sm font-bold text-gray-900 mt-0.5">
+                                        {formatCurrency(f.totalCost, currency)}
+                                    </p>
                                 </div>
                                 <div>
                                     <p className="text-[10px] text-gray-400 uppercase font-semibold">CP</p>
@@ -171,10 +232,13 @@ export default function Ingredients() {
                         <h3 className="text-sm font-bold text-gray-900">Ingredients</h3>
                         <div className="flex items-center gap-2">
                             {['ALL', 'KG', 'L', 'EACH'].map((u) => (
-                                <button key={u} onClick={() => setUnit(u)}
-                                        className={`px-4 h-8 rounded-full text-xs font-medium transition-colors ${unit === u
-                                            ? 'bg-[#0B4E2E] text-white'
-                                            : 'text-gray-600 hover:bg-gray-100'}`}>
+                                <button
+                                    key={u}
+                                    onClick={() => setUnit(u)}
+                                    className={`px-4 h-8 rounded-full text-xs font-medium transition-colors ${
+                                        unit === u ? 'bg-[#0B4E2E] text-white' : 'text-gray-600 hover:bg-gray-100'
+                                    }`}
+                                >
                                     {u === 'ALL' ? 'All' : u === 'EACH' ? 'Each' : u}
                                 </button>
                             ))}
@@ -191,59 +255,88 @@ export default function Ingredients() {
                         </DataTableHeader>
                         <DataTableBody>
                             {loading && ingredients.length === 0 ? (
-                                <DataTableRow><DataTableCell colSpan={6} className="text-center py-8">Loading…</DataTableCell></DataTableRow>
-                            ) : error ? (
-                                <DataTableRow><DataTableCell colSpan={6} className="text-center py-8 text-red-500">{error}</DataTableCell></DataTableRow>
-                            ) : filtered.length === 0 ? (
-                                <DataTableRow><DataTableCell colSpan={6} className="text-center py-8 text-gray-500">No ingredients found</DataTableCell></DataTableRow>
-                            ) : filtered.map((i) => (
-                                <DataTableRow key={i.id} onClick={() => setReplenishTarget(i)}
-                                              className="hover:bg-gray-50 cursor-pointer transition-colors">
-                                    <DataTableCell>
-                                        <div className="font-semibold text-gray-900">{i.name}</div>
-                                        <div className="text-xs text-gray-500">{i.supplier || '—'}</div>
-                                    </DataTableCell>
-                                    <DataTableCell align="center" className="text-gray-500 text-sm">{i.unit}</DataTableCell>
-                                    <DataTableCell align="right" className="text-sm">
-                                        {formatCurrency(i.costPerUnit, i.currency || currency)}
-                                    </DataTableCell>
-                                    <DataTableCell align="right" className="font-bold text-gray-900 text-sm">
-                                        {fmtKg(i.currentStock?.quantityOnHand)}
-                                    </DataTableCell>
-                                    <DataTableCell align="right" className="text-sm">{fmtPct(i.crudeProteinPct)}</DataTableCell>
-                                    <DataTableCell align="right" onClick={(e) => e.stopPropagation()}>
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="icon">⋯</Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuItem onClick={() => setReplenishTarget(i)}>
-                                                    Replenish
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => setAdjustTarget(i)}>
-                                                    Adjust stock…
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => setWriteOffTarget(i)}>
-                                                    Write off…
-                                                </DropdownMenuItem>
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuItem onClick={() => setHistoryTarget(i)}>
-                                                    View adjustment history
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
+                                <DataTableRow>
+                                    <DataTableCell colSpan={6} className="text-center py-8">
+                                        Loading…
                                     </DataTableCell>
                                 </DataTableRow>
-                            ))}
+                            ) : error ? (
+                                <DataTableRow>
+                                    <DataTableCell colSpan={6} className="text-center py-8 text-red-500">
+                                        {error}
+                                    </DataTableCell>
+                                </DataTableRow>
+                            ) : filtered.length === 0 ? (
+                                <DataTableRow>
+                                    <DataTableCell colSpan={6} className="text-center py-8 text-gray-500">
+                                        No ingredients found
+                                    </DataTableCell>
+                                </DataTableRow>
+                            ) : (
+                                filtered.map((i) => (
+                                    <DataTableRow
+                                        key={i.id}
+                                        onClick={() => setReplenishTarget(i)}
+                                        className="hover:bg-gray-50 cursor-pointer transition-colors"
+                                    >
+                                        <DataTableCell>
+                                            <div className="font-semibold text-gray-900">{i.name}</div>
+                                            <div className="text-xs text-gray-500">{i.supplier || '—'}</div>
+                                        </DataTableCell>
+                                        <DataTableCell align="center" className="text-gray-500 text-sm">
+                                            {i.unit}
+                                        </DataTableCell>
+                                        <DataTableCell align="right" className="text-sm">
+                                            {formatCurrency(i.costPerUnit, i.currency || currency)}
+                                        </DataTableCell>
+                                        <DataTableCell align="right" className="font-bold text-gray-900 text-sm">
+                                            {fmtKg(i.currentStock?.quantityOnHand)}
+                                        </DataTableCell>
+                                        <DataTableCell align="right" className="text-sm">
+                                            {fmtPct(i.crudeProteinPct)}
+                                        </DataTableCell>
+                                        <DataTableCell align="right" onClick={(e) => e.stopPropagation()}>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" size="icon">
+                                                        ⋯
+                                                    </Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end">
+                                                    <DropdownMenuItem onClick={() => setReplenishTarget(i)}>
+                                                        Replenish
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem onClick={() => setAdjustTarget(i)}>
+                                                        Adjust stock…
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem onClick={() => setWriteOffTarget(i)}>
+                                                        Write off…
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuSeparator />
+                                                    <DropdownMenuItem onClick={() => setHistoryTarget(i)}>
+                                                        View adjustment history
+                                                    </DropdownMenuItem>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        </DataTableCell>
+                                    </DataTableRow>
+                                ))
+                            )}
                         </DataTableBody>
                     </DataTable>
                     <div className="mt-auto border-t border-gray-100 p-4">
-                        <PaginationControls pageNumber={page + 1} totalPages={totalPages}
-                                            hasNext={page + 1 < totalPages} hasPrev={page > 0}
-                                            onNext={() => setPage((p) => p + 1)}
-                                            onPrev={() => setPage((p) => Math.max(0, p - 1))}
-                                            onPageNumberChange={(n) => setPage(n - 1)}
-                                            loading={loading} itemCount={filtered.length} itemLabel="ingredient" />
+                        <PaginationControls
+                            pageNumber={page + 1}
+                            totalPages={totalPages}
+                            hasNext={page + 1 < totalPages}
+                            hasPrev={page > 0}
+                            onNext={() => setPage((p) => p + 1)}
+                            onPrev={() => setPage((p) => Math.max(0, p - 1))}
+                            onPageNumberChange={(n) => setPage(n - 1)}
+                            loading={loading}
+                            itemCount={filtered.length}
+                            itemLabel="ingredient"
+                        />
                     </div>
                 </div>
 
@@ -258,12 +351,16 @@ export default function Ingredients() {
                         <h3 className="text-sm font-bold text-gray-900 mb-4">Low stock alerts</h3>
                         <AlertList
                             items={lowStock.map((i) => ({
-                                icon: i.crudeProteinPct > 20
-                                    ? <Package className="h-4 w-4" />
-                                    : <TrendingDown className="h-4 w-4" />,
-                                iconColor: i.crudeProteinPct > 20
-                                    ? 'bg-blue-50 text-blue-600'
-                                    : 'bg-red-50 text-red-600',
+                                icon:
+                                    i.crudeProteinPct > 20 ? (
+                                        <Package className="h-4 w-4" />
+                                    ) : (
+                                        <TrendingDown className="h-4 w-4" />
+                                    ),
+                                iconColor:
+                                    i.crudeProteinPct > 20
+                                        ? 'bg-blue-50 text-blue-600'
+                                        : 'bg-red-50 text-red-600',
                                 name: i.name,
                                 sub: 'Below reorder level',
                                 value: fmtKg(i.currentStock?.quantityOnHand),
@@ -277,7 +374,10 @@ export default function Ingredients() {
             <CreateIngredientDialog
                 open={showCreate}
                 onClose={() => setShowCreate(false)}
-                onSaved={() => { setShowCreate(false); refetch(); }}
+                onSaved={() => {
+                    setShowCreate(false);
+                    refetch();
+                }}
             />
             <ReplenishStockDialog
                 open={!!replenishTarget}
@@ -285,7 +385,8 @@ export default function Ingredients() {
                 onClose={() => setReplenishTarget(null)}
                 onSaved={() => {
                     setFlash({ type: 'success', text: 'Stock replenished.' });
-                    setReplenishTarget(null); refetch();
+                    setReplenishTarget(null);
+                    refetch();
                 }}
             />
             <AdjustStockDialog
@@ -294,7 +395,8 @@ export default function Ingredients() {
                 onClose={() => setAdjustTarget(null)}
                 onSaved={() => {
                     setFlash({ type: 'success', text: 'Stock adjusted.' });
-                    setAdjustTarget(null); refetch();
+                    setAdjustTarget(null);
+                    refetch();
                 }}
             />
             <WriteOffStockDialog
@@ -303,7 +405,8 @@ export default function Ingredients() {
                 onClose={() => setWriteOffTarget(null)}
                 onSaved={() => {
                     setFlash({ type: 'success', text: 'Stock written off.' });
-                    setWriteOffTarget(null); refetch();
+                    setWriteOffTarget(null);
+                    refetch();
                 }}
             />
             <StockAdjustmentHistoryDialog

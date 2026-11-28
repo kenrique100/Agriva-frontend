@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useFetch } from '@/hooks/useFetch.js';
 import api from '../../services/api';
 import {
-    Plus, AlertTriangle, FileText, X, Edit, Trash2, MoreHorizontal, Eye, Upload, Download, Search, Filter, TrendingUp, TrendingDown
+    Plus, AlertTriangle, FileText, X, Edit, Trash2, MoreHorizontal, Eye, Upload, Download, Search, Filter, TrendingUp, TrendingDown,
+    Clock, CheckCircle2, XCircle,
 } from 'lucide-react';
 import { formatCurrency, formatDate, extractErrorMessage } from '@/utils/formatters.js';
 import { openProtectedFile } from '@/utils/files.js';
@@ -389,7 +390,9 @@ export default function Expenses() {
                         <div className="space-y-4">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center text-amber-600 font-bold text-xs">R</div>
+                                    <div className="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center text-amber-600">
+                                        <Clock className="h-4 w-4" />
+                                    </div>
                                     <div>
                                         <p className="text-sm font-semibold text-gray-900">Rows pending</p>
                                         <p className="text-xs text-gray-500">Waiting to be validated</p>
@@ -399,7 +402,9 @@ export default function Expenses() {
                             </div>
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600 font-bold text-xs">R</div>
+                                    <div className="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
+                                        <CheckCircle2 className="h-4 w-4" />
+                                    </div>
                                     <div>
                                         <p className="text-sm font-semibold text-gray-900">Rows moved</p>
                                         <p className="text-xs text-gray-500">Validated and posted</p>
@@ -409,7 +414,9 @@ export default function Expenses() {
                             </div>
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center text-red-600 font-bold text-xs">R</div>
+                                    <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center text-red-600">
+                                        <XCircle className="h-4 w-4" />
+                                    </div>
                                     <div>
                                         <p className="text-sm font-semibold text-gray-900">Rows failed</p>
                                         <p className="text-xs text-gray-500">Needs correction</p>

@@ -3,8 +3,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useFetch } from '@/hooks/useFetch';
 import { formatDate, extractErrorMessage } from '@/utils/formatters';
 import {
-    Plus, Play, Pause, Square, RotateCcw, Send, X as XIcon,
-    CheckCircle2, XCircle, Upload, Search, Filter, AlertCircle
+    Plus, Play, Pause, RotateCcw, Send, X as XIcon,
+    CheckCircle2, XCircle, Upload, Search, Filter, Edit, Timer,
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,19 +13,23 @@ import PaginationControls from '@/components/shared/PaginationControls';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import TaskStatusBadge from '@/components/personnel/TaskStatusBadge';
 import TaskCreateDialog from './TaskCreateDialog';
+import TaskEditDialog from './TaskEditDialog';
 import TaskValidationDialog from './TaskValidationDialog';
 import TaskDetailsDialog from './TaskDetailsDialog';
 import api from '@/services/api';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 
 const PAGE_SIZE = 10;
+
 const CHART_COLORS = {
     PENDING: '#9ca3af',
     IN_PROGRESS: '#3b82f6',
+    PAUSED: '#a78bfa',
+    STOPPED: '#f97316',
     SUBMITTED: '#f59e0b',
     COMPLETED: '#10b981',
     UNCOMPLETED: '#ef4444',
-    CANCELLED: '#6b7280'
+    CANCELLED: '#6b7280',
 };
 
 const TABS = [
@@ -34,7 +38,34 @@ const TABS = [
     { id: 'IN_PROGRESS', label: 'In progress' },
     { id: 'SUBMITTED', label: 'Submitted' },
     { id: 'COMPLETED', label: 'Completed' },
+    { id: 'CANCELLED', label: 'Cancelled' },
 ];
+
+const FINAL_STATES = ['COMPLETED', 'CANCELLED', 'UNCOMPLETED', 'SUBMITTED'];
+
+function computeRemainingMs(task, nowMs) {
+    if (task.status !== 'IN_PROGRESS') return null;
+    if (!task.expectedHours || task.expectedHours <= 0) return null;
+    if (!task.lastResumeTime) return null;
+
+    const resumeMs = new Date(task.lastResumeTime).getTime();
+    if (!Number.isFinite(resumeMs)) return null;
+
+    const expectedMs = task.expectedHours * 3600000;
+    const workedMs = (task.totalWorkedMinutes || 0) * 60000;
+    const currentSegmentMs = Math.max(0, nowMs - resumeMs);
+    return expectedMs - workedMs - currentSegmentMs;
+}
+
+function formatRemaining(ms) {
+    if (ms == null) return '—';
+    const abs = Math.abs(ms);
+    const h = Math.floor(abs / 3600000);
+    const m = Math.floor((abs % 3600000) / 60000);
+    const s = Math.floor((abs % 60000) / 1000);
+    const core = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    return ms < 0 ? `-${core}` : core;
+}
 
 export default function TaskList() {
     const { user } = useAuth();
@@ -44,10 +75,11 @@ export default function TaskList() {
     const [searchTerm, setSearchTerm] = useState('');
     const [page, setPage] = useState(0);
 
-    const { data: response, loading, refetch } = useFetch('/tasks?size=1000');
+    const { data: response, loading, refetch } = useFetch('/tasks?size=500');
     const allTasks = response?.content || [];
 
     const [showCreate, setShowCreate] = useState(false);
+    const [editingTask, setEditingTask] = useState(null);
     const [validatingTask, setValidatingTask] = useState(null);
     const [detailsTask, setDetailsTask] = useState(null);
     const [cancelingId, setCancelingId] = useState(null);
@@ -56,12 +88,27 @@ export default function TaskList() {
     const [uploading, setUploading] = useState(false);
     const bulkInputRef = useRef(null);
 
+    // Single 1-second ticker shared by every IN_PROGRESS countdown.
+    const [nowMs, setNowMs] = useState(() => Date.now());
+    useEffect(() => {
+        const hasActive = allTasks.some(t => t.status === 'IN_PROGRESS');
+        if (!hasActive) return;
+        const id = setInterval(() => setNowMs(Date.now()), 1000);
+        return () => clearInterval(id);
+    }, [allTasks]);
+
     const stats = useMemo(() => {
         const open = allTasks.filter(t => t.status === 'PENDING').length;
         const inProgress = allTasks.filter(t => t.status === 'IN_PROGRESS').length;
         const awaiting = allTasks.filter(t => t.status === 'SUBMITTED').length;
         const hours = allTasks.reduce((sum, t) => sum + (t.actualHours || 0), 0);
-        return { open, inProgress, awaiting, hours };
+        const today = new Date();
+        const overdue = allTasks.filter(t =>
+            !FINAL_STATES.includes(t.status)
+            && t.deadline
+            && new Date(t.deadline) < today
+        ).length;
+        return { open, inProgress, awaiting, hours, overdue };
     }, [allTasks]);
 
     const filteredTasks = useMemo(() => {
@@ -72,8 +119,8 @@ export default function TaskList() {
         if (searchTerm) {
             const lower = searchTerm.toLowerCase();
             result = result.filter(t =>
-                t.title.toLowerCase().includes(lower) ||
-                (t.personnelName && t.personnelName.toLowerCase().includes(lower))
+                t.title.toLowerCase().includes(lower)
+                || (t.personnelName && t.personnelName.toLowerCase().includes(lower))
             );
         }
         return result;
@@ -85,6 +132,13 @@ export default function TaskList() {
     const hasPrev = page > 0;
 
     useEffect(() => { setPage(0); }, [activeTab, searchTerm]);
+
+    // Clamp page if the filter/total shrinks below the current page.
+    useEffect(() => {
+        if (page > 0 && page >= totalPages) {
+            setPage(Math.max(0, totalPages - 1));
+        }
+    }, [page, totalPages]);
 
     useEffect(() => {
         if (!flash) return;
@@ -106,11 +160,15 @@ export default function TaskList() {
     };
 
     const confirmCancel = async () => {
+        if (!cancelingId) return;
         setCancelBusy(true);
         try {
             await api.put(`/tasks/${cancelingId}/action`, { action: 'CANCEL' });
-            setFlash({ type: 'success', text: 'Task cancelled' });
+            setFlash({ type: 'success', text: 'Task cancelled and permanently removed' });
             setCancelingId(null);
+            if (paginatedTasks.length === 1 && page > 0) {
+                setPage(p => Math.max(0, p - 1));
+            }
             refetch();
         } catch (err) {
             setFlash({ type: 'error', text: extractErrorMessage(err, 'Action failed') });
@@ -203,7 +261,13 @@ export default function TaskList() {
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Open tasks</p>
                     <h3 className="text-2xl font-bold text-gray-900">{stats.open}</h3>
-                    <p className="text-xs text-red-500 mt-1 font-medium bg-red-50 inline-block px-1.5 rounded">3 overdue <span className="text-gray-400 font-normal">need attention</span></p>
+                    {stats.overdue > 0 ? (
+                        <p className="text-xs text-red-500 mt-1 font-medium bg-red-50 inline-block px-1.5 rounded">
+                            {stats.overdue} overdue <span className="text-gray-400 font-normal">need attention</span>
+                        </p>
+                    ) : (
+                        <p className="text-xs text-gray-400 mt-1">nothing overdue</p>
+                    )}
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">In progress</p>
@@ -247,69 +311,94 @@ export default function TaskList() {
                                 <DataTableRow><DataTableCell colSpan={6} className="text-center py-8">Loading...</DataTableCell></DataTableRow>
                             ) : paginatedTasks.length === 0 ? (
                                 <DataTableRow><DataTableCell colSpan={6} className="text-center py-8 text-gray-500">No tasks found</DataTableCell></DataTableRow>
-                            ) : paginatedTasks.map(t => (
-                                <DataTableRow
-                                    key={t.id}
-                                    onClick={() => setDetailsTask(t)}
-                                    className="hover:bg-gray-50 transition-colors cursor-pointer"
-                                >
-                                    <DataTableCell>
-                                        <div className="font-semibold text-gray-900">{t.title}</div>
-                                        <div className="text-xs text-gray-500 mt-0.5">
-                                            {t.personnelName} <span className="text-gray-300">·</span> {t.description || 'No description'}
-                                        </div>
-                                    </DataTableCell>
-                                    <DataTableCell className="text-sm text-gray-600 whitespace-nowrap">{formatDate(t.deadline)}</DataTableCell>
-                                    <DataTableCell className="text-sm text-gray-600 whitespace-nowrap">
-                                        {t.actualHours?.toFixed(1) || '0'} / {t.expectedHours || '—'} h
-                                    </DataTableCell>
-                                    <DataTableCell>
-                                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${t.isValidated ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
-                                            {t.isValidated ? 'Yes' : 'No'}
-                                        </span>
-                                    </DataTableCell>
-                                    <DataTableCell><TaskStatusBadge status={t.status} isValidated={false} /></DataTableCell>
-                                    <DataTableCell align="right" onClick={e => e.stopPropagation()}>
-                                        <div className="flex justify-end gap-1">
-                                            {t.status === 'PENDING' && (
-                                                <Button variant="ghost" size="icon" title="Start" onClick={() => doAction(t.id, 'START')}>
-                                                    <Play className="h-4 w-4 text-emerald-600" />
-                                                </Button>
+                            ) : paginatedTasks.map(t => {
+                                const remainingMs = computeRemainingMs(t, nowMs);
+                                const isOvertime = remainingMs != null && remainingMs < 0;
+                                return (
+                                    <DataTableRow
+                                        key={t.id}
+                                        onClick={() => setDetailsTask(t)}
+                                        className="hover:bg-gray-50 transition-colors cursor-pointer"
+                                    >
+                                        <DataTableCell>
+                                            <div className="font-semibold text-gray-900">{t.title}</div>
+                                            <div className="text-xs text-gray-500 mt-0.5">
+                                                {t.personnelName} <span className="text-gray-300">·</span> {t.description || 'No description'}
+                                            </div>
+                                        </DataTableCell>
+                                        <DataTableCell className="text-sm text-gray-600 whitespace-nowrap">{formatDate(t.deadline)}</DataTableCell>
+                                        <DataTableCell className="text-sm text-gray-600 whitespace-nowrap">
+                                            <div>{t.actualHours?.toFixed(1) || '0'} / {t.expectedHours || '—'} h</div>
+                                            {remainingMs != null && (
+                                                <div className={`text-xs font-mono mt-0.5 flex items-center gap-1 ${isOvertime ? 'text-red-600' : 'text-emerald-600'}`}>
+                                                    <Timer className="h-3 w-3" />
+                                                    {formatRemaining(remainingMs)}
+                                                </div>
                                             )}
-                                            {t.status === 'IN_PROGRESS' && (
-                                                <>
-                                                    <Button variant="ghost" size="icon" title="Pause" onClick={() => doAction(t.id, 'PAUSE')}>
-                                                        <Pause className="h-4 w-4 text-amber-600" />
+                                        </DataTableCell>
+                                        <DataTableCell>
+                                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${t.isValidated ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
+                                                {t.isValidated ? 'Yes' : 'No'}
+                                            </span>
+                                        </DataTableCell>
+                                        <DataTableCell><TaskStatusBadge status={t.status} isValidated={false} /></DataTableCell>
+                                        <DataTableCell align="right" onClick={e => e.stopPropagation()}>
+                                            <div className="flex justify-end gap-1 flex-wrap">
+                                                {t.status === 'PENDING' && (
+                                                    <Button variant="ghost" size="icon" title="Start" onClick={() => doAction(t.id, 'START')}>
+                                                        <Play className="h-4 w-4 text-emerald-600" />
                                                     </Button>
-                                                    <Button variant="ghost" size="icon" title="Submit" onClick={() => doAction(t.id, 'SUBMIT')}>
-                                                        <Send className="h-4 w-4 text-primary-600" />
+                                                )}
+                                                {t.status === 'IN_PROGRESS' && (
+                                                    <>
+                                                        <Button variant="ghost" size="icon" title="Pause" onClick={() => doAction(t.id, 'PAUSE')}>
+                                                            <Pause className="h-4 w-4 text-amber-600" />
+                                                        </Button>
+                                                        <Button variant="ghost" size="icon" title="Submit" onClick={() => doAction(t.id, 'SUBMIT')}>
+                                                            <Send className="h-4 w-4 text-primary-600" />
+                                                        </Button>
+                                                    </>
+                                                )}
+                                                {t.status === 'PAUSED' && (
+                                                    <>
+                                                        <Button variant="ghost" size="icon" title="Resume" onClick={() => doAction(t.id, 'RESUME')}>
+                                                            <Play className="h-4 w-4 text-emerald-600" />
+                                                        </Button>
+                                                        <Button variant="ghost" size="icon" title="Submit" onClick={() => doAction(t.id, 'SUBMIT')}>
+                                                            <Send className="h-4 w-4 text-primary-600" />
+                                                        </Button>
+                                                    </>
+                                                )}
+                                                {t.status === 'STOPPED' && (
+                                                    <>
+                                                        <Button variant="ghost" size="icon" title="Continue" onClick={() => doAction(t.id, 'CONTINUE')}>
+                                                            <RotateCcw className="h-4 w-4 text-blue-600" />
+                                                        </Button>
+                                                        <Button variant="ghost" size="icon" title="Submit" onClick={() => doAction(t.id, 'SUBMIT')}>
+                                                            <Send className="h-4 w-4 text-primary-600" />
+                                                        </Button>
+                                                    </>
+                                                )}
+                                                {isMaster && t.status === 'SUBMITTED' && (
+                                                    <Button variant="ghost" size="icon" title="Validate" onClick={() => setValidatingTask(t)}>
+                                                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                                                     </Button>
-                                                </>
-                                            )}
-                                            {t.status === 'PAUSED' && (
-                                                <Button variant="ghost" size="icon" title="Resume" onClick={() => doAction(t.id, 'RESUME')}>
-                                                    <Play className="h-4 w-4 text-emerald-600" />
-                                                </Button>
-                                            )}
-                                            {t.status === 'STOPPED' && (
-                                                <Button variant="ghost" size="icon" title="Continue" onClick={() => doAction(t.id, 'CONTINUE')}>
-                                                    <RotateCcw className="h-4 w-4 text-blue-600" />
-                                                </Button>
-                                            )}
-                                            {isMaster && t.status === 'SUBMITTED' && (
-                                                <Button variant="ghost" size="icon" title="Validate" onClick={() => setValidatingTask(t)}>
-                                                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                                                </Button>
-                                            )}
-                                            {isMaster && !['COMPLETED','CANCELLED','UNCOMPLETED','SUBMITTED'].includes(t.status) && (
-                                                <Button variant="ghost" size="icon" title="Cancel" onClick={() => setCancelingId(t.id)}>
-                                                    <XCircle className="h-4 w-4 text-red-500" />
-                                                </Button>
-                                            )}
-                                        </div>
-                                    </DataTableCell>
-                                </DataTableRow>
-                            ))}
+                                                )}
+                                                {isMaster && (
+                                                    <Button variant="ghost" size="icon" title="Edit" onClick={() => setEditingTask(t)}>
+                                                        <Edit className="h-4 w-4 text-blue-600" />
+                                                    </Button>
+                                                )}
+                                                {isMaster && !FINAL_STATES.includes(t.status) && (
+                                                    <Button variant="ghost" size="icon" title="Cancel & delete" onClick={() => setCancelingId(t.id)}>
+                                                        <XCircle className="h-4 w-4 text-red-500" />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        </DataTableCell>
+                                    </DataTableRow>
+                                );
+                            })}
                         </DataTableBody>
                     </DataTable>
 
@@ -340,13 +429,15 @@ export default function TaskList() {
                             </div>
                         </div>
                         <div className="space-y-2 mt-4">
-                            {chartData.map((item, idx) => (
+                            {chartData.map((item) => (
                                 <div key={item.name} className="flex justify-between items-center text-xs">
                                     <div className="flex items-center gap-2">
                                         <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
                                         <span className="text-gray-600 capitalize">{item.name}</span>
                                     </div>
-                                    <span className="font-semibold text-gray-900">{Math.round((item.value / allTasks.length) * 100)}%</span>
+                                    <span className="font-semibold text-gray-900">
+                                        {allTasks.length > 0 ? Math.round((item.value / allTasks.length) * 100) : 0}%
+                                    </span>
                                 </div>
                             ))}
                         </div>
@@ -380,18 +471,45 @@ export default function TaskList() {
                 </div>
             </div>
 
-            {showCreate && <TaskCreateDialog open={showCreate} onClose={() => setShowCreate(false)} onSaved={() => { refetch(); setShowCreate(false); }} />}
-            {validatingTask && <TaskValidationDialog open={!!validatingTask} onClose={() => setValidatingTask(null)} task={validatingTask} onSaved={() => { refetch(); setValidatingTask(null); }} />}
-            {detailsTask && <TaskDetailsDialog open={!!detailsTask} onClose={() => setDetailsTask(null)} task={detailsTask} />}
+            {showCreate && (
+                <TaskCreateDialog
+                    open={showCreate}
+                    onClose={() => setShowCreate(false)}
+                    onSaved={() => { refetch(); setShowCreate(false); }}
+                />
+            )}
+            {editingTask && (
+                <TaskEditDialog
+                    open={!!editingTask}
+                    task={editingTask}
+                    onClose={() => setEditingTask(null)}
+                    onSaved={() => { refetch(); setEditingTask(null); }}
+                />
+            )}
+            {validatingTask && (
+                <TaskValidationDialog
+                    open={!!validatingTask}
+                    onClose={() => setValidatingTask(null)}
+                    task={validatingTask}
+                    onSaved={() => { refetch(); setValidatingTask(null); }}
+                />
+            )}
+            {detailsTask && (
+                <TaskDetailsDialog
+                    open={!!detailsTask}
+                    onClose={() => setDetailsTask(null)}
+                    task={detailsTask}
+                />
+            )}
 
             <ConfirmDialog
                 open={!!cancelingId}
                 onClose={() => !cancelBusy && setCancelingId(null)}
                 onConfirm={confirmCancel}
                 submitting={cancelBusy}
-                title="Cancel Task"
-                description="Are you sure you want to cancel this task? This action cannot be undone."
-                buttonLabel="Cancel Task"
+                title="Cancel & delete task"
+                description="This will permanently remove the task from the database and it will no longer appear anywhere. This cannot be undone. Only the farm master can perform this action."
+                buttonLabel="Cancel & delete"
             />
         </div>
     );

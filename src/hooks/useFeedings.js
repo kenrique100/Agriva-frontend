@@ -1,7 +1,13 @@
 import { useFetch } from './useFetch';
 
-export function useFeedings(page = 0, size = 20, consumerType = null, consumerId = null) {
-    const url = (consumerId && !consumerType)
+export function useFeedings(
+    page = 0,
+    size = 20,
+    consumerType = null,
+    consumerId = null,
+    enabled = true
+) {
+    const url = !enabled || (consumerId && !consumerType)
         ? null
         : (() => {
             let u = `/feeding/feedings?page=${page}&size=${size}`;

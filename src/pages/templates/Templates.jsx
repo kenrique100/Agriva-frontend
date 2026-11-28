@@ -26,8 +26,21 @@ const CYCLE_SAMPLE = [["North Plot", "Maize", "Hybrid 123", "2026-11-01", "Sprin
 /* ---------------- Feed Management templates ---------------- */
 const FEED_INGREDIENT_HEADERS = ["name", "unit", "quantity", "cost_per_unit", "currency", "supplier", "density_kg_per_l", "crude_protein_pct"];
 const FEED_INGREDIENT_SAMPLE = [
-    ["Soya beans", "KG", 100000, 600, "XAF", "Local supplier", 2, 44.0],
-    ["Maize", "KG", 100000, 500, "XAF", "Local supplier", 4, 9.0],
+    ["Soya beans",          "KG", 100000, 600,  "XAF", "Local supplier", 2],
+    ["Groundnuts",          "KG", 100000, 250,  "XAF", "Local supplier", 0.4],
+    ["Blood Meal",          "KG", 100000, 180,  "XAF", "Local supplier", 1],
+    ["Fish Meal",           "KG", 100000, 125,  "XAF", "Local supplier", 2],
+    ["Maize",               "KG", 100000, 500,  "XAF", "Local supplier", 4],
+    ["Cassava",             "KG", 100000, 100,  "XAF", "Local supplier", 1],
+    ["Diphosphate Calcium", "KG", 100000, 50,   "XAF", "Local supplier", 2],
+    ["Bone Meal",           "KG", 100000, 200,  "XAF", "Local supplier", 1],
+    ["Marine Shell Flour",  "KG", 100000, 200,  "XAF", "Local supplier", 1],
+    ["Salt",                "KG", 1000,   85,   "XAF", "Local supplier", 1],
+    ["Vitamin C",           "KG", 1000,   50,   "XAF", "Local supplier", 1],
+    ["Premix",              "KG", 1000,   250,  "XAF", "Local supplier", 1],
+    ["Palm Oil",            "L",  50,     1500, "XAF", "Local supplier", 0.9],
+    ["Anti-toxin",          "KG", 100000, 400,  "XAF", "Local supplier", 1],
+    ["Wheat Bran",          "KG", 100000, 289,  "XAF", "Local supplier", 0.8],
 ];
 
 const FEED_FORMULATION_HEADERS = ["name", "target_species", "mode", "target_quantity_kg", "ingredient_name", "quantity_kg", "target_cp_value"];

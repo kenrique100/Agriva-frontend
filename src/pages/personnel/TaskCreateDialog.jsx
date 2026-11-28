@@ -6,6 +6,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+function localTodayISO() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
 export default function TaskCreateDialog({ open, onClose, onSaved }) {
     const { data: personnelPage } = useFetch('/personnel?size=100');
     const personnel = personnelPage?.content || [];
@@ -16,20 +24,33 @@ export default function TaskCreateDialog({ open, onClose, onSaved }) {
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
 
+    const todayISO = localTodayISO();
+
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setSubmitting(true);
+        if (submitting) return;
         setError('');
+
+        if (!form.personnelId) { setError('Please select an assignee.'); return; }
+        if (!form.title.trim()) { setError('Title is required.'); return; }
+        if (!form.deadline) { setError('Deadline is required.'); return; }
+        if (form.deadline < todayISO) { setError('Deadline cannot be in the past.'); return; }
+        if (form.expectedHours !== '') {
+            const n = parseInt(form.expectedHours, 10);
+            if (!Number.isFinite(n) || n < 1) { setError('Expected hours must be at least 1.'); return; }
+        }
+
+        setSubmitting(true);
         try {
             const payload = {
                 personnelId: form.personnelId,
-                title: form.title,
+                title: form.title.trim(),
                 description: form.description || null,
                 deadline: form.deadline,
-                expectedHours: form.expectedHours ? parseInt(form.expectedHours, 10) : null,
+                expectedHours: form.expectedHours === '' ? null : parseInt(form.expectedHours, 10),
             };
             await api.post('/tasks', payload);
-            onSaved();
+            onSaved?.();
         } catch (err) {
             setError(extractErrorMessage(err, 'Failed to create task'));
         } finally {
@@ -46,11 +67,16 @@ export default function TaskCreateDialog({ open, onClose, onSaved }) {
 
                     <div className="space-y-2">
                         <label className="text-sm font-medium">Assignee</label>
-                        <select required className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                                value={form.personnelId} onChange={e => setForm({ ...form, personnelId: e.target.value })}>
+                        <select
+                            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                            value={form.personnelId}
+                            onChange={e => setForm({ ...form, personnelId: e.target.value })}
+                        >
                             <option value="">Select personnel…</option>
                             {personnel.map(p => (
-                                <option key={p.id} value={p.id}>{p.name} ({p.department?.replace(/_/g, ' ') || '—'})</option>
+                                <option key={p.id} value={p.id}>
+                                    {p.name} ({p.department?.replace(/_/g, ' ') || '—'})
+                                </option>
                             ))}
                         </select>
                     </div>
@@ -63,14 +89,17 @@ export default function TaskCreateDialog({ open, onClose, onSaved }) {
 
                     <div className="space-y-2">
                         <label className="text-sm font-medium">Description</label>
-                        <textarea className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm min-h-[80px]"
-                                  value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+                        <textarea
+                            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm min-h-[80px]"
+                            value={form.description}
+                            onChange={e => setForm({ ...form, description: e.target.value })}
+                        />
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Deadline</label>
-                            <Input type="date" required value={form.deadline}
+                            <Input type="date" min={todayISO} required value={form.deadline}
                                    onChange={e => setForm({ ...form, deadline: e.target.value })} />
                         </div>
                         <div className="space-y-2">
@@ -82,7 +111,7 @@ export default function TaskCreateDialog({ open, onClose, onSaved }) {
 
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>Cancel</Button>
-                        <Button type="submit" disabled={submitting}>{submitting ? 'Creating…' : 'Create'}</Button>
+                        <Button type="submit" disabled={submitting}>{submitting ? 'Creating…' : 'Create task'}</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

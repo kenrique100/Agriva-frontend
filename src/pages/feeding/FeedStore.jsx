@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useIngredients } from '@/hooks/useIngredients';
 import { useFetch } from '@/hooks/useFetch';
@@ -48,6 +48,10 @@ export default function FeedStore() {
 
     const all = aggRes?.content || [];
 
+    useEffect(() => {
+        setPage(0);
+    }, [filter, search]);
+
     const finished = useMemo(() => {
         const map = {};
         (prodRes?.content || []).forEach((b) => {
@@ -68,6 +72,17 @@ export default function FeedStore() {
             label, value, color: TYPE_COLOR[label] || '#64748b',
         }));
     }, [all]);
+
+    const exportRows = useMemo(
+        () =>
+            all.map((i) => ({
+                name: i.name,
+                stock: i.currentStock?.quantityOnHand ?? '',
+                costPerUnit: i.costPerUnit,
+                cp: i.crudeProteinPct,
+            })),
+        [all]
+    );
 
     const lowStock = all.filter((i) => isLowStock(i.currentStock?.quantityOnHand));
 
@@ -95,9 +110,11 @@ export default function FeedStore() {
                             <Input placeholder="Search..." className="pl-9 bg-white"
                                    value={search} onChange={(e) => setSearch(e.target.value)} />
                         </div>
-                        <ExportButton rows={all} filename="feed_store" columns={[
-                            { key: 'name', label: 'Ingredient' }, { key: 'stock', label: 'On hand' },
-                            { key: 'costPerUnit', label: 'Unit cost' }, { key: 'cp', label: 'Protein %' },
+                        <ExportButton rows={exportRows} filename="feed_store" columns={[
+                            { key: 'name', label: 'Ingredient' },
+                            { key: 'stock', label: 'On hand' },
+                            { key: 'costPerUnit', label: 'Unit cost' },
+                            { key: 'cp', label: 'Protein %' },
                         ]} />
                         <Button variant="outline" className="bg-white" onClick={() => setShowAdjustStore(true)}>
                             <SlidersHorizontal className="h-4 w-4 mr-2" /> Adjust store

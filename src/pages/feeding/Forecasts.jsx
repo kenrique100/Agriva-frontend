@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useForecasts, useDeleteForecast } from '@/hooks/useForecasts';
 import { extractErrorMessage, fmtKg, fmtTonne, fmtNum, fmtPct } from '@/utils/formatters';
@@ -36,6 +36,10 @@ export default function Forecasts() {
     const [editingForecast, setEditingForecast] = useState(null);
     const [deletingForecast, setDeletingForecast] = useState(null);
     const [deleting, setDeleting] = useState(false);
+
+    useEffect(() => {
+        setPage(0);
+    }, [search]);
 
     const { data: res, loading, error, refetch } = useForecasts(page, PAGE_SIZE);
     const { remove: deleteForecast } = useDeleteForecast();

@@ -48,18 +48,25 @@ export function useAdjustIngredientStock() {
     const [error, setError] = useState(null);
 
     const adjust = useCallback(async (ingredientId, payload) => {
-        setSubmitting(true); setError(null);
+        setSubmitting(true);
+        setError(null);
         try {
             const { data } = await api.put(
-                `/feeding/ingredients/${ingredientId}/stock`, payload);
+                `/feeding/ingredients/${ingredientId}/stock`,
+                payload
+            );
             return data;
         } catch (err) {
-            setError(err?.response?.data?.message
-                || err?.response?.data?.error
-                || err.message
-                || 'Failed to adjust stock.');
+            setError(
+                err?.response?.data?.message ||
+                err?.response?.data?.error ||
+                err.message ||
+                'Failed to adjust stock.'
+            );
             throw err;
-        } finally { setSubmitting(false); }
+        } finally {
+            setSubmitting(false);
+        }
     }, []);
 
     return { adjust, submitting, error };
@@ -70,26 +77,38 @@ export function useWriteOffIngredientStock() {
     const [error, setError] = useState(null);
 
     const writeOff = useCallback(async (ingredientId, payload) => {
-        setSubmitting(true); setError(null);
+        setSubmitting(true);
+        setError(null);
         try {
             const { data } = await api.post(
-                `/feeding/ingredients/${ingredientId}/stock/writeoff`, payload);
+                `/feeding/ingredients/${ingredientId}/stock/writeoff`,
+                payload
+            );
             return data;
         } catch (err) {
-            setError(err?.response?.data?.message
-                || err?.response?.data?.error
-                || err.message
-                || 'Failed to write off stock.');
+            setError(
+                err?.response?.data?.message ||
+                err?.response?.data?.error ||
+                err.message ||
+                'Failed to write off stock.'
+            );
             throw err;
-        } finally { setSubmitting(false); }
+        } finally {
+            setSubmitting(false);
+        }
     }, []);
 
     return { writeOff, submitting, error };
 }
 
-export function useIngredientStockAdjustments(ingredientId, page = 0, size = 20, enabled = true) {
+export function useIngredientStockAdjustments(
+    ingredientId,
+    page = 0,
+    size = 20,
+    enabled = true
+) {
     return useFetch(
-        (enabled && ingredientId)
+        enabled && ingredientId
             ? `/feeding/ingredients/${ingredientId}/stock/adjustments?page=${page}&size=${size}`
             : null,
         { keepPreviousData: true }

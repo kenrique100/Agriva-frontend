@@ -14,6 +14,20 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 const PAGE_SIZE = 10;
 const CHART_COLORS = ['#10b981', '#ef4444', '#3b82f6'];
 
+/**
+ * Builds a simple, always-present reference label for a ledger row.
+ * Linked records share the parent transaction's short ref (TX-XXXXXXX);
+ * unlinked records fall back to their own short record id, prefixed with
+ * a short type code so it is still readable without ever showing
+ * "UNLINKED".
+ */
+const buildRef = (record, transactionId, typeCode) => {
+    if (transactionId) {
+        return `TX-${transactionId.split('-')[0].toUpperCase()}`;
+    }
+    return `${typeCode}-${record.id.split('-')[0].toUpperCase()}`;
+};
+
 export default function Transactions() {
     const { user } = useAuth();
     const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
@@ -22,10 +36,9 @@ export default function Transactions() {
     const [search, setSearch] = useState('');
     const [activeType, setActiveType] = useState('ALL');
 
-    // Fetch a larger chunk of data from all three endpoints to build the unified ledger
-    const { data: incRes, loading: incLoad, refetch: refetchInc } = useFetch('/incomes?size=100', { keepPreviousData: true });
-    const { data: expRes, loading: expLoad, refetch: refetchExp } = useFetch('/expenses?size=100', { keepPreviousData: true });
-    const { data: invRes, loading: invLoad, refetch: refetchInv } = useFetch(isMaster ? '/investments?size=100' : null, { keepPreviousData: true });
+    const { data: incRes, loading: incLoad } = useFetch('/incomes?size=100', { keepPreviousData: true });
+    const { data: expRes, loading: expLoad } = useFetch('/expenses?size=100', { keepPreviousData: true });
+    const { data: invRes, loading: invLoad } = useFetch(isMaster ? '/investments?size=100' : null, { keepPreviousData: true });
 
     const { data: stats } = useFetch('/transactions/stats');
     const { data: dashboard } = useFetch('/dashboard/farm');
@@ -49,8 +62,8 @@ export default function Transactions() {
                 date: i.incomeDate,
                 amount: i.amountReceived,
                 title: i.reason,
-                status: 'POSTED', // Incomes/Expenses are posted by default
-                ref: i.transactionId ? `TX-${i.transactionId.split('-')[0].toUpperCase()}` : 'UNLINKED'
+                status: 'POSTED',
+                ref: buildRef(i, i.transactionId, 'INC'),
             })),
             ...expenses.map(e => ({
                 ...e,
@@ -59,7 +72,7 @@ export default function Transactions() {
                 amount: e.amountPaid,
                 title: e.reason,
                 status: 'POSTED',
-                ref: e.transactionId ? `TX-${e.transactionId.split('-')[0].toUpperCase()}` : 'UNLINKED'
+                ref: buildRef(e, e.transactionId, 'EXP'),
             })),
             ...(isMaster ? investments.map(v => ({
                 ...v,
@@ -68,8 +81,8 @@ export default function Transactions() {
                 amount: v.amount,
                 title: `Capital: ${v.investorName}`,
                 status: v.active ? 'POSTED' : 'DRAFT',
-                ref: v.transactionId ? `TX-${v.transactionId.split('-')[0].toUpperCase()}` : 'UNLINKED'
-            })) : [])
+                ref: buildRef(v, v.transactionId, 'INV'),
+            })) : []),
         ];
 
         if (activeType !== 'ALL') {
@@ -88,7 +101,6 @@ export default function Transactions() {
         return all.sort((a, b) => new Date(b.date) - new Date(a.date));
     }, [incRes, expRes, invRes, isMaster, activeType, search]);
 
-    // Frontend Pagination
     const totalPages = Math.ceil(unifiedLedger.length / PAGE_SIZE) || 1;
     const paginatedLedger = unifiedLedger.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
     const hasNext = page + 1 < totalPages;

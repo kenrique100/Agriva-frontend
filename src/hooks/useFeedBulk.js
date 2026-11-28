@@ -10,7 +10,7 @@ const STAGING_PATHS = {
     formulations: '/feeding/staging/formulations',
     productions:  '/feeding/staging/productions',
     feedings:     '/feeding/staging/feedings',
-    cropCycles:   '/crops/cycles/staging',   // crop cycle staging (single endpoint)
+    cropCycles:   '/crops/cycles/staging',
 };
 
 /** Bulk upload URLs per stream. */

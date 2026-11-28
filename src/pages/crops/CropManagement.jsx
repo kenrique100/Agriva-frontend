@@ -76,23 +76,38 @@ export default function CropManagement() {
         const file = e.target.files?.[0];
         if (!file) return;
 
-        const setUploading = type === 'field' ? setUploadingField
-            : type === 'crop' ? setUploadingCrop
-                : setUploadingCycle;
+        const setUploading =
+            type === 'field' ? setUploadingField
+                : type === 'crop' ? setUploadingCrop
+                    : setUploadingCycle;
         setUploading(true);
 
         const body = new FormData();
         body.append('file', file);
 
+        const bulkPath =
+            type === 'field' ? '/crops/fields/bulk'
+                : type === 'crop' ? '/crops/catalog/bulk'
+                    : '/crops/cycles/bulk';
+
         try {
-            const res = await api.post(`/crops/${type}s/bulk`, body);
+            const res = await api.post(bulkPath, body);
             const { totalRows, created, queued, failed } = res.data;
 
             if (type === 'cycle') {
-                setFlash({ type: 'success', text: `Uploaded ${totalRows} rows — Queued: ${queued}, Failed: ${failed}. Processing in background...` });
-                setTimeout(() => { refetchCycles(); refetchStats(); }, 5000);
+                setFlash({
+                    type: (failed ?? 0) > 0 ? 'error' : 'success',
+                    text: `Uploaded ${totalRows ?? 0} rows — Queued: ${queued ?? 0}, Failed: ${failed ?? 0}. Processing in background…`,
+                });
+                setTimeout(() => {
+                    refetchCycles();
+                    refetchStats();
+                }, 5000);
             } else {
-                setFlash({ type: 'success', text: `Uploaded ${totalRows} rows — Created: ${created}, Failed: ${failed}` });
+                setFlash({
+                    type: (failed ?? 0) > 0 ? 'error' : 'success',
+                    text: `Uploaded ${totalRows ?? 0} rows — Created: ${created ?? 0}, Failed: ${failed ?? 0}.`,
+                });
                 type === 'field' ? await refetchFields() : await refetchCrops();
             }
         } catch (err) {
