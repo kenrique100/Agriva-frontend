@@ -1,14 +1,5 @@
 import { Inbox } from 'lucide-react';
 
-/**
- * Standard "no rows" placeholder. Works inside a <TableCell> or a card.
- *
- * @param {Component} icon         lucide icon (defaults to Inbox)
- * @param {string}    title        short heading
- * @param {string}    description  optional sub-text
- * @param {node}      action       optional CTA (e.g. a <Button>)
- * @param {string}    className    extra classes
- */
 export default function EmptyState({
                                        icon: Icon = Inbox,
                                        title = 'Nothing here yet',

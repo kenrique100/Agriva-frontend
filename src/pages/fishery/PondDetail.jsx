@@ -43,7 +43,6 @@ export default function PondDetail() {
         refetch: refetchStock,
     } = usePondStock(id);
 
-    // Preview of the last 10 feedings for this pond
     const {
         data: feedingsRes, loading: feedingsLoading, error: feedingsError,
     } = useFeedings(0, 10, 'FISHERY', id);
@@ -140,6 +139,14 @@ export default function PondDetail() {
                                 <MapPin className="h-4 w-4" />
                                 {pond.location || 'No location set'}
                             </span>
+
+                            <span className="inline-flex items-center gap-1">
+                                <Waves className="h-4 w-4" />
+                                {pond.pondTypeInfo?.displayName
+                                    || pond.pondType
+                                    || <span className="italic">Pond type not set</span>}
+                            </span>
+
                             {pond.surfaceAreaM2 != null && (
                                 <span className="inline-flex items-center gap-1">
                                     <Layers3 className="h-4 w-4" />
