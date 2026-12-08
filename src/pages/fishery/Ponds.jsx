@@ -1,126 +1,264 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Plus, Fish } from 'lucide-react';
+
 import { useAuth } from '@/context/AuthContext';
 import { useFeatureFlags } from '@/context/FeatureFlagContext';
 import { usePonds } from '@/hooks/usePonds';
+import { useFisherySummary } from '@/hooks/useFisherySummary';
+import { deriveFisheryStatus } from '@/utils/fisheryStatus';
 import api from '@/services/api';
-import { Plus, Filter, Waves } from 'lucide-react';
-import { Button } from "@/components/ui/button";
-import StatCard from '@/components/feeding/StatCard.jsx';
-import EntityCard from '@/components/shared/EntityCard';
+
+import { Button } from '@/components/ui/button';
 import PageHeader from '@/components/shared/PageHeader';
-import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell } from '@/components/shared/DataTable';
 import FeatureNotAvailable from '@/components/shared/FeatureNotAvailable';
+import PaginationControls from '@/components/shared/PaginationControls';
+
+import FisheryStatCards from '@/components/fishery/FisheryStatCards';
+import AttentionBar from '@/components/fishery/AttentionBar';
+import PondFilters from '@/components/fishery/PondFilters';
+import PondCard from '@/components/fishery/PondCard';
+import PondCardSkeleton from '@/components/fishery/PondCardSkeleton';
+
+import CreatePondDialog from './CreatePondDialog';
+import RecordMortalityDialog from './RecordMortalityDialog';
+import RecordGrowthSampleDialog from './RecordGrowthSampleDialog';
+
+const PAGE_SIZE = 12;
+const EMPTY = [];
 
 export default function Ponds() {
     const navigate = useNavigate();
-    const location = useLocation();
     const { user } = useAuth();
     const { isEnabled } = useFeatureFlags();
     const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
 
-    const tabs = [
-        { label: 'Ponds', value: '/fishery/ponds' },
-        { label: 'Stock', value: '/fishery/stock' },
-        { label: 'Mortality', value: '/fishery/mortality' },
-    ];
+    const [searchParams, setSearchParams] = useSearchParams();
+    const filter = searchParams.get('filter') || 'all';
+    const q = searchParams.get('q') || '';
+    const page = Number(searchParams.get('page') || 0);
 
-    const { data: response, loading } = usePonds(isEnabled('fishery') ? 0 : null, 20);
-    const ponds = response?.content || [];
-
-    // N+1 Stock Summary Fetch
-    const [stockByPondId, setStockByPondId] = useState({});
+    // Local echo for the search input, debounced into the URL.
+    const [searchLocal, setSearchLocal] = useState(q);
+    const prevQRef = useRef(q);
+    const searchTimeoutRef = useRef(null);
+    // Ref-guarded sync: only update the local echo when the URL changes
+    // from an external source (back button, Clear filters, etc.).
     useEffect(() => {
-        if (!ponds.length) { setStockByPondId({}); return; }
-        let cancelled = false;
-        Promise.all(
-            ponds.map((p) =>
-                api.get(`/fishery/ponds/${p.id}`)
-                    .then((r) => [p.id, r.data?.stock || null])
-                    .catch(() => [p.id, null])
-            )
-        ).then((entries) => {
-            if (!cancelled) setStockByPondId(Object.fromEntries(entries));
+        if (q !== prevQRef.current) {
+            setSearchLocal(q);
+            prevQRef.current = q;
+        }
+    }, [q]);
+    useEffect(() => () => clearTimeout(searchTimeoutRef.current), []);
+
+    const { data: response, loading, refetch } = usePonds({
+        page: isEnabled('fishery') ? page : null,
+        size: PAGE_SIZE,
+        includeStock: true,
+        search: q,
+    });
+
+    const { data: summary } = useFisherySummary();
+
+    const [showCreate, setShowCreate] = useState(false);
+    const [activeDialog, setActiveDialog] = useState(null); // 'mortality' | 'sample'
+    const [activePond, setActivePond] = useState(null);
+
+    const ponds = response?.content ?? EMPTY;
+    const hasNext = response?.hasNext ?? false;
+    const hasPrev = response?.hasPrev ?? false;
+
+    // Client-side status filter (server already applied q + page)
+    const visiblePonds = useMemo(() => {
+        return ponds.filter((p) => {
+            const status = deriveFisheryStatus(p);
+            if (filter === 'attn')     return status === 'withdrawal' || status === 'needsSampling';
+            if (filter === 'active')   return p.active !== false;
+            if (filter === 'inactive') return p.active === false;
+            return true;
         });
-        return () => { cancelled = true; };
-    }, [ponds]);
+    }, [ponds, filter]);
 
-    if (!isEnabled('fishery')) return <FeatureNotAvailable title="Fishery" message="Module disabled." />;
+    if (!isEnabled('fishery')) {
+        return <FeatureNotAvailable title="Fishery" message="Module disabled." />;
+    }
 
-    // Derived stats
-    const totalStock = Object.values(stockByPondId).reduce((sum, s) => sum + (s?.totalQuantity || 0), 0);
+    const updateParams = (patch) => {
+        const next = new URLSearchParams(searchParams);
+        for (const [k, v] of Object.entries(patch)) {
+            if (v == null || v === '') next.delete(k);
+            else next.set(k, String(v));
+        }
+        setSearchParams(next, { replace: true });
+    };
+
+    const handleFilterChange = (nextFilter) => updateParams({ filter: nextFilter, page: 0 });
+    const handleSearchChange = (value) => {
+        setSearchLocal(value);
+        clearTimeout(searchTimeoutRef.current);
+        searchTimeoutRef.current = setTimeout(() => {
+            prevQRef.current = value;
+            updateParams({ q: value, page: 0 });
+        }, 300);
+    };
+    const handleClearFilters = () => {
+        clearTimeout(searchTimeoutRef.current);
+        setSearchLocal('');
+        prevQRef.current = '';
+        updateParams({ filter: 'all', q: '', page: 0 });
+    };
+    const handleAttentionClick = () => updateParams({ filter: 'attn', page: 0 });
+
+    const handleQuickAction = async (action, pond) => {
+        if (action === 'feed') {
+            navigate(`/feeding/feedings?consumerType=FISHERY&consumerId=${pond.id}`);
+            return;
+        }
+        // Fetch stock rows for the dialog (single call, user-initiated).
+        let stockRows = [];
+        try {
+            const { data } = await api.get(`/fishery/ponds/${pond.id}/stock`);
+            stockRows = Array.isArray(data) ? data : (data?.content || []);
+        } catch {
+            // Dialog will show "no live stock" gracefully
+        }
+        setActivePond({ ...pond, stockRows });
+        setActiveDialog(action); // 'mortality' | 'sample'
+    };
+
+    const isFirstRunEmpty = !loading && ponds.length === 0 && !q && filter === 'all';
+    const isFilterEmpty   = !loading && visiblePonds.length === 0 && !isFirstRunEmpty;
 
     return (
         <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
             <PageHeader
                 title="Fishery"
-                subtitle="Ponds, stock, mortality, growth samples and treatments."
+                subtitle={
+                    summary
+                        ? `${summary.activePondCount ?? 0} active ponds · ${summary.totalFish ?? 0} fish`
+                        : 'Ponds, stock, mortality, growth samples and treatments.'
+                }
                 actions={isMaster && (
-                    <Button variant="accent" onClick={() => navigate('/fishery/ponds/new')}>
+                    <Button variant="accent" onClick={() => setShowCreate(true)}>
                         <Plus className="h-4 w-4 mr-2" /> Add pond
                     </Button>
                 )}
-                tabs={tabs}
-                activeTab={location.pathname}
-                onTabChange={(val) => navigate(val)}
             />
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Active ponds" value={ponds.length} trend="Currently managed" />
-                <StatCard title="Fish in stock" value={totalStock.toLocaleString()} trend="Across all ponds" trendUp={true} />
-                <StatCard title="Mortality (30 d)" value="—" trend="Requires mortality data" />
-                <StatCard title="Avg weight" value="—" trend="Requires sample data" />
-            </div>
+            <FisheryStatCards summary={summary} loading={loading && !summary} />
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 space-y-6">
-                    <div>
-                        <div className="flex justify-between items-center mb-4">
-                            <h2 className="text-lg font-bold text-gray-900">Ponds</h2>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {loading ? (
-                                <p className="text-sm text-gray-500 col-span-2">Loading ponds...</p>
-                            ) : ponds.length === 0 ? (
-                                <p className="text-sm text-gray-500 col-span-2">No ponds found.</p>
-                            ) : ponds.slice(0, 4).map(pond => {
-                                const stock = stockByPondId[pond.id];
-                                return (
-                                    <EntityCard
-                                        key={pond.id}
-                                        title={pond.name}
-                                        subtitle={`${pond.surfaceAreaM2 || 0}m² · ${pond.depthM || 0}m deep`}
-                                        badgeText="Active"
-                                        badgeVariant="default"
-                                        fields={[
-                                            { label: "Stock", value: stock?.totalQuantity ? stock.totalQuantity.toLocaleString() : '0' },
-                                            { label: "Species", value: stock?.species?.join(', ') || '—' },
-                                        ]}
-                                        progress={stock?.totalQuantity > 0 ? 100 : 0}
-                                        progressLabel="Stocked"
-                                        progressColor="bg-blue-500"
-                                        onClick={() => navigate(`/fishery/ponds/${pond.id}`)}
-                                    />
-                                );
-                            })}
-                        </div>
-                    </div>
-                </div>
+            <AttentionBar summary={summary} onFilterAttention={handleAttentionClick} />
 
-                <div className="lg:col-span-1 space-y-6">
-                    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-                        <h2 className="text-sm font-bold text-gray-900 mb-4">Pond locations</h2>
-                        <div className="space-y-3">
-                            {ponds.map(p => (
-                                <div key={p.id} className="flex justify-between items-center text-xs border-b border-gray-50 pb-2">
-                                    <span className="font-medium text-gray-700">{p.name}</span>
-                                    <span className="text-gray-500">{p.location || 'No location'}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
+            <PondFilters
+                filter={filter}
+                search={searchLocal}
+                onFilterChange={handleFilterChange}
+                onSearchChange={handleSearchChange}
+            />
+
+            {loading && !response ? (
+                <div
+                    className="grid gap-4"
+                    style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))' }}
+                >
+                    {Array.from({ length: 6 }).map((_, i) => <PondCardSkeleton key={i} />)}
                 </div>
-            </div>
+            ) : isFirstRunEmpty ? (
+                <div className="text-center py-16 border border-dashed rounded-xl bg-muted/30">
+                    <Fish className="h-10 w-10 mx-auto text-muted-foreground opacity-40" />
+                    <h3 className="mt-3 font-semibold text-gray-900">Add your first pond</h3>
+                    <p className="mt-1 text-sm text-muted-foreground max-w-md mx-auto">
+                        Ponds are where fish live. Create one to start tracking stock, feed and health.
+                    </p>
+                    {isMaster && (
+                        <Button variant="accent" className="mt-4" onClick={() => setShowCreate(true)}>
+                            <Plus className="h-4 w-4 mr-2" /> Add pond
+                        </Button>
+                    )}
+                </div>
+            ) : isFilterEmpty ? (
+                <div className="text-center py-16">
+                    <Fish className="h-10 w-10 mx-auto text-muted-foreground opacity-40" />
+                    <p className="mt-3 text-sm text-muted-foreground">No ponds match your filters.</p>
+                    <Button variant="outline" className="mt-4" onClick={handleClearFilters}>
+                        Clear filters
+                    </Button>
+                </div>
+            ) : (
+                <div
+                    className="grid gap-4"
+                    style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))' }}
+                >
+                    {visiblePonds.map((pond) => (
+                        <PondCard
+                            key={pond.id}
+                            pond={pond}
+                            onQuickAction={handleQuickAction}
+                            sparklineData={pond.sampleHistory}
+                        />
+                    ))}
+                </div>
+            )}
+
+            <PaginationControls
+                pageNumber={page + 1}
+                itemCount={visiblePonds.length}
+                hasNext={hasNext}
+                hasPrev={hasPrev}
+                onNext={() => hasNext && updateParams({ page: page + 1 })}
+                onPrev={() => hasPrev && updateParams({ page: Math.max(0, page - 1) })}
+                loading={loading}
+                itemLabel="pond"
+            />
+
+            {/* Mobile floating action button */}
+            {isMaster && (
+                <button
+                    type="button"
+                    onClick={() => setShowCreate(true)}
+                    aria-label="Add pond"
+                    className="fixed bottom-20 right-5 md:hidden h-14 w-14 rounded-full bg-primary-600 text-white shadow-lg flex items-center justify-center hover:bg-primary-700 active:scale-95 transition z-30"
+                >
+                    <Plus className="h-6 w-6" />
+                </button>
+            )}
+
+            {showCreate && (
+                <CreatePondDialog
+                    open={showCreate}
+                    onClose={() => setShowCreate(false)}
+                    onSaved={() => { setShowCreate(false); refetch?.(); }}
+                />
+            )}
+
+            {activeDialog === 'mortality' && activePond && (
+                <RecordMortalityDialog
+                    open
+                    pondId={activePond.id}
+                    pondName={activePond.name}
+                    stockRows={activePond.stockRows || []}
+                    onClose={() => { setActivePond(null); setActiveDialog(null); }}
+                    onSaved={() => {
+                        setActivePond(null); setActiveDialog(null);
+                        refetch?.();
+                    }}
+                />
+            )}
+
+            {activeDialog === 'sample' && activePond && (
+                <RecordGrowthSampleDialog
+                    open
+                    pondId={activePond.id}
+                    pondName={activePond.name}
+                    stockRows={activePond.stockRows || []}
+                    onClose={() => { setActivePond(null); setActiveDialog(null); }}
+                    onSaved={() => {
+                        setActivePond(null); setActiveDialog(null);
+                        refetch?.();
+                    }}
+                />
+            )}
         </div>
     );
 }

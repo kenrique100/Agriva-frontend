@@ -21,8 +21,8 @@ export default function Dashboard() {
     const { data: incomeRes } = useFetch('/incomes?size=100');
     const { data: expenseRes } = useFetch('/expenses?size=100');
     const { data: productivityRes } = useFetch('/dashboard/productivity');
-    const { data: tasksRes } = useFetch('/tasks?size=5'); // Fetch a few tasks for the right sidebar
-    const { data: pondsRes } = useFetch('/fishery/ponds?size=1');
+    const { data: tasksRes } = useFetch('/tasks?size=5');
+    const { data: fisherySummary } = useFetch('/fishery/summary');
     const { data: housesRes } = useFetch('/poultry/houses?size=1');
 
     const workingCurrency = activeInvestment?.currency || user?.preferredCurrency || 'XAF';
@@ -209,7 +209,11 @@ export default function Dashboard() {
                                     </div>
                                     <div>
                                         <p className="text-xs font-semibold text-gray-900">Fish ponds</p>
-                                        <p className="text-[10px] text-blue-600 font-medium">{pondsRes?.totalElements || 0} stocked</p>
+                                        <p className="text-[10px] text-blue-600 font-medium">
+                                            {fisherySummary
+                                                ? `${fisherySummary.activePondCount ?? 0} ponds · ${fisherySummary.totalFish ?? 0} fish`
+                                                : '—'}
+                                        </p>
                                     </div>
                                 </Link>
                                 <Link to="/poultry/houses" className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-50 border border-transparent hover:border-gray-100">

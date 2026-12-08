@@ -8,7 +8,10 @@
     "prebuild": "node scripts/check-import-case.mjs",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "shots": "playwright test --project=shots"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -33,6 +36,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@testing-library/jest-dom": "^6.5.0",
+    "@testing-library/react": "^16.1.0",
+    "@testing-library/user-event": "^14.5.0",
     "@types/node": "^26.6.5",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
@@ -41,6 +47,12 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.6",
     "globals": "^17.12.0",
-    "vite": "^8.3.0"
+    "jsdom": "^25.0.0",
+    "msw": "^2.6.0",
+    "vite": "^8.3.0",
+    "vitest": "^2.1.0"
+  },
+  "msw": {
+    "workerDirectory": ["public"]
   }
 }

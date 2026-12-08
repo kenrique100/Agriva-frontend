@@ -23,7 +23,6 @@ export const formatDateTime = (dateString) => {
     });
 };
 
-// FIXED: Added missing formatDuration
 export const formatDuration = (isoDuration) => {
     if (!isoDuration) return '—';
     const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(isoDuration);
@@ -64,3 +63,21 @@ export const fmtPct = (v) => (v == null ? '—' : `${Number(v).toFixed(1)}%`);
 
 export const DEFAULT_REORDER_KG = 100;
 export const isLowStock = (qtyKg) => (Number(qtyKg) || 0) < DEFAULT_REORDER_KG;
+
+export const formatNumber = (v, opts = {}) => {
+    if (v == null || Number.isNaN(Number(v))) return '—';
+    return Number(v).toLocaleString(undefined, opts);
+};
+
+export const relativeDays = (isoDate) => {
+    if (!isoDate) return '';
+    const then = new Date(`${String(isoDate).slice(0, 10)}T00:00:00`);
+    if (Number.isNaN(then.getTime())) return '';
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diff = Math.round((today - then) / 86_400_000);
+    if (diff < 0) return `in ${Math.abs(diff)} d`;
+    if (diff === 0) return 'today';
+    if (diff === 1) return 'yesterday';
+    return `${diff} d ago`;
+};

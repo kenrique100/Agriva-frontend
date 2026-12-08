@@ -1,37 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import api from '@/services/api';
 import { extractErrorMessage } from '@/utils/formatters';
-import {
-    Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from '@/components/ui/dialog';
+import { todayLocal, isFutureLocal } from '@/utils/dates';
+import { stageForWeight, stageLabel } from '@/utils/fishStages';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { TrendingUp, AlertCircle, AlertTriangle, Info } from 'lucide-react';
 
-const today = () => new Date().toISOString().split('T')[0];
-
-/** Client-side preview of the stage band the backend will derive. */
-function previewStage(avgWeightG) {
-    const w = Number(avgWeightG);
-    if (!Number.isFinite(w) || w <= 0) return null;
-    if (w < 50)  return 'FINGERLING';
-    if (w < 200) return 'JUVENILE';
-    if (w < 500) return 'GROWER';
-    return 'ADULT';
-}
-
-export default function RecordGrowthSampleDialog({
-                                                     open,
-                                                     onClose,
-                                                     onSaved,
-                                                     pondId,
-                                                     pondName,
-                                                     stockRows = [],
-                                                 }) {
+export default function RecordGrowthSampleDialog({ open, onClose, onSaved, pondId, pondName, stockRows = [] }) {
     const [species, setSpecies] = useState('');
     const [averageWeightG, setAverageWeightG] = useState('');
     const [sampleSize, setSampleSize] = useState('');
-    const [sampledAt, setSampledAt] = useState(today());
+    const [sampledAt, setSampledAt] = useState(todayLocal());
     const [error, setError] = useState(null);
     const [submitting, setSubmitting] = useState(false);
 
@@ -40,52 +21,38 @@ export default function RecordGrowthSampleDialog({
         [stockRows]
     );
 
+    const wasOpenRef = useRef(false);
     useEffect(() => {
-        if (open) {
+        if (open && !wasOpenRef.current) {
             setSpecies(availableSpecies[0]?.species || '');
             setAverageWeightG('');
             setSampleSize('');
-            setSampledAt(today());
+            setSampledAt(todayLocal());
             setError(null);
         }
+        wasOpenRef.current = open;
     }, [open, availableSpecies]);
 
-    const stagePreview = previewStage(averageWeightG);
+    const stagePreview = stageForWeight(averageWeightG);
     const currentStage = availableSpecies.find((s) => s.species === species)?.stage || null;
-
-    const validate = () => {
-        if (!species) return 'Species is required.';
-
-        const w = Number(averageWeightG);
-        if (!Number.isFinite(w) || w <= 0) return 'Average weight must be greater than 0.';
-
-        const n = Number(sampleSize);
-        if (!Number.isFinite(n) || n <= 0) return 'Sample size must be greater than 0.';
-        if (!Number.isInteger(n)) return 'Sample size must be a whole number.';
-
-        if (!sampledAt) return 'Date is required.';
-        if (new Date(sampledAt) > new Date()) return 'Date cannot be in the future.';
-        return null;
-    };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (submitting) return;
         setError(null);
-
-        const v = validate();
-        if (v) { setError({ message: v }); return; }
-
-        const payload = {
-            species,
-            averageWeightG: Number(averageWeightG),
-            sampleSize: Number(sampleSize),
-            sampledAt,
-        };
+        if (!species) { setError({ message: 'Species is required.' }); return; }
+        const w = Number(averageWeightG);
+        if (!Number.isFinite(w) || w <= 0) { setError({ message: 'Average weight must be greater than 0.' }); return; }
+        const n = Number(sampleSize);
+        if (!Number.isFinite(n) || n <= 0) { setError({ message: 'Sample size must be greater than 0.' }); return; }
+        if (!Number.isInteger(n)) { setError({ message: 'Sample size must be a whole number.' }); return; }
+        if (isFutureLocal(sampledAt)) { setError({ message: 'Date cannot be in the future.' }); return; }
 
         setSubmitting(true);
         try {
-            const res = await api.post(`/fishery/ponds/${pondId}/samples`, payload);
+            const res = await api.post(`/fishery/ponds/${pondId}/samples`, {
+                species, averageWeightG: w, sampleSize: n, sampledAt,
+            });
             onSaved?.(res.data);
         } catch (err) {
             setError({ message: extractErrorMessage(err, 'Failed to record growth sample.') });
@@ -103,14 +70,11 @@ export default function RecordGrowthSampleDialog({
                         Record Growth Sample — {pondName}
                     </DialogTitle>
                 </DialogHeader>
-
                 {availableSpecies.length === 0 ? (
                     <div className="pt-4 space-y-4">
                         <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 flex items-start gap-2">
                             <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-                            <span>
-                                This pond has no live stock to sample. Add stock first from the Stock tab.
-                            </span>
+                            <span>This pond has no live stock to sample.</span>
                         </div>
                         <DialogFooter>
                             <Button variant="outline" onClick={onClose}>Close</Button>
@@ -124,92 +88,54 @@ export default function RecordGrowthSampleDialog({
                                 <span>{error.message}</span>
                             </div>
                         )}
-
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Species</label>
-                            <select
-                                required
-                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                                value={species}
-                                onChange={(e) => setSpecies(e.target.value)}
-                            >
-                                {availableSpecies.map((s) => (
-                                    <option key={s.id} value={s.species}>
-                                        {s.species}
-                                    </option>
-                                ))}
+                            <select required className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                    value={species} onChange={(e) => setSpecies(e.target.value)}>
+                                {availableSpecies.map((s) => <option key={s.id} value={s.species}>{s.species}</option>)}
                             </select>
                         </div>
-
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <label className="text-sm font-medium">Average Weight (g)</label>
-                                <Input
-                                    type="number"
-                                    step="any"
-                                    min="0.01"
-                                    required
-                                    placeholder="e.g. 250"
-                                    value={averageWeightG}
-                                    onChange={(e) => setAverageWeightG(e.target.value)}
-                                />
+                                <Input type="number" step="any" min="0.01" required
+                                       value={averageWeightG} onChange={(e) => setAverageWeightG(e.target.value)} />
                             </div>
                             <div className="space-y-2">
                                 <label className="text-sm font-medium">Sample Size</label>
-                                <Input
-                                    type="number"
-                                    step="1"
-                                    min="1"
-                                    required
-                                    placeholder="e.g. 50"
-                                    value={sampleSize}
-                                    onChange={(e) => setSampleSize(e.target.value)}
-                                />
+                                <Input type="number" step="1" min="1" required
+                                       value={sampleSize} onChange={(e) => setSampleSize(e.target.value)} />
                             </div>
                         </div>
-
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Sampled On</label>
-                            <Input
-                                type="date"
-                                required
-                                max={today()}
-                                value={sampledAt}
-                                onChange={(e) => setSampledAt(e.target.value)}
-                            />
+                            <Input type="date" required max={todayLocal()}
+                                   value={sampledAt} onChange={(e) => setSampledAt(e.target.value)} />
                         </div>
-
-                        {/* Stage preview */}
                         {stagePreview && (
                             <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm">
                                 <div className="flex items-center justify-between">
                                     <span className="text-emerald-900 font-medium">Stage preview:</span>
                                     <span className="font-mono text-xs font-bold text-emerald-700">
-                                        {stagePreview}
+                                        {stageLabel(stagePreview)}
                                     </span>
                                 </div>
                                 {currentStage && currentStage !== stagePreview && (
                                     <p className="text-[11px] text-emerald-800 mt-1">
-                                        Current stage on this species is <strong>{currentStage}</strong> —
-                                        this sample will shift it to <strong>{stagePreview}</strong>.
+                                        Current stage: <strong>{stageLabel(currentStage)}</strong> — this sample shifts to <strong>{stageLabel(stagePreview)}</strong>.
                                     </p>
                                 )}
                             </div>
                         )}
-
                         <div className="rounded-md border bg-muted/40 p-3 text-[11px] text-muted-foreground flex items-start gap-2">
                             <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                             <span>
-                                Stage bands derived from average weight:
-                                {' '}<strong>FINGERLING</strong> &lt; 50g · <strong>JUVENILE</strong> &lt; 200g
-                                · <strong>GROWER</strong> &lt; 500g · <strong>ADULT</strong> ≥ 500g.
+                                Stage bands: <strong>Fry</strong> &lt; 5 g · <strong>Fingerling</strong> &lt; 50 g ·
+                                <strong> Juvenile</strong> &lt; 200 g · <strong>Grower</strong> &lt; 500 g · <strong>Adult / Finisher</strong> ≥ 500 g.
                             </span>
                         </div>
-
                         <DialogFooter>
-                            <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
-                                Cancel
-                            </Button>
+                            <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>Cancel</Button>
                             <Button type="submit" disabled={submitting || !species}>
                                 {submitting ? 'Recording…' : 'Record Sample'}
                             </Button>

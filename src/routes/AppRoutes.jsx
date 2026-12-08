@@ -32,6 +32,12 @@ import CropCatalog from '../pages/crops/CropCatalog';
 import CropCycleDetails from '../pages/crops/CropCycleDetails';
 import Harvests from '../pages/crops/Harvests';
 
+import StockOverview from '../pages/fishery/StockOverview';
+import MortalityOverview from '../pages/fishery/MortalityOverview';
+import TreatmentsOverview from '../pages/fishery/TreatmentsOverview';
+import HarvestsOverview from '../pages/fishery/HarvestsOverview';
+import NotFound from '../pages/NotFound';
+
 // FEEDING HUB
 import Ingredients from '../pages/feeding/Ingredients';
 import Formulations from '../pages/feeding/Formulations';
@@ -99,6 +105,11 @@ export default function AppRoutes() {
                 { path: '/crops/catalog', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><CropCatalog /></ProtectedRoute> },
                 { path: '/crops/harvests', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Harvests /></ProtectedRoute> },
 
+                { path: '/fishery/stock',      element: <ProtectedRoute allowedRoles={VIEW_ROLES}><StockOverview /></ProtectedRoute> },
+                { path: '/fishery/mortality',  element: <ProtectedRoute allowedRoles={VIEW_ROLES}><MortalityOverview /></ProtectedRoute> },
+                { path: '/fishery/treatments', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><TreatmentsOverview /></ProtectedRoute> },
+                { path: '/fishery/harvests',   element: <ProtectedRoute allowedRoles={VIEW_ROLES}><HarvestsOverview /></ProtectedRoute> },
+
                 // FEED MANAGEMENT — unified tabbed hub
                 {
                     path: '/feeding',
@@ -131,6 +142,6 @@ export default function AppRoutes() {
                 { path: '/admin/farms', element: <ProtectedRoute allowedRoles={['ADMIN']}><AdminFarms /></ProtectedRoute> },
             ],
         },
-        { path: '*', element: <Navigate to="/login" replace /> },
+        { path: '*', element: <NotFound /> },
     ]);
 }

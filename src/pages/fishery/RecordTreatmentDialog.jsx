@@ -9,7 +9,6 @@ import { Input } from '@/components/ui/input';
 import { Stethoscope, AlertCircle } from 'lucide-react';
 
 const today = () => new Date().toISOString().split('T')[0];
-
 const COMMON_UNITS = ['mg/L', 'g/kg', 'ml/L', 'ppm', 'g', 'ml'];
 
 export default function RecordTreatmentDialog({
@@ -46,18 +45,16 @@ export default function RecordTreatmentDialog({
 
         const d = Number(dosage);
         if (!Number.isFinite(d) || d <= 0) return 'Dosage must be greater than 0.';
-
         if (!dosageUnit.trim()) return 'Dosage unit is required.';
         if (dosageUnit.length > 20) return 'Dosage unit must be at most 20 characters.';
 
         if (!administeredAt) return 'Administration date is required.';
-        if (new Date(administeredAt) > new Date()) return 'Administration date cannot be in the future.';
+        if (administeredAt > today()) return 'Administration date cannot be in the future.';
 
         if (withdrawalDays !== '') {
             const w = Number(withdrawalDays);
             if (!Number.isInteger(w) || w < 0) return 'Withdrawal days must be a non-negative whole number.';
         }
-
         return null;
     };
 
@@ -98,7 +95,6 @@ export default function RecordTreatmentDialog({
                         Record Treatment — {pondName}
                     </DialogTitle>
                 </DialogHeader>
-
                 <form onSubmit={handleSubmit} className="space-y-4 pt-4">
                     {error && (
                         <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 flex items-start gap-2">
@@ -106,7 +102,6 @@ export default function RecordTreatmentDialog({
                             <span>{error}</span>
                         </div>
                     )}
-
                     <div className="space-y-2">
                         <label className="text-sm font-medium">Medication Name</label>
                         <Input
@@ -118,7 +113,6 @@ export default function RecordTreatmentDialog({
                             onChange={(e) => setMedicationName(e.target.value)}
                         />
                     </div>
-
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Dosage</label>
@@ -147,7 +141,6 @@ export default function RecordTreatmentDialog({
                             </datalist>
                         </div>
                     </div>
-
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Administered On</label>
@@ -174,7 +167,6 @@ export default function RecordTreatmentDialog({
                             />
                         </div>
                     </div>
-
                     <div className="space-y-2">
                         <label className="text-sm font-medium">
                             Notes <span className="text-muted-foreground font-normal">optional</span>
@@ -188,7 +180,6 @@ export default function RecordTreatmentDialog({
                             onChange={(e) => setNotes(e.target.value)}
                         />
                     </div>
-
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
                             Cancel
