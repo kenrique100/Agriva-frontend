@@ -3,54 +3,78 @@ import { Download, FileSpreadsheet, Map, Sprout, Calendar, Package, FlaskConical
 import { Button } from "@/components/ui/button";
 import { useFeatureFlags } from '@/context/FeatureFlagContext';
 
-/* ---------------- Financial templates ---------------- */
-const INCOME_HEADERS = ["reason", "quantity", "amountReceived", "expectedAmount", "category", "incomeDate", "currency"];
-const INCOME_SAMPLE = [["Maize Sales - Batch 1", 1, 15000, 15000, "CROP_SALES", "2024-01-15", "XAF"]];
+const INCOME_HEADERS = [
+    // Required
+    "reason", "quantity", "amountReceived", "expectedAmount",
+    "category", "incomeDate", "currency", "unitPrice",
+    "quantityUnit", "quantityWeightKg", "customerName",
+    "sourceType", "sourceId", "pondId", "transactionId", "receipt",
+];
+const INCOME_SAMPLE = [
+    // reason, quantity, amountReceived, expectedAmount, category, incomeDate, currency, unitPrice, quantityUnit, quantityWeightKg, customerName, sourceType, sourceId, pondId, transactionId, receipt
+    ["Maize Sales - Batch 1",    500, 300000, 300000, "CROP_SALES", "2024-01-15", "XAF", 600,  "KG", 500, "Njangi Coop",       "", "", "", "", ""],
+    ["Tilapia Sale - Pond A",    120, 180000, 200000, "FISH_SALES", "2024-01-18", "XAF", 1500, "KG", 120, "Fresh Fish Market", "", "", "", "", ""],
+];
+
 const EXPENSE_HEADERS = ["reason", "qtyPurchased", "amountPaid", "expectedAmount", "category", "expenseDate", "currency"];
-const EXPENSE_SAMPLE = [["Hybrid Maize Seeds", 10, 2500, 2500, "SEEDS", "2024-01-20", "XAF"]];
+const EXPENSE_SAMPLE = [
+    ["Hybrid Maize Seeds", 10, 2500, 2500, "SEEDS", "2024-01-20", "XAF"],
+    ["Fish Feed - Starter", 25, 1200, 1250, "FEED", "2024-01-22", "XAF"],
+];
 
 /* ---------------- Personnel templates ---------------- */
 const TASK_HEADERS = ["personnel_email", "title", "description", "deadline", "expected_hours"];
-const TASK_SAMPLE = [["john@farm.com", "Harvest Plot A", "Bring harvester", "2026-12-31", 8]];
+const TASK_SAMPLE = [
+    ["john@farm.com", "Harvest Plot A", "Bring harvester", "2026-12-31", 8],
+    ["mary@farm.com", "Feed Pond B",    "Morning ration",  "2026-12-28", 3],
+];
 const SALARY_HEADERS = ["personnel_email", "amount", "payment_date"];
-const SALARY_SAMPLE = [["john@farm.com", 50000, "2026-10-21"]];
+const SALARY_SAMPLE = [
+    ["john@farm.com", 50000, "2026-10-21"],
+    ["mary@farm.com", 45000, "2026-10-21"],
+];
 
 /* ---------------- Crop Management templates ---------------- */
 const FIELD_HEADERS = ["name", "size_hectares", "soil_type"];
-const FIELD_SAMPLE = [["North Plot", 2.5, "Loamy"]];
+const FIELD_SAMPLE = [
+    ["North Plot", 2.5, "Loamy"],
+    ["South Plot", 1.8, "Clay"],
+];
 const CROP_HEADERS = ["name", "variety", "expected_days_to_harvest"];
-const CROP_SAMPLE = [["Maize", "Hybrid 123", 90]];
+const CROP_SAMPLE = [
+    ["Maize", "Hybrid 123", 90],
+    ["Cassava", "TME 419", 300],
+];
 const CYCLE_HEADERS = ["field_name", "crop_name", "variety", "planting_date", "notes"];
-const CYCLE_SAMPLE = [["North Plot", "Maize", "Hybrid 123", "2026-11-01", "Spring planting"]];
+const CYCLE_SAMPLE = [
+    ["North Plot", "Maize",   "Hybrid 123", "2026-11-01", "Spring planting"],
+    ["South Plot", "Cassava", "TME 419",    "2026-11-05", "Rainy season"],
+];
 
 /* ---------------- Feed Management templates ---------------- */
 const FEED_INGREDIENT_HEADERS = ["name", "unit", "quantity", "cost_per_unit", "currency", "supplier", "density_kg_per_l", "crude_protein_pct"];
 const FEED_INGREDIENT_SAMPLE = [
-    ["Soya beans",          "KG", 100000, 600,  "XAF", "Local supplier", 2],
-    ["Groundnuts",          "KG", 100000, 250,  "XAF", "Local supplier", 0.4],
-    ["Blood Meal",          "KG", 100000, 180,  "XAF", "Local supplier", 1],
-    ["Fish Meal",           "KG", 100000, 125,  "XAF", "Local supplier", 2],
-    ["Maize",               "KG", 100000, 500,  "XAF", "Local supplier", 4],
-    ["Cassava",             "KG", 100000, 100,  "XAF", "Local supplier", 1],
-    ["Diphosphate Calcium", "KG", 100000, 50,   "XAF", "Local supplier", 2],
-    ["Bone Meal",           "KG", 100000, 200,  "XAF", "Local supplier", 1],
-    ["Marine Shell Flour",  "KG", 100000, 200,  "XAF", "Local supplier", 1],
-    ["Salt",                "KG", 1000,   85,   "XAF", "Local supplier", 1],
-    ["Vitamin C",           "KG", 1000,   50,   "XAF", "Local supplier", 1],
-    ["Premix",              "KG", 1000,   250,  "XAF", "Local supplier", 1],
-    ["Palm Oil",            "L",  50,     1500, "XAF", "Local supplier", 0.9],
-    ["Anti-toxin",          "KG", 100000, 400,  "XAF", "Local supplier", 1],
-    ["Wheat Bran",          "KG", 100000, 289,  "XAF", "Local supplier", 0.8],
+    ["Soya beans", "KG", 100000, 600, "XAF", "Local supplier", 2],
+    ["Maize",      "KG", 100000, 500, "XAF", "Local supplier", 4],
 ];
 
 const FEED_FORMULATION_HEADERS = ["name", "target_species", "mode", "target_quantity_kg", "ingredient_name", "quantity_kg", "target_cp_value"];
-const FEED_FORMULATION_SAMPLE = [["Tilapia Starter", "TILAPIA", "CUSTOM", 100, "Maize", 70, ""]];
+const FEED_FORMULATION_SAMPLE = [
+    ["Tilapia Starter", "TILAPIA", "CUSTOM", 100, "Maize", 70, ""],
+    ["Catfish Grower",  "CATFISH", "CUSTOM", 200, "Fish Meal", 40, ""],
+];
 
 const FEED_PRODUCTION_HEADERS = ["formulation_name", "produced_kg", "production_date", "notes"];
-const FEED_PRODUCTION_SAMPLE = [["Tilapia Starter", 100, "2026-11-10", "Morning batch"]];
+const FEED_PRODUCTION_SAMPLE = [
+    ["Tilapia Starter", 100, "2026-11-10", "Morning batch"],
+    ["Catfish Grower",  200, "2026-11-12", "Afternoon batch"],
+];
 
 const FEED_FEEDING_HEADERS = ["consumer_type", "consumer_name", "quantity_kg", "fed_at", "notes"];
-const FEED_FEEDING_SAMPLE = [["FISHERY", "Pond 1", 25, "2026-11-10", "Morning ration"]];
+const FEED_FEEDING_SAMPLE = [
+    ["FISHERY", "Pond 1", 25, "2026-11-10", "Morning ration"],
+    ["FISHERY", "Pond 2", 18, "2026-11-11", "Evening ration"],
+];
 
 /* ---------------- helper ---------------- */
 const downloadExcel = (headers, data, filename, sheetName) => {

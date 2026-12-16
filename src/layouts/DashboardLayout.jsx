@@ -2,11 +2,12 @@ import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagContext';
+import { useCapability } from '@/hooks/useCapability';
 import {
     LayoutDashboard, ArrowRightLeft, TrendingUp, TrendingDown, Briefcase,
     Sprout, Fish, Egg, Utensils, Users, ClipboardList, Wallet, UserCog,
     Search, ChevronDown, HelpCircle, LogOut, Menu, X, Home, MoreHorizontal,
-    Settings as SettingsIcon, FileSpreadsheet
+    Settings as SettingsIcon, FileSpreadsheet, Wrench,
 } from 'lucide-react';
 import agrivaEmblem from '../assets/agriva_emblem.png';
 
@@ -31,9 +32,9 @@ const SIDEBAR_LINKS = [
         items: [
             { name: 'Crops', path: '/crops/cycles', icon: Sprout },
             { name: 'Fishery', path: '/fishery/ponds', icon: Fish, flag: 'fishery' },
+            { name: 'Equipment', path: '/fishery/equipment', icon: Wrench, flag: 'fishery', capabilityKey: 'equipment' },
             { name: 'Poultry', path: '/poultry/houses', icon: Egg, flag: 'poultry' },
             { name: 'Feeding', path: '/feeding/ingredients', icon: Utensils, flag: 'feeding' },
-            // ADDED: Templates link
             { name: 'Templates', path: '/farm/templates', icon: FileSpreadsheet, roles: ['MASTER', 'ADMIN'] },
         ]
     },
@@ -63,6 +64,9 @@ export default function DashboardLayout() {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
 
+    // One cached capability probe for the sidebar; hidden only when backend says false.
+    const equipmentCap = useCapability('/fishery/equipment?page=0&size=1');
+
     useEffect(() => {
         setIsMobileMenuOpen(false);
     }, [location.pathname]);
@@ -74,43 +78,46 @@ export default function DashboardLayout() {
         navigate('/login');
     };
 
+    const canSeeItem = (item) => {
+        if (item.roles && !item.roles.includes(user?.role)) return false;
+        if (item.flag && !isEnabled(item.flag)) return false;
+        if (item.capabilityKey === 'equipment' && equipmentCap.supported === false) return false;
+        return true;
+    };
+
+    const visibleSidebarLinks = SIDEBAR_LINKS
+        .map((group) => ({ ...group, items: group.items.filter(canSeeItem) }))
+        .filter((group) => group.items.length > 0);
+
+    const visibleFlatItems = visibleSidebarLinks.flatMap((g) => g.items);
+
     const renderSidebarLinks = () => {
-        return SIDEBAR_LINKS.map((group) => {
-            const visibleItems = group.items.filter(item => {
-                if (item.roles && !item.roles.includes(user?.role)) return false;
-                if (item.flag && !isEnabled(item.flag)) return false;
-                return true;
-            });
-
-            if (visibleItems.length === 0) return null;
-
-            return (
-                <div key={group.section} className="mb-6">
-                    <p className="px-4 text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">
-                        {group.section}
-                    </p>
-                    <div className="space-y-1">
-                        {visibleItems.map((item) => {
-                            const active = isActive(item.path);
-                            return (
-                                <Link
-                                    key={item.name}
-                                    to={item.path}
-                                    className={`flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                                        active
-                                            ? 'bg-white text-[#0B4E2E]'
-                                            : 'text-white/70 hover:bg-white/10 hover:text-white'
-                                    }`}
-                                >
-                                    <item.icon className="h-5 w-5 shrink-0" />
-                                    {item.name}
-                                </Link>
-                            );
-                        })}
-                    </div>
+        return visibleSidebarLinks.map((group) => (
+            <div key={group.section} className="mb-6">
+                <p className="px-4 text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">
+                    {group.section}
+                </p>
+                <div className="space-y-1">
+                    {group.items.map((item) => {
+                        const active = isActive(item.path);
+                        return (
+                            <Link
+                                key={item.name}
+                                to={item.path}
+                                className={`flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                                    active
+                                        ? 'bg-white text-[#0B4E2E]'
+                                        : 'text-white/70 hover:bg-white/10 hover:text-white'
+                                }`}
+                            >
+                                <item.icon className="h-5 w-5 shrink-0" />
+                                {item.name}
+                            </Link>
+                        );
+                    })}
                 </div>
-            );
-        });
+            </div>
+        ));
     };
 
     const renderBottomNav = () => {
@@ -172,14 +179,19 @@ export default function DashboardLayout() {
                     <img src={agrivaEmblem} alt="Agriva" className="h-10 w-10 object-contain bg-white rounded-full p-1.5" />
                 </Link>
                 <nav className="flex-1 flex flex-col gap-2 w-full px-2">
-                    {SIDEBAR_LINKS.flatMap(g => g.items).filter(item => {
-                        if (item.roles && !item.roles.includes(user?.role)) return false;
-                        if (item.flag && !isEnabled(item.flag)) return false;
-                        return true;
-                    }).map((item) => {
+                    {visibleFlatItems.map((item) => {
                         const active = isActive(item.path);
                         return (
-                            <Link key={item.name} to={item.path} title={item.name} className={`flex items-center justify-center w-12 h-12 mx-auto rounded-xl transition-colors ${active ? 'bg-white text-[#0B4E2E]' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}>
+                            <Link
+                                key={item.name}
+                                to={item.path}
+                                title={item.name}
+                                className={`flex items-center justify-center w-12 h-12 mx-auto rounded-xl transition-colors ${
+                                    active
+                                        ? 'bg-white text-[#0B4E2E]'
+                                        : 'text-white/70 hover:bg-white/10 hover:text-white'
+                                }`}
+                            >
                                 <item.icon className="h-6 w-6" />
                             </Link>
                         );
@@ -229,14 +241,10 @@ export default function DashboardLayout() {
                 {isMobileMenuOpen && (
                     <div className="md:hidden absolute top-16 left-0 right-0 bg-white border-b border-gray-200 shadow-lg z-20 max-h-[calc(100vh-8rem)] overflow-y-auto">
                         <div className="p-4 space-y-4">
-                            {SIDEBAR_LINKS.map(group => (
+                            {visibleSidebarLinks.map(group => (
                                 <div key={group.section}>
                                     <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">{group.section}</p>
-                                    {group.items.filter(item => {
-                                        if (item.roles && !item.roles.includes(user?.role)) return false;
-                                        if (item.flag && !isEnabled(item.flag)) return false;
-                                        return true;
-                                    }).map(item => (
+                                    {group.items.map(item => (
                                         <Link key={item.name} to={item.path} className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg">
                                             <item.icon className="h-5 w-5 text-gray-400" /> {item.name}
                                         </Link>

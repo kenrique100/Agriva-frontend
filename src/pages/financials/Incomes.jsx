@@ -39,6 +39,10 @@ const CHART_COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6'];
 
 const initialFormState = {
     reason: '', quantity: 1, amountReceived: '', expectedAmount: '',
+    unitPrice: '', quantityUnit: '', quantityWeightKg: '', customerName: '',
+    // Source-tracking fields — preserved across edits, not shown in UI.
+    // Populated only by linked incomes (harvest events, etc.).
+    sourceType: '', sourceId: '', pondId: '',
     receipt: '', category: 'MISCELLANEOUS', incomeDate: '', currency: 'XAF',
 };
 
@@ -46,18 +50,40 @@ const buildPayload = (formData, transactionId) => {
     const quantity = Number(formData.quantity);
     const amountReceived = Number(formData.amountReceived);
     const expectedAmount = Number(formData.expectedAmount);
+    const unitPrice = formData.unitPrice === '' || formData.unitPrice == null ? null : Number(formData.unitPrice);
+    const quantityWeightKg = formData.quantityWeightKg === '' || formData.quantityWeightKg == null ? null : Number(formData.quantityWeightKg);
 
     if (!Number.isFinite(quantity) || quantity < 1) throw new Error('Quantity must be at least 1.');
     if (!Number.isFinite(amountReceived) || amountReceived <= 0) throw new Error('Amount received must be greater than 0.');
     if (!Number.isFinite(expectedAmount) || expectedAmount <= 0) throw new Error('Expected amount must be greater than 0.');
     if (!formData.reason.trim()) throw new Error('Reason is required.');
     if (!formData.incomeDate) throw new Error('Date is required.');
+    if (unitPrice != null && (!Number.isFinite(unitPrice) || unitPrice < 0)) throw new Error('Unit price must be a valid non-negative number.');
+    if (quantityWeightKg != null && (!Number.isFinite(quantityWeightKg) || quantityWeightKg < 0)) throw new Error('Total weight must be a valid non-negative number.');
+
+    const sourceType = formData.sourceType?.trim() || null;
+    const sourceId = formData.sourceId?.trim() || null;
+    if (Boolean(sourceType) !== Boolean(sourceId)) {
+        throw new Error('Source type and source ID must be provided together.');
+    }
 
     return {
-        reason: formData.reason.trim(), quantity, amountReceived, expectedAmount,
+        reason: formData.reason.trim(),
+        quantity,
+        amountReceived,
+        expectedAmount,
+        unitPrice,
+        quantityUnit: formData.quantityUnit?.trim() || null,
+        quantityWeightKg,
+        customerName: formData.customerName?.trim() || null,
         receipt: formData.receipt ? formData.receipt : null,
-        category: formData.category, incomeDate: formData.incomeDate,
-        currency: formData.currency, transactionId: transactionId ?? null,
+        category: formData.category,
+        incomeDate: formData.incomeDate,
+        currency: formData.currency,
+        transactionId: transactionId ?? null,
+        sourceType,
+        sourceId,
+        pondId: formData.pondId?.trim() || null,
     };
 };
 
@@ -119,7 +145,7 @@ export default function Incomes() {
     const openCreateModal = () => {
         setEditingId(null);
         setEditingTransactionId(null);
-        setFormData(initialFormState);
+        setFormData({ ...initialFormState });
         setReceiptFile(null);
         setShowModal(true);
     };
@@ -128,14 +154,23 @@ export default function Incomes() {
         setEditingId(income.id);
         setEditingTransactionId(income.transactionId ?? null);
         setFormData({
+            ...initialFormState,
             reason: income.reason,
             quantity: income.quantity,
             amountReceived: income.amountReceived,
             expectedAmount: income.expectedAmount,
+            unitPrice: income.unitPrice ?? '',
+            quantityUnit: income.quantityUnit ?? '',
+            quantityWeightKg: income.quantityWeightKg ?? '',
+            customerName: income.customerName ?? '',
             receipt: income.receipt || '',
             category: income.category,
             incomeDate: income.incomeDate,
             currency: income.currency || 'XAF',
+            // Preserve source link across edits
+            sourceType: income.sourceType ?? '',
+            sourceId: income.sourceId ?? '',
+            pondId: income.pondId ?? '',
         });
         setReceiptFile(null);
         setShowModal(true);
@@ -189,7 +224,7 @@ export default function Incomes() {
                 scheduleRefetchPolling();
             }
             setShowModal(false);
-            setFormData(initialFormState);
+            setFormData({ ...initialFormState });
             setReceiptFile(null);
             setEditingId(null);
             setEditingTransactionId(null);
@@ -555,6 +590,30 @@ export default function Incomes() {
                                 <p className="text-muted-foreground text-xs uppercase font-semibold">Qty</p>
                                 <p className="font-medium">{showDetails.quantity}</p>
                             </div>
+                            {showDetails.unitPrice != null && (
+                                <div>
+                                    <p className="text-muted-foreground text-xs uppercase font-semibold">Unit Price</p>
+                                    <p className="font-medium">{formatCurrency(showDetails.unitPrice, showDetails.currency)}</p>
+                                </div>
+                            )}
+                            {showDetails.quantityUnit && (
+                                <div>
+                                    <p className="text-muted-foreground text-xs uppercase font-semibold">Unit</p>
+                                    <p className="font-medium">{showDetails.quantityUnit}</p>
+                                </div>
+                            )}
+                            {showDetails.customerName && (
+                                <div className="col-span-2">
+                                    <p className="text-muted-foreground text-xs uppercase font-semibold">Customer</p>
+                                    <p className="font-medium">{showDetails.customerName}</p>
+                                </div>
+                            )}
+                            {showDetails.pondName && (
+                                <div className="col-span-2">
+                                    <p className="text-muted-foreground text-xs uppercase font-semibold">Pond</p>
+                                    <p className="font-medium">{showDetails.pondName}</p>
+                                </div>
+                            )}
                             <div className="col-span-2">
                                 <p className="text-muted-foreground text-xs uppercase font-semibold">Receipt</p>
                                 {showDetails.receipt ? (
@@ -615,6 +674,52 @@ export default function Incomes() {
                                 <Input type="number" step="0.01" min="0.01" required value={formData.expectedAmount} onChange={e => setFormData({ ...formData, expectedAmount: e.target.value })} />
                             </div>
                         </div>
+
+                        {/* Sale details (optional) — matches bulk upload template fields */}
+                        <div className="border-t pt-4 space-y-4">
+                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Sale details (optional)</p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Unit price</label>
+                                    <Input
+                                        type="number" step="0.01" min="0" inputMode="decimal"
+                                        value={formData.unitPrice}
+                                        onChange={e => setFormData({ ...formData, unitPrice: e.target.value })}
+                                        placeholder="e.g. 600"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Customer name</label>
+                                    <Input
+                                        type="text" maxLength={120}
+                                        value={formData.customerName}
+                                        onChange={e => setFormData({ ...formData, customerName: e.target.value })}
+                                        placeholder="e.g. Local buyer"
+                                    />
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Quantity unit</label>
+                                    <Input
+                                        type="text" maxLength={30}
+                                        value={formData.quantityUnit}
+                                        onChange={e => setFormData({ ...formData, quantityUnit: e.target.value })}
+                                        placeholder="e.g. KG, L, pieces"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Total weight (kg)</label>
+                                    <Input
+                                        type="number" step="0.01" min="0" inputMode="decimal"
+                                        value={formData.quantityWeightKg}
+                                        onChange={e => setFormData({ ...formData, quantityWeightKg: e.target.value })}
+                                        placeholder="e.g. 25"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Receipt (max 10 MB)</label>
                             <Input type="file" ref={fileInputRef} accept={ALLOWED_TYPES} onChange={handleFileChange} disabled={submitting} className="cursor-pointer" />

@@ -1,11 +1,16 @@
-import { Utensils, Activity, TrendingUp, Stethoscope, Package, ArrowRightLeft, SlidersHorizontal } from 'lucide-react';
+import {
+    Utensils, Activity, TrendingUp, Stethoscope, Package,
+    ArrowRightLeft, SlidersHorizontal, Droplet, FlaskConical,
+} from 'lucide-react';
 
 const ACTIONS = [
-    { key: 'feed',       label: 'Feed',       Icon: Utensils },
-    { key: 'mortality',  label: 'Mortality',  Icon: Activity },
-    { key: 'sample',     label: 'Sample',     Icon: TrendingUp },
-    { key: 'treatment',  label: 'Treatment',  Icon: Stethoscope },
-    { key: 'harvest',    label: 'Harvest',    Icon: Package, writeOnly: true },
+    { key: 'feed',            label: 'Feed',            Icon: Utensils },
+    { key: 'mortality',       label: 'Mortality',       Icon: Activity },
+    { key: 'sample',          label: 'Sample',          Icon: TrendingUp },
+    { key: 'treatment',       label: 'Treatment',       Icon: Stethoscope },
+    { key: 'water-reading',   label: 'Water reading',   Icon: Droplet,      waterOnly: true },
+    { key: 'water-treatment', label: 'Water treatment', Icon: FlaskConical, waterOnly: true },
+    { key: 'harvest',         label: 'Harvest',         Icon: Package,      writeOnly: true },
 ];
 
 const OVERFLOW = [
@@ -19,9 +24,16 @@ export default function QuickActionBar({
                                            onAction,
                                            showTransfer = false,
                                            showAdjust = false,
+                                           showWater = false,
                                        }) {
     if (disabled) return null;
-    const visible = ACTIONS.filter((a) => !a.writeOnly || isMaster);
+
+    const visible = ACTIONS.filter((a) => {
+        if (a.waterOnly && !showWater) return false;
+        if (a.writeOnly && !isMaster) return false;
+        return true;
+    });
+
     const overflow = OVERFLOW.filter((a) => {
         if (a.key === 'transfer' && !showTransfer) return false;
         if (a.key === 'adjust' && !showAdjust) return false;

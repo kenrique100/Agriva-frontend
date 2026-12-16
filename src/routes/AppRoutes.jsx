@@ -36,6 +36,7 @@ import StockOverview from '../pages/fishery/StockOverview';
 import MortalityOverview from '../pages/fishery/MortalityOverview';
 import TreatmentsOverview from '../pages/fishery/TreatmentsOverview';
 import HarvestsOverview from '../pages/fishery/HarvestsOverview';
+import Equipment from '../pages/fishery/Equipment';
 import NotFound from '../pages/NotFound';
 
 // FEEDING HUB
@@ -130,6 +131,10 @@ export default function AppRoutes() {
                 { path: '/fishery', element: <Navigate to="/fishery/ponds" replace /> },
                 { path: '/fishery/ponds', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Ponds /></ProtectedRoute> },
                 { path: '/fishery/ponds/:id', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><PondDetail /></ProtectedRoute> },
+                { path: '/fishery', element: <Navigate to="/fishery/ponds" replace /> },
+                { path: '/fishery/ponds', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Ponds /></ProtectedRoute> },
+                { path: '/fishery/ponds/:id', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><PondDetail /></ProtectedRoute> },
+                { path: '/fishery/equipment', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Equipment /></ProtectedRoute> },
 
                 { path: '/poultry', element: <Navigate to="/poultry/houses" replace /> },
                 { path: '/poultry/houses', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><PoultryHouses /></ProtectedRoute> },

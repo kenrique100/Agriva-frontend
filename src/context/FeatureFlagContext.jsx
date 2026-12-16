@@ -15,6 +15,7 @@ const DEFAULT_FLAGS = {
         treatments: true,
         mortality: true,
         growthSamples: true,
+        water: true,
     },
     poultry: {
         enabled: true,
