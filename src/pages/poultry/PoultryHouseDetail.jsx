@@ -45,7 +45,6 @@ export default function PoultryHouseDetail() {
         refetch: refetchBatches,
     } = useHouseBatches(id);
 
-    // Preview of the last 10 feedings for this house
     const {
         data: feedingsRes, loading: feedingsLoading, error: feedingsError,
     } = useFeedings(0, 10, 'POULTRY', id);
@@ -247,13 +246,13 @@ export default function PoultryHouseDetail() {
                         <TabsList className="w-full justify-start bg-transparent p-0 h-auto gap-6">
                             <TabsTrigger
                                 value="batches"
-                                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent px-2 pb-3 pt-2 text-sm font-medium"
+                                className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent px-2 pb-3 pt-2 text-sm font-medium"
                             >
                                 <Egg className="h-4 w-4 mr-2" /> Batches ({allBatches.length})
                             </TabsTrigger>
                             <TabsTrigger
                                 value="feedings"
-                                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent px-2 pb-3 pt-2 text-sm font-medium"
+                                className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent px-2 pb-3 pt-2 text-sm font-medium"
                             >
                                 <Utensils className="h-4 w-4 mr-2" /> Feedings
                             </TabsTrigger>
@@ -356,7 +355,6 @@ export default function PoultryHouseDetail() {
                         </div>
                     </TabsContent>
 
-                    {/* Feedings — real data from M8 */}
                     <TabsContent value="feedings" className="m-0 p-6">
                         <div className="flex justify-end mb-4">
                             <Link to={`/feeding/feedings?consumerType=POULTRY&consumerId=${id}`}>

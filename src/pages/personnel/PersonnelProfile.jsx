@@ -86,8 +86,15 @@ export default function PersonnelProfile({ self = false }) {
         setDeletingAccount(true);
         setAccountError('');
         try {
-            await api.delete('/users/me', { params: { confirmation: 'DELETE_MY_ACCOUNT' } });
-            await logout();
+            // Backend AuthController.deleteMyAccount reads a @RequestBody
+            // DeleteAccountRequest with a `confirmation` field. Sending it as a
+            // query string (params) would 400 — must go in `data`.
+            await api.delete('/users/me', {
+                data: { confirmation: 'DELETE_MY_ACCOUNT' },
+            });
+            // Backend has already revoked every token for this user. Skip the
+            // extra POST /users/logout (which would 401) and go straight to login.
+            await logout({ skipServer: true });
             navigate('/login', { replace: true });
         } catch (err) {
             setAccountError(extractErrorMessage(err, 'Failed to delete account'));
@@ -109,7 +116,6 @@ export default function PersonnelProfile({ self = false }) {
                     <div className="flex flex-col sm:flex-row items-start gap-6">
                         <div className="relative group shrink-0">
                             <div className="h-24 w-24 rounded-full bg-gradient-to-br from-primary-100 to-primary-200 dark:from-primary-900 dark:to-primary-800 flex items-center justify-center overflow-hidden ring-4 ring-white dark:ring-gray-950 shadow-sm">
-                                {/* ProtectedImage fetches with the JWT and uses a blob: URL */}
                                 <ProtectedImage
                                     src={personnel.profilePictureUrl}
                                     alt={personnel.name}
@@ -208,13 +214,13 @@ export default function PersonnelProfile({ self = false }) {
                 <Tabs defaultValue="tasks">
                     <div className="px-6 pt-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/20">
                         <TabsList className="w-full justify-start bg-transparent p-0 h-auto gap-6">
-                            <TabsTrigger value="tasks" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 pb-3 pt-2 text-sm font-medium">
+                            <TabsTrigger value="tasks" className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent data-active:shadow-none px-2 pb-3 pt-2 text-sm font-medium">
                                 <ClipboardList className="h-4 w-4 mr-2" /> Tasks ({tasks?.length || 0})
                             </TabsTrigger>
-                            <TabsTrigger value="salaries" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 pb-3 pt-2 text-sm font-medium">
+                            <TabsTrigger value="salaries" className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent data-active:shadow-none px-2 pb-3 pt-2 text-sm font-medium">
                                 <Wallet className="h-4 w-4 mr-2" /> Salaries ({salaryPayments?.length || 0})
                             </TabsTrigger>
-                            <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 pb-3 pt-2 text-sm font-medium">
+                            <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent data-active:shadow-none px-2 pb-3 pt-2 text-sm font-medium">
                                 <Clock className="h-4 w-4 mr-2" /> Status History
                             </TabsTrigger>
                         </TabsList>

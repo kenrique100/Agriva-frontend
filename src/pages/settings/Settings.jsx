@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
 import { extractErrorMessage } from '@/utils/formatters';
@@ -9,13 +10,18 @@ import { CURRENCIES } from '@/utils/currencies';
 import { CheckCircle2, AlertCircle, Download, FileSpreadsheet, User, Shield, Database } from 'lucide-react';
 
 const TABS = [
-    { id: 'profile', name: 'Profile', icon: User, desc: 'Manage your personal information and preferences.' },
-    { id: 'security', name: 'Security', icon: Shield, desc: 'Update your password and secure your account.' },
-    { id: 'export', name: 'Data Export', icon: Database, desc: 'Download your farm data for external use.' },
+    { id: 'profile',  name: 'Profile',     icon: User,     desc: 'Manage your personal information and preferences.' },
+    { id: 'security', name: 'Security',    icon: Shield,   desc: 'Update your password and secure your account.' },
+    { id: 'export',   name: 'Data Export', icon: Database, desc: 'Download your farm data for external use.', masterOnly: true },
 ];
 
 export default function Settings() {
-    const { user, refreshUser } = useAuth();
+    const { user, updateLocalUser, logout } = useAuth();
+    const navigate = useNavigate();
+
+    const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
+    const visibleTabs = TABS.filter((t) => !t.masterOnly || isMaster);
+
     const [activeTab, setActiveTab] = useState('profile');
     const [profile, setProfile] = useState({
         email: user?.email || '',
@@ -33,10 +39,19 @@ export default function Settings() {
     };
 
     const saveProfile = async () => {
+        if (busy) return;
         setBusy(true);
         try {
-            await api.put('/users/me', profile);
-            await refreshUser();
+            const res = await api.put('/users/me', profile);
+            // PUT /users/me returns the full UserResponse with the updated fields.
+            // Update local state directly — GET /users/me (used by refreshUser)
+            // does not return preferredCurrency so it would otherwise stay stale.
+            const updated = res.data || {};
+            updateLocalUser({
+                email: updated.email ?? profile.email,
+                username: updated.username ?? profile.username,
+                preferredCurrency: updated.preferredCurrency ?? profile.preferredCurrency,
+            });
             showMsg('success', 'Profile updated successfully.');
         } catch (e) {
             showMsg('error', extractErrorMessage(e, 'Failed to save profile'));
@@ -44,17 +59,34 @@ export default function Settings() {
     };
 
     const changePassword = async () => {
+        if (busy) return;
+        if (!pwd.currentPassword) { showMsg('error', 'Current password is required.'); return; }
+        if (!pwd.newPassword || pwd.newPassword.length < 12) {
+            showMsg('error', 'New password must be at least 12 characters.');
+            return;
+        }
         setBusy(true);
         try {
             await api.put('/users/change-password', pwd);
             setPwd({ currentPassword: '', newPassword: '' });
-            showMsg('success', 'Password changed. Existing sessions will expire.');
+            showMsg('success', 'Password changed. Please sign in again.');
+
+            // The backend has already revoked every access + refresh token
+            // (AuthServiceImpl.changePassword → blacklistAllForUser + revokeAllForUser).
+            // Any subsequent API call would 401 and bounce the user mid-task.
+            // Log the user out proactively so they land on /login with a clear
+            // message instead of getting kicked out on the next click.
+            setTimeout(async () => {
+                await logout({ skipServer: true });
+                navigate('/login', { replace: true });
+            }, 1200);
         } catch (e) {
             showMsg('error', extractErrorMessage(e, 'Failed to change password'));
         } finally { setBusy(false); }
     };
 
     const handleExportData = async () => {
+        if (exporting) return;
         setExporting(true);
         try {
             const response = await api.get('/dashboard/farm/export', { responseType: 'blob' });
@@ -68,11 +100,13 @@ export default function Settings() {
             window.URL.revokeObjectURL(url);
             showMsg('success', 'Data exported successfully.');
         } catch (e) {
-            showMsg('error', 'Failed to export data.');
+            showMsg('error', extractErrorMessage(e, 'Failed to export data.'));
         } finally {
             setExporting(false);
         }
     };
+
+    const activeTabMeta = visibleTabs.find((t) => t.id === activeTab) || visibleTabs[0];
 
     return (
         <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
@@ -95,7 +129,7 @@ export default function Settings() {
             <div className="flex flex-col md:flex-row gap-8">
                 <aside className="w-full md:w-64 shrink-0">
                     <nav className="space-y-1">
-                        {TABS.map(tab => (
+                        {visibleTabs.map(tab => (
                             <button
                                 key={tab.id}
                                 onClick={() => setActiveTab(tab.id)}
@@ -115,8 +149,8 @@ export default function Settings() {
                 <div className="flex-1">
                     <Card className="shadow-sm border-gray-200">
                         <CardHeader className="border-b border-gray-100 bg-gray-50/50 pb-4">
-                            <CardTitle>{TABS.find(t => t.id === activeTab)?.name}</CardTitle>
-                            <CardDescription>{TABS.find(t => t.id === activeTab)?.desc}</CardDescription>
+                            <CardTitle>{activeTabMeta?.name}</CardTitle>
+                            <CardDescription>{activeTabMeta?.desc}</CardDescription>
                         </CardHeader>
                         <CardContent className="pt-6">
                             {activeTab === 'profile' && (
@@ -157,6 +191,10 @@ export default function Settings() {
                                         <label className="text-sm font-semibold text-gray-700">New Password</label>
                                         <Input type="password" minLength={12} value={pwd.newPassword} onChange={e => setPwd({ ...pwd, newPassword: e.target.value })} />
                                         <p className="text-xs text-gray-500">Must be at least 12 characters long.</p>
+                                    </div>
+                                    <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                                        Changing your password will sign you out of every active session.
+                                        You'll be redirected to the login page.
                                     </div>
                                     <div className="pt-2">
                                         <Button onClick={changePassword} disabled={busy} className="bg-[#0B4E2E] hover:bg-[#0D5F3B]">

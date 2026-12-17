@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
     ArrowLeft, Fish, Activity, Stethoscope, TrendingUp, Utensils,
-    Package, ArrowRightLeft, Droplet, FlaskConical, Wrench, Plus,
+    Package, ArrowRightLeft, Droplet, FlaskConical, Wrench, Plus, BarChart3,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useFeatureFlags } from '@/context/FeatureFlagContext';
@@ -35,6 +35,8 @@ import HarvestDialog from '@/components/fishery/HarvestDialog';
 import EquipmentTable from '@/components/fishery/EquipmentTable';
 import EquipmentDialog from '@/components/fishery/EquipmentDialog';
 import EquipmentDetails from '@/components/fishery/EquipmentDetails';
+import PondEconomicsTab from '@/components/fishery/PondEconomicsTab';
+import FisheryExportButton from '@/components/fishery/FisheryExportButton';
 
 import CreatePondDialog from './CreatePondDialog';
 import AddPondStockDialog from './AddPondStockDialog';
@@ -48,6 +50,7 @@ import WaterTreatmentsTab from './WaterTreatmentsTab';
 const TAB_KEYS = [
     'growth', 'stock', 'feedings', 'mortality', 'treatments',
     'water-readings', 'water-treatments', 'equipment',
+    'economics',
     'harvests', 'movements',
 ];
 
@@ -75,7 +78,6 @@ export default function PondDetail() {
     const waterEnabled = isEnabled('fishery', 'water') && waterCap.supported === true;
     const equipmentEnabled = equipmentCap.supported === true;
 
-    // Pond-scoped equipment list (client-side filter — backend has no pond-filtered query yet).
     const {
         data: allEquipRes,
         loading: equipLoading,
@@ -99,7 +101,6 @@ export default function PondDetail() {
     const [transferTarget, setTransferTarget] = useState(null);
     const [adjustTarget, setAdjustTarget] = useState(null);
 
-    // Equipment dialogs
     const [equipDialogOpen, setEquipDialogOpen] = useState(false);
     const [equipEditing, setEquipEditing] = useState(null);
     const [equipViewing, setEquipViewing] = useState(null);
@@ -214,6 +215,7 @@ export default function PondDetail() {
             { key: 'water-treatments', label: 'Water treatments', Icon: FlaskConical },
         ] : []),
         ...(equipmentEnabled ? [{ key: 'equipment', label: 'Equipment', Icon: Wrench }] : []),
+        { key: 'economics',   label: 'Economics',  Icon: BarChart3 },
         { key: 'harvests',    label: 'Harvests',   Icon: Package },
         ...(movementsCap.supported ? [{ key: 'movements', label: 'Movements', Icon: ArrowRightLeft }] : []),
     ];
@@ -252,7 +254,7 @@ export default function PondDetail() {
                                 <TabsTrigger
                                     key={key}
                                     value={key}
-                                    className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent px-3 pb-3 pt-3 text-sm font-medium"
+                                    className="shrink-0 rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent px-3 pb-3 pt-3 text-sm font-medium"
                                 >
                                     <Icon className="h-4 w-4 mr-1.5" /> {label}
                                 </TabsTrigger>
@@ -356,7 +358,30 @@ export default function PondDetail() {
                         </TabsContent>
                     )}
 
-                    <TabsContent value="harvests" className="m-0 p-4 sm:p-6">
+                    <TabsContent value="economics" className="m-0 p-4 sm:p-6">
+                        <PondEconomicsTab pondId={id} pondName={pond.name} />
+                    </TabsContent>
+
+                    <TabsContent value="harvests" className="m-0 p-4 sm:p-6 space-y-4">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                            <div className="min-w-0">
+                                <h3 className="text-base font-semibold flex items-center gap-2">
+                                    <Package className="h-5 w-5 text-emerald-600 shrink-0" /> Harvests
+                                </h3>
+                                <p className="text-sm text-muted-foreground mt-0.5">
+                                    Harvest records for this pond.
+                                </p>
+                            </div>
+                            <FisheryExportButton
+                                endpoint="harvests"
+                                label="Export CSV"
+                                title="Export harvests"
+                                description="Downloads harvests for the whole farm in the selected range. Backend export is farm-wide, not per-pond."
+                                variant="outline"
+                                size="sm"
+                                className="w-full sm:w-auto shrink-0 bg-white"
+                            />
+                        </div>
                         <HarvestsTab pondId={id} />
                     </TabsContent>
 

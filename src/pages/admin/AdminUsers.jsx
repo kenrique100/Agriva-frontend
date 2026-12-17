@@ -1,6 +1,9 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useFetch } from '@/hooks/useFetch.js';
+import { useAuth } from '@/context/AuthContext';
 import api from '../../services/api';
+import { extractErrorMessage } from '@/utils/formatters';
 import { Edit, Trash2, Search } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +14,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 const CURRENCIES = ['USD','EUR','GBP','JPY','CAD','AUD','CHF','CNY','INR','NGN','GHS','ZAR','XAF','XOF','KES','UGX','TZS','RWF'];
 
 export default function AdminUsers() {
-    const { data: users, loading, refetch } = useFetch('/users/admin/all-users');
+    const navigate = useNavigate();
+    const { user, logout } = useAuth();
+    const { data: users, loading, error: listError, refetch } = useFetch('/users/admin/all-users');
     const [searchQuery, setSearchQuery] = useState('');
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
@@ -25,7 +30,6 @@ export default function AdminUsers() {
     };
     const [formData, setFormData] = useState(initialFormState);
 
-    // FIX: fetch full user — UserListResponse omits address/city/DOB etc.
     const openEditModal = async (u) => {
         setError('');
         setLoadingUser(true);
@@ -86,8 +90,21 @@ export default function AdminUsers() {
 
     const handleDelete = async (id) => {
         if (!window.confirm('Delete this user? This also removes their farm if they are MASTER.')) return;
-        try { await api.delete(`/users/admin/user/${id}`); refetch(); }
-        catch (err) { alert('Failed to delete user.'); }
+        try {
+            await api.delete(`/users/admin/user/${id}`);
+            // Self-delete: backend has just revoked all tokens for this admin
+            // (deleteUserByAdmin → farmDeletionService.deleteUser → blacklist+revoke).
+            // Clear the local session and go straight to login instead of
+            // letting refetch() 401 in the background.
+            if (user?.userId === id) {
+                await logout({ skipServer: true });
+                navigate('/login', { replace: true });
+                return;
+            }
+            refetch();
+        } catch (err) {
+            alert(extractErrorMessage(err, 'Failed to delete user.'));
+        }
     };
 
     const filteredUsers = users?.filter(u =>
@@ -105,6 +122,12 @@ export default function AdminUsers() {
                            value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
                 </div>
             </div>
+
+            {listError && (
+                <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                    {typeof listError === 'string' ? listError : 'Failed to load users.'}
+                </div>
+            )}
 
             <Dialog open={showModal} onOpenChange={setShowModal}>
                 <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
@@ -129,7 +152,6 @@ export default function AdminUsers() {
                                     <label className="text-sm font-medium">Role</label>
                                     <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                                             value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})}>
-                                        <option value="USER">USER</option>
                                         <option value="SUB_USER">SUB_USER</option>
                                         <option value="MASTER">MASTER</option>
                                         <option value="ADMIN">ADMIN</option>

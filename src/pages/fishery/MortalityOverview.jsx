@@ -4,6 +4,7 @@ import { formatDate } from '@/utils/formatters';
 import PageHeader from '@/components/shared/PageHeader';
 import PaginationControls from '@/components/shared/PaginationControls';
 import UserName from '@/components/fishery/UserName';
+import FisheryExportButton from '@/components/fishery/FisheryExportButton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 
@@ -16,7 +17,20 @@ export default function MortalityOverview() {
 
     return (
         <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
-            <PageHeader title="Mortality" subtitle="Farm-wide mortality log." />
+            <PageHeader
+                title="Mortality"
+                subtitle="Farm-wide mortality log."
+                actions={
+                    <FisheryExportButton
+                        endpoint="mortality"
+                        label="Export CSV"
+                        title="Export mortality records"
+                        description="Downloads all farm mortality records in the selected range as CSV."
+                        variant="outline"
+                        className="bg-white"
+                    />
+                }
+            />
             <div className="rounded-md border bg-white shadow-sm overflow-x-auto">
                 <Table>
                     <TableHeader>

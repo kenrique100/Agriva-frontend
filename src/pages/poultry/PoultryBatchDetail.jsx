@@ -47,7 +47,6 @@ export default function PoultryBatchDetail() {
         return () => clearTimeout(t);
     }, [flash]);
 
-    /** Called by tabs after a write that mutates the batch row (count / avg). */
     const handleBatchChanged = () => {
         refetch();
     };
@@ -93,7 +92,6 @@ export default function PoultryBatchDetail() {
     const showWeightsTab   = isEnabled('poultry', 'weightSamples');
     const showFcrTab       = isEnabled('poultry', 'fcr');
 
-    // Pick the first enabled tab
     const defaultTab = showMortalityTab
         ? 'mortality'
         : showWeightsTab
@@ -205,7 +203,7 @@ export default function PoultryBatchDetail() {
                             {showMortalityTab && (
                                 <TabsTrigger
                                     value="mortality"
-                                    className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent px-2 pb-3 pt-2 text-sm font-medium"
+                                    className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent px-2 pb-3 pt-2 text-sm font-medium"
                                 >
                                     <Activity className="h-4 w-4 mr-2" /> Mortality
                                 </TabsTrigger>
@@ -213,7 +211,7 @@ export default function PoultryBatchDetail() {
                             {showWeightsTab && (
                                 <TabsTrigger
                                     value="weights"
-                                    className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent px-2 pb-3 pt-2 text-sm font-medium"
+                                    className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent px-2 pb-3 pt-2 text-sm font-medium"
                                 >
                                     <Scale className="h-4 w-4 mr-2" /> Weights
                                 </TabsTrigger>
@@ -221,7 +219,7 @@ export default function PoultryBatchDetail() {
                             {showEggsTab && (
                                 <TabsTrigger
                                     value="eggs"
-                                    className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent px-2 pb-3 pt-2 text-sm font-medium"
+                                    className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent px-2 pb-3 pt-2 text-sm font-medium"
                                 >
                                     <Shell className="h-4 w-4 mr-2" /> Eggs
                                 </TabsTrigger>
@@ -229,7 +227,7 @@ export default function PoultryBatchDetail() {
                             {showFcrTab && (
                                 <TabsTrigger
                                     value="fcr"
-                                    className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent px-2 pb-3 pt-2 text-sm font-medium"
+                                    className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent px-2 pb-3 pt-2 text-sm font-medium"
                                 >
                                     <Percent className="h-4 w-4 mr-2" /> FCR
                                 </TabsTrigger>

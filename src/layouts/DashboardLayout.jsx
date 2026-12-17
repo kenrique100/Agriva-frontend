@@ -7,7 +7,7 @@ import {
     LayoutDashboard, ArrowRightLeft, TrendingUp, TrendingDown, Briefcase,
     Sprout, Fish, Egg, Utensils, Users, ClipboardList, Wallet, UserCog,
     Search, ChevronDown, HelpCircle, LogOut, Menu, X, Home, MoreHorizontal,
-    Settings as SettingsIcon, FileSpreadsheet, Wrench,
+    Settings as SettingsIcon, FileSpreadsheet, Wrench, BookOpen,
 } from 'lucide-react';
 import agrivaEmblem from '../assets/agriva_emblem.png';
 
@@ -33,6 +33,7 @@ const SIDEBAR_LINKS = [
             { name: 'Crops', path: '/crops/cycles', icon: Sprout },
             { name: 'Fishery', path: '/fishery/ponds', icon: Fish, flag: 'fishery' },
             { name: 'Equipment', path: '/fishery/equipment', icon: Wrench, flag: 'fishery', capabilityKey: 'equipment' },
+            { name: 'Cost bookings', path: '/fishery/cost-bookings', icon: BookOpen, flag: 'fishery', roles: ['MASTER', 'ADMIN'] },
             { name: 'Poultry', path: '/poultry/houses', icon: Egg, flag: 'poultry' },
             { name: 'Feeding', path: '/feeding/ingredients', icon: Utensils, flag: 'feeding' },
             { name: 'Templates', path: '/farm/templates', icon: FileSpreadsheet, roles: ['MASTER', 'ADMIN'] },

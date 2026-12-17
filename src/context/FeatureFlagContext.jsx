@@ -9,6 +9,7 @@ const DEFAULT_FLAGS = {
         production: true,
         consumption: true,
         bulk: true,
+        aiFormulation: true,
     },
     fishery: {
         enabled: true,

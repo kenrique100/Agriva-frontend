@@ -9,6 +9,7 @@ import PaginationControls from '@/components/shared/PaginationControls';
 import TimelineList, { TimelineRow } from '@/components/fishery/TimelineList';
 import UserName from '@/components/fishery/UserName';
 import WeightChart from '@/components/fishery/WeightChart';
+import FisheryExportButton from '@/components/fishery/FisheryExportButton';
 
 const PAGE_SIZE = 50;
 
@@ -38,10 +39,10 @@ export default function GrowthSamplesTab({ pondId, isMaster, onRecord }) {
 
     return (
         <div className="space-y-4">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-                <div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
                     <h3 className="text-base font-semibold flex items-center gap-2">
-                        <TrendingUp className="h-5 w-5 text-emerald-600" /> Growth samples
+                        <TrendingUp className="h-5 w-5 text-emerald-600 shrink-0" /> Growth samples
                     </h3>
                     <p className="text-sm text-muted-foreground mt-0.5">
                         Sample weights drive stage and biomass calculations.
@@ -58,6 +59,15 @@ export default function GrowthSamplesTab({ pondId, isMaster, onRecord }) {
                             Next sample: {nextDue.toLocaleDateString()}
                         </Badge>
                     )}
+                    <FisheryExportButton
+                        endpoint="samples"
+                        label="Export CSV"
+                        title="Export growth samples"
+                        description="Downloads growth samples for the whole farm in the selected range. Backend export is farm-wide, not per-pond."
+                        variant="outline"
+                        size="sm"
+                        className="bg-white"
+                    />
                     {isMaster && (
                         <Button size="sm" onClick={onRecord} className="bg-primary-600 hover:bg-primary-700">
                             Record

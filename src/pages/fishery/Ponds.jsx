@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, Fish } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Plus, Fish, BookOpen } from 'lucide-react';
 
 import { useAuth } from '@/context/AuthContext';
 import { useFeatureFlags } from '@/context/FeatureFlagContext';
@@ -42,8 +42,6 @@ export default function Ponds() {
     const [searchLocal, setSearchLocal] = useState(q);
     const prevQRef = useRef(q);
     const searchTimeoutRef = useRef(null);
-    // Ref-guarded sync: only update the local echo when the URL changes
-    // from an external source (back button, Clear filters, etc.).
     useEffect(() => {
         if (q !== prevQRef.current) {
             setSearchLocal(q);
@@ -69,7 +67,6 @@ export default function Ponds() {
     const hasNext = response?.hasNext ?? false;
     const hasPrev = response?.hasPrev ?? false;
 
-    // Client-side status filter (server already applied q + page)
     const visiblePonds = useMemo(() => {
         return ponds.filter((p) => {
             const status = deriveFisheryStatus(p);
@@ -115,7 +112,6 @@ export default function Ponds() {
             navigate(`/feeding/feedings?consumerType=FISHERY&consumerId=${pond.id}`);
             return;
         }
-        // Fetch stock rows for the dialog (single call, user-initiated).
         let stockRows = [];
         try {
             const { data } = await api.get(`/fishery/ponds/${pond.id}/stock`);
@@ -124,7 +120,7 @@ export default function Ponds() {
             // Dialog will show "no live stock" gracefully
         }
         setActivePond({ ...pond, stockRows });
-        setActiveDialog(action); // 'mortality' | 'sample'
+        setActiveDialog(action);
     };
 
     const isFirstRunEmpty = !loading && ponds.length === 0 && !q && filter === 'all';
@@ -140,9 +136,16 @@ export default function Ponds() {
                         : 'Ponds, stock, mortality, growth samples and treatments.'
                 }
                 actions={isMaster && (
-                    <Button variant="accent" onClick={() => setShowCreate(true)}>
-                        <Plus className="h-4 w-4 mr-2" /> Add pond
-                    </Button>
+                    <>
+                        <Link to="/fishery/cost-bookings">
+                            <Button variant="outline" className="bg-white">
+                                <BookOpen className="h-4 w-4 mr-2" /> Cost bookings
+                            </Button>
+                        </Link>
+                        <Button variant="accent" onClick={() => setShowCreate(true)}>
+                            <Plus className="h-4 w-4 mr-2" /> Add pond
+                        </Button>
+                    </>
                 )}
             />
 
@@ -212,7 +215,6 @@ export default function Ponds() {
                 itemLabel="pond"
             />
 
-            {/* Mobile floating action button */}
             {isMaster && (
                 <button
                     type="button"

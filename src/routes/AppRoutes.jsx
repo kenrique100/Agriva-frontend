@@ -36,7 +36,6 @@ import StockOverview from '../pages/fishery/StockOverview';
 import MortalityOverview from '../pages/fishery/MortalityOverview';
 import TreatmentsOverview from '../pages/fishery/TreatmentsOverview';
 import HarvestsOverview from '../pages/fishery/HarvestsOverview';
-import Equipment from '../pages/fishery/Equipment';
 import NotFound from '../pages/NotFound';
 
 // FEEDING HUB
@@ -49,9 +48,13 @@ import FeedingLayout from '../layouts/FeedingLayout';
 import FeedStore from '../pages/feeding/FeedStore';
 import ForecastDetails from '../pages/feeding/ForecastDetails';
 import FormulationDetails from '../pages/feeding/FormulationDetails';
+import AiFormulationForecasts from '../pages/feeding/AiFormulationForecasts';
+import AiFormulationForecastDetails from '../pages/feeding/AiFormulationForecastDetails';
 
 import Ponds from '../pages/fishery/Ponds';
 import PondDetail from '../pages/fishery/PondDetail';
+import Equipment from '../pages/fishery/Equipment';
+import CostBookings from '../pages/fishery/CostBookings';
 import PoultryHouses from '../pages/poultry/PoultryHouses';
 import PoultryHouseDetail from '../pages/poultry/PoultryHouseDetail';
 import PoultryBatchDetail from '../pages/poultry/PoultryBatchDetail';
@@ -121,20 +124,20 @@ export default function AppRoutes() {
                         { path: 'formulations',  element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Formulations /></ProtectedRoute> },
                         { path: 'productions',   element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Productions /></ProtectedRoute> },
                         { path: 'forecasts',     element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Forecasts /></ProtectedRoute> },
+                        { path: 'ai-forecasts',  element: <ProtectedRoute allowedRoles={VIEW_ROLES}><AiFormulationForecasts /></ProtectedRoute> },
                         { path: 'feedstore',     element: <ProtectedRoute allowedRoles={VIEW_ROLES}><FeedStore /></ProtectedRoute> },
                     ],
                 },
                 { path: '/feeding/forecasts/:id',   element: <ProtectedRoute allowedRoles={VIEW_ROLES}><ForecastDetails /></ProtectedRoute> },
                 { path: '/feeding/formulations/:id',element: <ProtectedRoute allowedRoles={VIEW_ROLES}><FormulationDetails /></ProtectedRoute> },
+                { path: '/feeding/ai-forecasts/:id',element: <ProtectedRoute allowedRoles={VIEW_ROLES}><AiFormulationForecastDetails /></ProtectedRoute> },
                 { path: '/feeding/feedings',        element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Feedings /></ProtectedRoute> },
 
                 { path: '/fishery', element: <Navigate to="/fishery/ponds" replace /> },
                 { path: '/fishery/ponds', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Ponds /></ProtectedRoute> },
                 { path: '/fishery/ponds/:id', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><PondDetail /></ProtectedRoute> },
-                { path: '/fishery', element: <Navigate to="/fishery/ponds" replace /> },
-                { path: '/fishery/ponds', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Ponds /></ProtectedRoute> },
-                { path: '/fishery/ponds/:id', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><PondDetail /></ProtectedRoute> },
                 { path: '/fishery/equipment', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><Equipment /></ProtectedRoute> },
+                { path: '/fishery/cost-bookings', element: <ProtectedRoute allowedRoles={['MASTER', 'ADMIN']}><CostBookings /></ProtectedRoute> },
 
                 { path: '/poultry', element: <Navigate to="/poultry/houses" replace /> },
                 { path: '/poultry/houses', element: <ProtectedRoute allowedRoles={VIEW_ROLES}><PoultryHouses /></ProtectedRoute> },

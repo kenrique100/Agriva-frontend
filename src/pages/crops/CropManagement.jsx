@@ -139,16 +139,16 @@ export default function CropManagement() {
 
             <Tabs defaultValue="cycles">
                 <TabsList className="w-full justify-start bg-transparent p-0 h-auto gap-6 border-b border-gray-200 dark:border-gray-800 mb-6">
-                    <TabsTrigger value="cycles" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent px-2 pb-3 text-sm font-medium">
+                    <TabsTrigger value="cycles" className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent px-2 pb-3 text-sm font-medium">
                         <Calendar className="h-4 w-4 mr-2" /> Active Cycles
                         {stagingStats?.PENDING > 0 && (
                             <Badge className="ml-2 bg-amber-100 text-amber-700 hover:bg-amber-100">Processing ({stagingStats.PENDING})</Badge>
                         )}
                     </TabsTrigger>
-                    <TabsTrigger value="fields" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent px-2 pb-3 text-sm font-medium">
+                    <TabsTrigger value="fields" className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent px-2 pb-3 text-sm font-medium">
                         <Map className="h-4 w-4 mr-2" /> Fields
                     </TabsTrigger>
-                    <TabsTrigger value="catalog" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary-600 data-[state=active]:bg-transparent px-2 pb-3 text-sm font-medium">
+                    <TabsTrigger value="catalog" className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent px-2 pb-3 text-sm font-medium">
                         <Sprout className="h-4 w-4 mr-2" /> Crop Catalog
                     </TabsTrigger>
                 </TabsList>

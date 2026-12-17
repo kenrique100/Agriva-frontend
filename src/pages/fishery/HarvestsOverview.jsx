@@ -4,6 +4,7 @@ import { formatDate } from '@/utils/formatters';
 import PageHeader from '@/components/shared/PageHeader';
 import PaginationControls from '@/components/shared/PaginationControls';
 import UserName from '@/components/fishery/UserName';
+import FisheryExportButton from '@/components/fishery/FisheryExportButton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const PAGE_SIZE = 20;
@@ -15,7 +16,20 @@ export default function HarvestsOverview() {
 
     return (
         <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
-            <PageHeader title="Harvests" subtitle="Farm-wide harvest log." />
+            <PageHeader
+                title="Harvests"
+                subtitle="Farm-wide harvest log."
+                actions={
+                    <FisheryExportButton
+                        endpoint="harvests"
+                        label="Export CSV"
+                        title="Export harvests"
+                        description="Downloads all farm harvests in the selected range as CSV."
+                        variant="outline"
+                        className="bg-white"
+                    />
+                }
+            />
             <div className="rounded-md border bg-white shadow-sm overflow-x-auto">
                 <Table>
                     <TableHeader>

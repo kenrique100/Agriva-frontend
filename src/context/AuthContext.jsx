@@ -28,7 +28,7 @@ export const AuthProvider = ({ children }) => {
     const bootstrapRan = useRef(false);
     const navigate = useNavigate();
 
-    // Wire 401-refresh failure → clear + navigate (audit B4)
+    // Wire 401-refresh failure → clear + navigate.
     useEffect(() => {
         setAuthFailureHandler(() => {
             setUser(null);
@@ -40,6 +40,14 @@ export const AuthProvider = ({ children }) => {
         setUser(next);
         if (next) localStorage.setItem(USER_KEY, JSON.stringify(next));
         else localStorage.removeItem(USER_KEY);
+    }, []);
+
+    const updateLocalUser = useCallback((partial) => {
+        setUser((prev) => {
+            const next = { ...(prev || {}), ...partial };
+            try { localStorage.setItem(USER_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+            return next;
+        });
     }, []);
 
     useEffect(() => {
@@ -80,9 +88,11 @@ export const AuthProvider = ({ children }) => {
         return stored;
     };
 
-    const logout = async () => {
-        // Best-effort: let the server revoke first, THEN clear local state.
-        try { await api.post('/users/logout'); } catch { /* server may be down */ }
+    const logout = async ({ skipServer = false } = {}) => {
+        if (!skipServer) {
+            // Best-effort: let the server revoke first, THEN clear local state.
+            try { await api.post('/users/logout'); } catch { /* server may be down */ }
+        }
         clearPersistedSession();
         setUser(null);
     };
@@ -103,7 +113,17 @@ export const AuthProvider = ({ children }) => {
     };
 
     return (
-        <AuthContext.Provider value={{ user, login, adoptSession, logout, refreshUser, loading }}>
+        <AuthContext.Provider
+            value={{
+                user,
+                login,
+                adoptSession,
+                logout,
+                refreshUser,
+                updateLocalUser,
+                loading,
+            }}
+        >
             {children}
         </AuthContext.Provider>
     );

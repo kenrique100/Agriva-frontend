@@ -3,7 +3,7 @@ import { useFetch } from '@/hooks/useFetch.js';
 import { useIsMaster } from '@/hooks/useIsMaster';
 import api from '../../services/api';
 import { extractErrorMessage } from '@/utils/formatters';
-import { Plus, Edit, Trash2 } from 'lucide-react';
+import { Plus, Edit, Trash2, AlertCircle } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ const initialFormState = {
 
 export default function FarmUsers() {
     const isMaster = useIsMaster();
-    const { data: users, loading, refetch } = useFetch('/users/farm/users');
+    const { data: users, loading, error: listError, refetch } = useFetch('/users/farm/users');
 
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
@@ -127,6 +127,13 @@ export default function FarmUsers() {
                     <Plus className="w-4 h-4 mr-2" /> Add Sub-User
                 </Button>
             </div>
+
+            {listError && (
+                <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 flex items-start gap-2">
+                    <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                    <span>{typeof listError === 'string' ? listError : 'Failed to load farm users.'}</span>
+                </div>
+            )}
 
             <Dialog open={showModal} onOpenChange={(o) => !submitting && setShowModal(o)}>
                 <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
