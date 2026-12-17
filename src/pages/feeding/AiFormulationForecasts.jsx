@@ -9,7 +9,7 @@ import { formatNumber, formatDate, extractErrorMessage } from '@/utils/formatter
 import api from '@/services/api';
 
 import { Button } from '@/components/ui/button';
-import PageHeader from '@/components/shared/PageHeader';
+import FeedingHeader from '@/components/feeding/FeedingHeader';
 import FeatureNotAvailable from '@/components/shared/FeatureNotAvailable';
 import PaginationControls from '@/components/shared/PaginationControls';
 import FlashBanner from '@/components/shared/FlashBanner';
@@ -23,7 +23,7 @@ const PAGE_SIZE = 20;
 
 const STATUS_FILTERS = [
     { key: 'ALL',      label: 'All' },
-    { key: 'PENDING',  label: 'Pending' },
+    { key: 'PENDING',  label: 'Pending / Processing' },
     { key: 'REVIEW',   label: 'Needs review' },
     { key: 'APPROVED', label: 'Approved' },
     { key: 'REJECTED', label: 'Rejected' },
@@ -33,6 +33,7 @@ const STATUS_FILTERS = [
 
 function matchesFilter(status, filterKey) {
     if (filterKey === 'ALL') return true;
+    if (filterKey === 'PENDING') return status === 'PENDING' || status === 'PROCESSING';
     if (filterKey === 'REVIEW') return status === 'GENERATED' || status === 'VALIDATED';
     return status === filterKey;
 }
@@ -43,7 +44,7 @@ export default function AiFormulationForecasts() {
     const { isEnabled } = useFeatureFlags();
     const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
 
-    const flagOn = isEnabled('feeding') && isEnabled('feeding', 'aiFormulation');
+    const flagOn = isEnabled('feeding');
     const cap = useCapability(flagOn ? '/feeding/formulation-forecasts?page=0&size=1' : null);
     const enabled = flagOn && cap.supported === true;
 
@@ -80,10 +81,12 @@ export default function AiFormulationForecasts() {
         }
     }, [res, page, totalPages]);
 
-    // Auto-poll while any PENDING forecast is on the current page.
     useEffect(() => {
         if (!enabled) return;
-        const hasPending = rows.some((r) => String(r.status).toUpperCase() === 'PENDING');
+        const hasPending = rows.some((r) => {
+            const s = String(r.status).toUpperCase();
+            return s === 'PENDING' || s === 'PROCESSING';
+        });
         if (!hasPending) return;
         const t = setInterval(() => refetch?.(), 5000);
         return () => clearInterval(t);
@@ -96,11 +99,16 @@ export default function AiFormulationForecasts() {
 
     const stats = useMemo(() => {
         const total = totalElements;
-        const pending = rows.filter((r) => r.status === 'PENDING').length;
-        const review = rows.filter((r) => r.status === 'GENERATED' || r.status === 'VALIDATED').length;
-        const approved = rows.filter((r) => r.status === 'APPROVED' || r.status === 'PRODUCED').length;
-        const failed = rows.filter((r) => r.status === 'FAILED').length;
-        return { total, pending, review, approved, failed };
+        const pending = rows.filter((r) => {
+            const s = String(r.status).toUpperCase();
+            return s === 'PENDING' || s === 'PROCESSING';
+        }).length;
+        const review = rows.filter((r) => {
+            const s = String(r.status).toUpperCase();
+            return s === 'GENERATED' || s === 'VALIDATED';
+        }).length;
+        const failed = rows.filter((r) => String(r.status).toUpperCase() === 'FAILED').length;
+        return { total, pending, review, failed };
     }, [rows, totalElements]);
 
     const handleCreated = (created) => {
@@ -164,17 +172,14 @@ export default function AiFormulationForecasts() {
     if (!isEnabled('feeding')) {
         return <FeatureNotAvailable title="Feeding" message="The Feeding module is disabled." />;
     }
-    if (!flagOn) {
-        return <FeatureNotAvailable title="AI Forecasts" message="AI formulation forecasts are disabled by feature flag." backTo="/feeding/ingredients" />;
-    }
     if (!cap.loading && cap.supported === false) {
         return <FeatureNotAvailable title="AI Forecasts" message="AI formulation forecasting is not enabled on this farm's backend." backTo="/feeding/forecasts" />;
     }
 
     return (
-        <div className="space-y-6">
-            <PageHeader
-                title="AI Formulation Forecasts"
+        <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+            <FeedingHeader
+                active="ai-forecasts"
                 subtitle="AI-generated feed formulation proposals. Separate from demand forecasts."
                 actions={
                     <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -189,10 +194,9 @@ export default function AiFormulationForecasts() {
                         </Button>
                         {isMaster && (
                             <Button
-                                variant="accent"
                                 size="sm"
                                 onClick={() => setShowCreate(true)}
-                                className="flex-1 sm:flex-none"
+                                className="bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white flex-1 sm:flex-none"
                             >
                                 <Plus className="h-4 w-4 mr-1" /> Request forecast
                             </Button>

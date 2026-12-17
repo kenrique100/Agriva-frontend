@@ -7,10 +7,6 @@ const TILES = [
     { key: 'FAILED',   label: 'Failed',   Icon: XCircle,       tone: 'text-red-700 bg-red-50',       iconTone: 'text-red-600' },
 ];
 
-/**
- * Four-tile summary of a staged stream's row counts by status.
- * Reads `stats` = { PENDING, RETRYING, MOVED, FAILED } from the backend.
- */
 export default function StagingStatsBar({ stats, loading }) {
     if (!stats && !loading) return null;
 

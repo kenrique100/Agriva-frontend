@@ -112,13 +112,14 @@ export default function Feedings() {
         <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
             <FeedingHeader
                 active="feedings"
+                showTabs
                 subtitle="Feed deliveries to ponds and poultry houses. Each feeding decrements the farm store."
                 actions={
                     isMaster && (
                         <>
                             <input
                                 type="file"
-                                accept=".xlsx,.xls,.csv"
+                                accept=".xlsx,.xls"
                                 className="hidden"
                                 ref={bulkInputRef}
                                 onChange={handleBulkUpload}

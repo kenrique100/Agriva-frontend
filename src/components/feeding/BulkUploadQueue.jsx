@@ -1,16 +1,6 @@
 import { FileClock, CheckCircle2, XCircle } from 'lucide-react';
 import { useStagingStats } from '@/hooks/useFeedBulk';
 
-/**
- * Shows the state of the current bulk-upload staging queue for a stream.
- *
- * Endpoint is resolved by `useStagingStats` from `useFeedBulk.js`:
- *   ingredients  → /feeding/staging/ingredients/stats
- *   formulations → /feeding/staging/formulations/stats
- *   productions  → /feeding/staging/productions/stats
- *   feedings     → /feeding/staging/feedings/stats
- *   cropCycles   → /crops/cycles/staging/stats
- */
 export default function BulkUploadQueue({ stream }) {
     const { data: stats } = useStagingStats(stream);
 

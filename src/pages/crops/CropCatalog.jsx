@@ -6,7 +6,7 @@ import { Plus, Upload, Edit, Trash2 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import CreateCropDialog from './CreateCropDialog';
+import CropFormDialog from './CropFormDialog';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import CropTabs from '@/components/crops/CropTabs';
 import PaginationControls from '@/components/shared/PaginationControls';
@@ -54,7 +54,10 @@ export default function CropCatalog() {
         try {
             const res = await api.post('/crops/catalog/bulk', body);
             const { totalRows, created, failed } = res.data;
-            setFlash({ type: 'success', text: `Uploaded ${totalRows} rows — Created: ${created}, Failed: ${failed}` });
+            setFlash({
+                type: 'success',
+                text: `Uploaded ${totalRows} rows — Created: ${created}, Failed: ${failed}`,
+            });
             refetch();
         } catch (err) {
             setFlash({ type: 'error', text: extractErrorMessage(err, 'Bulk upload failed') });
@@ -100,7 +103,9 @@ export default function CropCatalog() {
 
             {flash && (
                 <div className={`flex items-start gap-2 rounded-md border px-4 py-3 text-sm ${
-                    flash.type === 'success' ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'
+                    flash.type === 'success'
+                        ? 'border-green-200 bg-green-50 text-green-800'
+                        : 'border-red-200 bg-red-50 text-red-800'
                 }`}>
                     <span className="flex-1">{flash.text}</span>
                 </div>
@@ -189,15 +194,28 @@ export default function CropCatalog() {
                 itemLabel="crop"
             />
 
-            {showCreate && <CreateCropDialog open={showCreate} onClose={() => setShowCreate(false)} onSaved={() => { refetch(); setShowCreate(false); }} />}
-            {editingCrop && <CreateCropDialog open={!!editingCrop} crop={editingCrop} onClose={() => setEditingCrop(null)} onSaved={() => { refetch(); setEditingCrop(null); }} />}
+            {showCreate && (
+                <CropFormDialog
+                    open={showCreate}
+                    onClose={() => setShowCreate(false)}
+                    onSaved={() => { refetch(); setShowCreate(false); }}
+                />
+            )}
+            {editingCrop && (
+                <CropFormDialog
+                    open={!!editingCrop}
+                    crop={editingCrop}
+                    onClose={() => setEditingCrop(null)}
+                    onSaved={() => { refetch(); setEditingCrop(null); }}
+                />
+            )}
 
             <ConfirmDialog
                 open={!!deletingId}
                 onClose={() => setDeletingId(null)}
                 onConfirm={handleDelete}
                 title="Delete Crop"
-                description="Are you sure you want to delete this crop? This will also remove all associated crop cycles and cannot be undone."
+                description="Are you sure you want to delete this crop from the catalog? Crops that are referenced by a crop cycle cannot be deleted — archive or complete those cycles first."
                 buttonLabel="Delete Crop"
             />
         </div>

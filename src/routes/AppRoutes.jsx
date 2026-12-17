@@ -60,6 +60,8 @@ import PoultryHouseDetail from '../pages/poultry/PoultryHouseDetail';
 import PoultryBatchDetail from '../pages/poultry/PoultryBatchDetail';
 import ComingSoon from '../pages/shared/ComingSoon';
 
+
+
 const ProtectedRoute = ({ children, allowedRoles }) => {
     const { user, loading } = useAuth();
     if (loading) return <div className="flex h-screen items-center justify-center">Loading...</div>;

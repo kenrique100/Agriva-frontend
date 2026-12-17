@@ -34,17 +34,26 @@ export default function Productions() {
         `/feeding/productions?page=${page}&size=${PAGE_SIZE}`,
         { keepPreviousData: true }
     );
-    const { data: aggRes } = useFetch('/feeding/productions?page=0&size=100');
-    const { data: store } = useFetch('/feeding/store');
+    const { data: aggRes, refetch: refetchAgg } = useFetch(
+        '/feeding/productions?page=0&size=100',
+        { keepPreviousData: true }
+    );
+    const { data: store, refetch: refetchStore } = useFetch('/feeding/store');
 
     const items = res?.content || [];
+    const all = aggRes?.content || [];
+
+    const refreshAll = () => {
+        refetch();
+        refetchAgg();
+        refetchStore();
+    };
 
     useEffect(() => {
         setPage(0);
     }, [species, search]);
 
     const kpis = useMemo(() => {
-        const all = aggRes?.content || [];
         const now = Date.now();
         const last30 = all.filter(
             (b) => now - new Date(b.productionDate).getTime() <= 30 * 864e5
@@ -62,7 +71,7 @@ export default function Productions() {
             costPerKg: produced > 0 ? cost / produced : 0,
             outputByForm: Object.entries(byForm).map(([label, value]) => ({ label, value })),
         };
-    }, [aggRes]);
+    }, [all]);
 
     const filtered = useMemo(() => {
         let list = items;
@@ -105,7 +114,7 @@ export default function Productions() {
                             />
                         </div>
                         <ExportButton
-                            rows={aggRes?.content || []}
+                            rows={all}
                             filename="productions"
                             columns={[
                                 { key: 'formulationName', label: 'Batch' },
@@ -115,8 +124,7 @@ export default function Productions() {
                                 { key: 'costTotal', label: 'Cost' },
                             ]}
                         />
-                        {/* RESTORED: FeedBulkController exposes POST /feeding/bulk/productions. */}
-                        <BulkUploadButton stream="productions" onFlash={setFlash} onUploaded={refetch} />
+                        <BulkUploadButton stream="productions" onFlash={setFlash} onUploaded={refreshAll} />
                         <Button
                             className="bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white"
                             onClick={() => setShowCreate(true)}
@@ -262,7 +270,7 @@ export default function Productions() {
                 onSaved={(c) => {
                     setShowCreate(false);
                     setFlash({ type: 'success', text: `Produced ${c?.producedKg} kg.` });
-                    refetch();
+                    refreshAll();
                 }}
                 bagSizeKg={Number(store?.bagSizeKg ?? 50)}
             />

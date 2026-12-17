@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useForecasts, useDeleteForecast } from '@/hooks/useForecasts';
+import { useFetch } from '@/hooks/useFetch';
 import { extractErrorMessage, fmtKg, fmtTonne, fmtNum, fmtPct } from '@/utils/formatters';
 import {
     Plus, Search, ChevronRight, Fish, Bird, Tags, Droplets, Target, Cpu,
@@ -42,15 +43,31 @@ export default function Forecasts() {
     }, [search]);
 
     const { data: res, loading, error, refetch } = useForecasts(page, PAGE_SIZE);
+    const { data: aggRes, refetch: refetchAgg } = useFetch(
+        '/feeding/forecasts?page=0&size=100',
+        { keepPreviousData: true }
+    );
     const { remove: deleteForecast } = useDeleteForecast();
+
     const items = res?.content || [];
+    const all = aggRes?.content || [];
+
+    const refreshAll = () => {
+        refetch();
+        refetchAgg();
+    };
 
     const kpis = useMemo(() => {
-        const feed = items.reduce((s, f) => s + Number(f.totalFeedKg || 0), 0);
-        const head = items.reduce((s, f) => s + Number(f.numberOfHead || 0), 0);
-        const days = items.reduce((s, f) => s + Number(f.totalDays || 0), 0);
-        return { count: items.length, feedNeeded: feed, headCovered: head, avgDaily: days > 0 ? feed / days : 0 };
-    }, [items]);
+        const feed = all.reduce((s, f) => s + Number(f.totalFeedKg || 0), 0);
+        const head = all.reduce((s, f) => s + Number(f.numberOfHead || 0), 0);
+        const days = all.reduce((s, f) => s + Number(f.totalDays || 0), 0);
+        return {
+            count: res?.totalElements ?? all.length,
+            feedNeeded: feed,
+            headCovered: head,
+            avgDaily: days > 0 ? feed / days : 0,
+        };
+    }, [all, res]);
 
     const filtered = useMemo(
         () => search.trim()
@@ -63,7 +80,7 @@ export default function Forecasts() {
 
     const feedByGroup = useMemo(() => {
         const map = {};
-        items.forEach((f) => { map[f.species] = (map[f.species] || 0) + Number(f.totalFeedKg || 0); });
+        all.forEach((f) => { map[f.species] = (map[f.species] || 0) + Number(f.totalFeedKg || 0); });
         return Object.entries(map).map(([label, value]) => ({
             label,
             value,
@@ -74,7 +91,7 @@ export default function Forecasts() {
                     ? <Bird className="h-3 w-3" />
                     : <Tags className="h-3 w-3" />,
         }));
-    }, [items]);
+    }, [all]);
 
     const totalPages = res?.totalPages ?? 1;
 
@@ -85,7 +102,7 @@ export default function Forecasts() {
             await deleteForecast(deletingForecast.id);
             setFlash({ type: 'success', text: 'Forecast deleted.' });
             setDeletingForecast(null);
-            refetch();
+            refreshAll();
         } catch (err) {
             setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to delete forecast.') });
             setDeletingForecast(null);
@@ -106,9 +123,11 @@ export default function Forecasts() {
                             <Input placeholder="Search..." className="pl-9 bg-white"
                                    value={search} onChange={(e) => setSearch(e.target.value)} />
                         </div>
-                        <ExportButton rows={items} filename="forecasts" columns={[
-                            { key: 'species', label: 'Species' }, { key: 'numberOfHead', label: 'Head' },
-                            { key: 'totalFeedKg', label: 'Total feed kg' }, { key: 'totalDays', label: 'Days' },
+                        <ExportButton rows={all} filename="forecasts" columns={[
+                            { key: 'species', label: 'Species' },
+                            { key: 'numberOfHead', label: 'Head' },
+                            { key: 'totalFeedKg', label: 'Total feed kg' },
+                            { key: 'totalDays', label: 'Days' },
                             { key: 'averageDailyFeedKg', label: 'Daily avg kg' },
                         ]} />
                         <Button className="bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white"
@@ -194,7 +213,7 @@ export default function Forecasts() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
                     <div className="p-4 border-b border-gray-100 bg-gray-50/50">
-                        <h3 className="text-sm font-bold text-gray-900">Feeding stages – {selected?.species || '—'}</h3>
+                        <h3 className="text-sm font-bold text-gray-900">Feeding stages - {selected?.species || '—'}</h3>
                     </div>
                     <DataTable>
                         <DataTableHeader>
@@ -229,7 +248,7 @@ export default function Forecasts() {
                                             onNext={() => setPage((p) => p + 1)}
                                             onPrev={() => setPage((p) => Math.max(0, p - 1))}
                                             onPageNumberChange={(n) => setPage(n - 1)}
-                                            loading={loading} itemCount={items.length} itemLabel="forecast" />
+                                            loading={loading} itemCount={res?.totalElements ?? items.length} itemLabel="forecast" />
                     </div>
                 </div>
 
@@ -272,7 +291,7 @@ export default function Forecasts() {
                 onSaved={() => {
                     setShowCreate(false);
                     setFlash({ type: 'success', text: 'Forecast created.' });
-                    refetch();
+                    refreshAll();
                 }}
             />
 
@@ -284,7 +303,7 @@ export default function Forecasts() {
                     onSaved={() => {
                         setEditingForecast(null);
                         setFlash({ type: 'success', text: 'Forecast updated.' });
-                        refetch();
+                        refreshAll();
                     }}
                 />
             )}
@@ -303,7 +322,7 @@ export default function Forecasts() {
                                 ? 'Already produced (idempotent replay) — no new batch created.'
                                 : 'Feed produced successfully and added to store.',
                         });
-                        refetch();
+                        refreshAll();
                     }}
                 />
             )}

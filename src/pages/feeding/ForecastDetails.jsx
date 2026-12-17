@@ -1,73 +1,65 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useAuth } from '@/context/AuthContext.jsx';
-import { useFormulation, useDeleteFormulation } from '@/hooks/useFormulations.js';
-import { extractErrorMessage, formatCurrency, formatDateTime, fmtPct } from '@/utils/formatters.js';
-import { ArrowLeft, FlaskConical, AlertTriangle, Layers, Trash2, Sparkles } from 'lucide-react';
-import { Badge } from '@/components/ui/badge.jsx';
-import { Button } from '@/components/ui/button.jsx';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.jsx';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useFetch } from '@/hooks/useFetch';
+import { useAuth } from '@/context/AuthContext';
+import { formatDate, formatDateTime, fmtKg, fmtNum, fmtPct, fmtTonne, extractErrorMessage } from '@/utils/formatters';
+import {
+    ArrowLeft, Calculator, AlertTriangle, Package, Layers,
+    Droplets, Target, Cpu, TrendingUp,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell,
 } from '@/components/shared/DataTable';
-import ConfirmDialog from '@/components/ui/confirm-dialog';
-import FormulationModeBadge from '@/components/feeding/FormulationModeBadge.jsx';
+import FlashBanner from '@/components/shared/FlashBanner';
+import CreateProductionDialog from '@/components/feeding/CreateProductionDialog';
 
-const fmtKg = (v) =>
-    v == null ? '—' : `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 4 })} kg`;
-const fmtMoney = (v, currency) => (v == null ? '—' : formatCurrency(v, currency));
-
-export default function FormulationDetails() {
+export default function ForecastDetails() {
     const { id } = useParams();
     const navigate = useNavigate();
     const { user } = useAuth();
-    const currency = user?.preferredCurrency || 'XAF';
     const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
 
-    const { data: formulation, loading, error } = useFormulation(id);
-    const { remove: deleteFormulation, submitting: deleting } = useDeleteFormulation();
+    const { data: forecast, loading, error, refetch } = useFetch(
+        id ? `/feeding/forecasts/${id}` : null
+    );
 
-    const [showDelete, setShowDelete] = useState(false);
-    const [deleteError, setDeleteError] = useState('');
-
-    const handleDelete = async () => {
-        setDeleteError('');
-        try {
-            await deleteFormulation(id);
-            navigate('/feeding/formulations', { replace: true });
-        } catch (err) {
-            setDeleteError(extractErrorMessage(err, 'Failed to delete formulation.'));
-            setShowDelete(false);
-        }
-    };
+    const [showProduce, setShowProduce] = useState(false);
+    const [flash, setFlash] = useState(null);
 
     if (loading) {
-        return <div className="p-8 text-center text-muted-foreground">Loading formulation…</div>;
+        return <div className="p-8 text-center text-muted-foreground">Loading forecast…</div>;
     }
 
-    if (error || !formulation) {
+    if (error || !forecast) {
         return (
             <div className="max-w-xl mx-auto mt-8 rounded-xl border border-red-200 bg-red-50 p-6">
                 <div className="flex items-start gap-3">
                     <AlertTriangle className="h-6 w-6 mt-0.5 text-red-600 shrink-0" />
                     <div>
-                        <h2 className="font-bold text-red-900">Formulation not found</h2>
+                        <h2 className="font-bold text-red-900">Forecast not found</h2>
                         <p className="text-sm text-red-800 mt-1">
-                            {error || 'This formulation may have been deleted or belongs to another farm.'}
+                            {typeof error === 'string'
+                                ? error
+                                : 'This forecast may have been deleted or belongs to another farm.'}
                         </p>
-                        <Link to="/feeding/formulations" className="inline-block mt-4">
-                            <Button variant="outline" size="sm">
-                                <ArrowLeft className="h-4 w-4 mr-1" /> Back to Formulations
-                            </Button>
-                        </Link>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="mt-4"
+                            onClick={() => navigate('/feeding/forecasts')}
+                        >
+                            <ArrowLeft className="h-4 w-4 mr-1" /> Back to Forecasts
+                        </Button>
                     </div>
                 </div>
             </div>
         );
     }
 
-    const lines = formulation.lines || [];
-    const nutrientEntries = Object.entries(formulation.nutrientSummary || {});
+    const stages = forecast.stages || [];
 
     return (
         <div className="space-y-6 max-w-6xl mx-auto p-4 sm:p-6 lg:p-8">
@@ -75,154 +67,206 @@ export default function FormulationDetails() {
                 <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => navigate('/feeding/formulations')}
+                    onClick={() => navigate('/feeding/forecasts')}
                     className="-ml-2"
                 >
-                    <ArrowLeft className="h-4 w-4 mr-1" /> Back to Formulations
+                    <ArrowLeft className="h-4 w-4 mr-1" /> Back to Forecasts
                 </Button>
                 {isMaster && (
                     <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-red-600 border-red-200 hover:bg-red-50"
-                        onClick={() => setShowDelete(true)}
-                        disabled={deleting}
+                        className="bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white"
+                        onClick={() => setShowProduce(true)}
                     >
-                        <Trash2 className="h-4 w-4 mr-1" /> Delete
+                        <Package className="h-4 w-4 mr-2" /> Produce Feed
                     </Button>
                 )}
             </div>
 
-            {deleteError && (
-                <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-                    {deleteError}
-                </div>
-            )}
+            <FlashBanner flash={flash} onClose={() => setFlash(null)} />
 
+            {/* Header card */}
             <div className="bg-white rounded-2xl border shadow-sm p-6">
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-start gap-4">
-                    <div>
-                        <div className="flex flex-wrap items-center gap-2 mb-2">
-                            <FlaskConical className="h-6 w-6 text-primary-600" />
-                            <h1 className="text-2xl font-bold tracking-tight">{formulation.name}</h1>
-                            <Badge variant="outline" className="font-mono text-xs">
-                                {formulation.targetSpecies}
-                            </Badge>
-                            <FormulationModeBadge mode={formulation.mode} />
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                            Created {formatDateTime(formulation.createdAt)} · Algorithm{' '}
-                            <span className="font-mono text-xs">{formulation.algorithmVersion}</span>
-                        </p>
-                    </div>
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                    <Calculator className="h-6 w-6 text-primary-600" />
+                    <h1 className="text-2xl font-bold tracking-tight">
+                        {forecast.species} — Demand Forecast
+                    </h1>
+                    <Badge variant="outline" className="font-mono text-xs">
+                        {forecast.consumerType}
+                    </Badge>
+                    {forecast.feedShortageFlag && (
+                        <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
+                            Shortage flagged
+                        </Badge>
+                    )}
                 </div>
+                <p className="text-sm text-muted-foreground">
+                    Created {formatDateTime(forecast.createdAt)} · Algorithm{' '}
+                    <span className="font-mono text-xs">{forecast.algorithmVersion || '—'}</span>
+                </p>
 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t">
                     <div>
-                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Weight</p>
-                        <p className="text-lg font-bold mt-1">{fmtKg(formulation.totalKg)}</p>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Total Feed
+                        </p>
+                        <p className="text-lg font-bold mt-1">{fmtTonne(forecast.totalFeedKg)}</p>
+                        <p className="text-xs text-muted-foreground">{fmtKg(forecast.totalFeedKg)}</p>
                     </div>
                     <div>
-                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Cost</p>
-                        <p className="text-lg font-bold mt-1">{fmtMoney(formulation.totalCost, currency)}</p>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Duration
+                        </p>
+                        <p className="text-lg font-bold mt-1">{forecast.totalDays} d</p>
+                        <p className="text-xs text-muted-foreground">
+                            Avg {fmtKg(forecast.averageDailyFeedKg)}/day
+                        </p>
                     </div>
                     <div>
-                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Target Quantity</p>
-                        <p className="text-lg font-bold mt-1">{fmtKg(formulation.targetQuantityKg)}</p>
-                    </div>
-                    <div>
-                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Target CP</p>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Target / Computed CP
+                        </p>
                         <p className="text-lg font-bold mt-1">
-                            {formulation.targetCpValue != null
-                                ? fmtPct(formulation.targetCpValue)
-                                : <span className="text-muted-foreground">—</span>}
+                            {fmtPct(forecast.targetCpValue)}
+                            {forecast.computedCpValue != null && (
+                                <span className="text-emerald-600">
+                                    {' '}→ {fmtPct(forecast.computedCpValue)}
+                                </span>
+                            )}
+                        </p>
+                    </div>
+                    <div>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Head / Weights
+                        </p>
+                        <p className="text-lg font-bold mt-1">{fmtNum(forecast.numberOfHead)} head</p>
+                        <p className="text-xs text-muted-foreground">
+                            {fmtKg(forecast.initialWeightKg)} → {fmtKg(forecast.targetWeightKg)}
                         </p>
                     </div>
                 </div>
             </div>
 
-            {nutrientEntries.length > 0 && (
-                <Card className="border-0 shadow-sm">
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-base">
-                            <Sparkles className="h-5 w-5 text-emerald-600" />
-                            Nutrient Summary
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                            {nutrientEntries.map(([key, value]) => (
-                                <div key={key}>
-                                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                                        {key.replace(/([A-Z])/g, ' $1').trim()}
-                                    </p>
-                                    <p className="text-lg font-bold mt-1">{fmtPct(value)}</p>
-                                </div>
-                            ))}
-                        </div>
-                    </CardContent>
-                </Card>
-            )}
-
+            {/* Stages */}
             <Card className="border-0 shadow-sm">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-base">
                         <Layers className="h-5 w-5 text-muted-foreground" />
-                        Ingredient Lines ({lines.length})
+                        Feeding Stages ({stages.length})
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
                     <DataTable>
                         <DataTableHeader>
-                            <DataTableHead className="w-12">#</DataTableHead>
-                            <DataTableHead>Ingredient</DataTableHead>
-                            <DataTableHead align="right">Quantity *</DataTableHead>
-                            <DataTableHead align="right">Share</DataTableHead>
-                            <DataTableHead align="right" className="hidden md:table-cell">Unit Cost</DataTableHead>
-                            <DataTableHead align="right">Line Cost</DataTableHead>
+                            <DataTableHead>Stage</DataTableHead>
+                            <DataTableHead align="right">Days</DataTableHead>
+                            <DataTableHead align="right">Feed / day</DataTableHead>
+                            <DataTableHead align="right">Meals / day</DataTableHead>
+                            <DataTableHead align="right">Stage total</DataTableHead>
                         </DataTableHeader>
                         <DataTableBody>
-                            {lines.length === 0 ? (
+                            {stages.length === 0 ? (
                                 <DataTableRow>
-                                    <DataTableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                                        No ingredient lines recorded.
+                                    <DataTableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                                        No stages recorded.
                                     </DataTableCell>
                                 </DataTableRow>
-                            ) : (
-                                lines.map((l, i) => (
-                                    <DataTableRow key={l.ingredientId ?? i}>
-                                        <DataTableCell className="text-muted-foreground text-sm">{i + 1}</DataTableCell>
-                                        <DataTableCell className="font-medium">{l.ingredientName}</DataTableCell>
-                                        <DataTableCell align="right" className="text-sm">
-                                            {Number(l.quantityKg ?? 0).toLocaleString(undefined, { maximumFractionDigits: 4 })}
-                                        </DataTableCell>
-                                        <DataTableCell align="right" className="text-sm">{fmtPct(l.percentage)}</DataTableCell>
-                                        <DataTableCell align="right" className="text-sm hidden md:table-cell">
-                                            {fmtMoney(l.unitCost, currency)}
-                                        </DataTableCell>
-                                        <DataTableCell align="right" className="text-sm font-medium">
-                                            {fmtMoney(l.lineCost, currency)}
-                                        </DataTableCell>
-                                    </DataTableRow>
-                                ))
-                            )}
+                            ) : stages.map((s, i) => (
+                                <DataTableRow key={s.stageIndex ?? i}>
+                                    <DataTableCell>
+                                        <div className="font-semibold text-gray-900">{s.stageName}</div>
+                                        <div className="text-xs text-gray-500">
+                                            {fmtKg(s.startWeightKg)} → {fmtKg(s.endWeightKg)}
+                                        </div>
+                                    </DataTableCell>
+                                    <DataTableCell align="right">{s.daysInStage} d</DataTableCell>
+                                    <DataTableCell align="right">{fmtKg(s.dailyFeedRequirementKg)}</DataTableCell>
+                                    <DataTableCell align="right">{s.feedingTimesPerDay}</DataTableCell>
+                                    <DataTableCell align="right" className="font-bold">
+                                        {fmtKg(s.feedConsumedKg)}
+                                    </DataTableCell>
+                                </DataTableRow>
+                            ))}
                         </DataTableBody>
                     </DataTable>
-                    <p className="text-[11px] text-muted-foreground px-4 py-3 border-t">
-                        * Quantities are expressed in each ingredient's stock unit (KG or L).
-                    </p>
                 </CardContent>
             </Card>
 
-            <ConfirmDialog
-                open={showDelete}
-                onClose={() => !deleting && setShowDelete(false)}
-                onConfirm={handleDelete}
-                submitting={deleting}
-                title="Delete Formulation"
-                description="Are you sure you want to delete this formulation? It will be hidden from all lists. Existing production batches that reference it are not affected."
-                buttonLabel="Delete"
-            />
+            {/* Inputs / metadata */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Card className="border-0 shadow-sm">
+                    <CardHeader>
+                        <CardTitle className="text-base">Inputs</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <dl className="space-y-3 text-sm">
+                            <div className="flex justify-between">
+                                <dt className="text-gray-500 flex items-center gap-2">
+                                    <Droplets className="h-4 w-4 text-blue-500" /> Water temperature
+                                </dt>
+                                <dd className="font-semibold">
+                                    {forecast.waterTemperatureC != null
+                                        ? `${forecast.waterTemperatureC} °C` : '—'}
+                                </dd>
+                            </div>
+                            <div className="flex justify-between">
+                                <dt className="text-gray-500 flex items-center gap-2">
+                                    <Target className="h-4 w-4 text-emerald-500" /> Target CP
+                                </dt>
+                                <dd className="font-semibold">{fmtPct(forecast.targetCpValue)}</dd>
+                            </div>
+                            <div className="flex justify-between">
+                                <dt className="text-gray-500 flex items-center gap-2">
+                                    <Cpu className="h-4 w-4 text-purple-500" /> Algorithm
+                                </dt>
+                                <dd className="font-mono text-xs bg-gray-50 px-2 py-1 rounded">
+                                    {forecast.algorithmVersion || '—'}
+                                </dd>
+                            </div>
+                            <div className="flex justify-between">
+                                <dt className="text-gray-500 flex items-center gap-2">
+                                    <TrendingUp className="h-4 w-4 text-amber-500" /> Estimated available
+                                </dt>
+                                <dd className="font-semibold">{fmtKg(forecast.estimatedAvailableKg)}</dd>
+                            </div>
+                        </dl>
+                    </CardContent>
+                </Card>
+
+                <Card className="border-0 shadow-sm">
+                    <CardHeader>
+                        <CardTitle className="text-base">Production Status</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p className="text-sm text-muted-foreground">
+                            A demand forecast is <strong>not</strong> a formulation.
+                            Use <strong>Produce Feed</strong> to atomically create a formulation
+                            and a feed batch from this forecast. The resulting formulation ID
+                            will then appear in the response and can be opened from the
+                            Formulations page.
+                        </p>
+                    </CardContent>
+                </Card>
+            </div>
+
+            {isMaster && (
+                <CreateProductionDialog
+                    open={showProduce}
+                    onClose={() => setShowProduce(false)}
+                    forecast={forecast}
+                    onSaved={(feedBatch, result) => {
+                        setShowProduce(false);
+                        const replay = result?.replayed === true;
+                        setFlash({
+                            type: 'success',
+                            text: replay
+                                ? 'Already produced (idempotent replay) — no new batch created.'
+                                : `Feed produced (${fmtKg(feedBatch?.producedKg)}) and added to store.`,
+                        });
+                        refetch();
+                    }}
+                />
+            )}
         </div>
     );
 }

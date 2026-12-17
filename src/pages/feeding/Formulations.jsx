@@ -36,11 +36,19 @@ export default function Formulations() {
         `/feeding/formulations?page=${page}&size=${PAGE_SIZE}`,
         { keepPreviousData: true }
     );
-    const { data: aggRes } = useFetch('/feeding/formulations?page=0&size=100');
+    const { data: aggRes, refetch: refetchAgg } = useFetch(
+        '/feeding/formulations?page=0&size=100',
+        { keepPreviousData: true }
+    );
 
     const items = res?.content || [];
     const all = aggRes?.content || [];
-    
+
+    const refreshAll = () => {
+        refetch();
+        refetchAgg();
+    };
+
     useEffect(() => {
         setPage(0);
     }, [mode, search]);
@@ -49,8 +57,12 @@ export default function Formulations() {
         const auto = all.filter((f) => f.mode === 'ALGORITHM').length;
         const totalKg = all.reduce((s, f) => s + Number(f.totalKg || 0), 0);
         const totalCost = all.reduce((s, f) => s + Number(f.totalCost || 0), 0);
-        return { count: all.length, auto, avgCostPerKg: totalKg > 0 ? totalCost / totalKg : 0 };
-    }, [all]);
+        return {
+            count: res?.totalElements ?? all.length,
+            auto,
+            avgCostPerKg: totalKg > 0 ? totalCost / totalKg : 0,
+        };
+    }, [all, res]);
 
     const recentFromTemplates = useMemo(
         () => all.filter((f) => f.formulaTemplateId).slice(0, 3),
@@ -104,7 +116,7 @@ export default function Formulations() {
                                 { key: 'targetCpValue', label: 'Target CP' },
                             ]}
                         />
-                        <BulkUploadButton stream="formulations" onFlash={setFlash} onUploaded={refetch} />
+                        <BulkUploadButton stream="formulations" onFlash={setFlash} onUploaded={refreshAll} />
                         <Button
                             className="bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white"
                             onClick={() => setShowCreate(true)}
@@ -326,7 +338,7 @@ export default function Formulations() {
                 onSaved={(c) => {
                     setShowCreate(false);
                     setFlash({ type: 'success', text: `Formulation "${c?.name}" created.` });
-                    refetch();
+                    refreshAll();
                 }}
             />
         </div>

@@ -1,32 +1,19 @@
-import { useState } from 'react';
 import { useIngredientStockAdjustments } from '@/hooks/useIngredients';
-import { formatDateTime, fmtNum } from '@/utils/formatters';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import PaginationControls from '@/components/shared/PaginationControls';
+import { formatDateTime, fmtKg } from '@/utils/formatters';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { History } from 'lucide-react';
 
-const PAGE_SIZE = 10;
-
-const TYPE_COLORS = {
-    ABSOLUTE_SET: 'bg-blue-50 text-blue-700 border-blue-200',
-    WRITEOFF:     'bg-red-50 text-red-700 border-red-200',
-    DELTA:        'bg-amber-50 text-amber-700 border-amber-200',
-};
-
 export default function StockAdjustmentHistoryDialog({ open, ingredient, onClose }) {
-    const [page, setPage] = useState(0);
-    const { data, loading } = useIngredientStockAdjustments(
-        ingredient?.id, page, PAGE_SIZE, open);
-    const items = data?.content || [];
-    const totalPages = data?.totalPages ?? 1;
-    const hasNext = data?.hasNext === true;
-    const hasPrev = data?.hasPrevious === true;
-
+    const { data: res, loading, error } = useIngredientStockAdjustments(
+        ingredient?.id, 0, 50, open && !!ingredient
+    );
     if (!ingredient) return null;
+    const rows = res?.content || [];
 
     return (
         <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-            <DialogContent className="sm:max-w-[720px]">
+            <DialogContent className="sm:max-w-[720px] max-h-[85vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <History className="h-5 w-5 text-primary-600" />
@@ -34,57 +21,55 @@ export default function StockAdjustmentHistoryDialog({ open, ingredient, onClose
                     </DialogTitle>
                 </DialogHeader>
 
-                <div className="space-y-3">
-                    {loading && items.length === 0 && (
-                        <div className="text-sm text-gray-500 py-6 text-center">Loading…</div>
-                    )}
-                    {!loading && items.length === 0 && (
-                        <div className="text-sm text-gray-500 py-6 text-center">
-                            No adjustments recorded yet.
-                        </div>
-                    )}
-                    {items.map((a) => {
-                        const delta = Number(a.delta ?? 0);
-                        return (
-                            <div key={a.id} className="rounded-lg border border-gray-100 bg-white p-3">
-                                <div className="flex items-start justify-between gap-3">
-                                    <div className="min-w-0">
-                                        <div className="flex items-center gap-2">
-                                            <span className={`text-[10px] uppercase font-semibold px-2 py-0.5 rounded border ${TYPE_COLORS[a.adjustmentType] || 'bg-gray-50 text-gray-700 border-gray-200'}`}>
-                                                {a.adjustmentType}
-                                            </span>
-                                            <span className="text-xs text-gray-500">
-                                                {formatDateTime(a.performedAt)}
-                                            </span>
-                                        </div>
-                                        <p className="text-sm text-gray-800 mt-1.5">
-                                            {fmtNum(a.previousQuantity)} → <span className="font-semibold">{fmtNum(a.newQuantity)}</span> {a.unit}
-                                        </p>
-                                        <p className="text-xs text-gray-500 mt-1 italic">"{a.reason}"</p>
-                                    </div>
-                                    <span className={`text-sm font-bold whitespace-nowrap ${delta > 0 ? 'text-emerald-600' : delta < 0 ? 'text-red-600' : 'text-gray-600'}`}>
-                                        {delta > 0 ? '+' : ''}{fmtNum(delta)}
-                                    </span>
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
+                {loading && <p className="text-sm text-muted-foreground py-4">Loading…</p>}
+                {error && <p className="text-sm text-red-600 py-4">{error}</p>}
 
-                {(items.length > 0 || page > 0) && (
-                    <PaginationControls
-                        pageNumber={page + 1}
-                        totalPages={totalPages}
-                        hasNext={hasNext}
-                        hasPrev={hasPrev}
-                        onNext={() => setPage((p) => p + 1)}
-                        onPrev={() => setPage((p) => Math.max(0, p - 1))}
-                        onPageNumberChange={(n) => setPage(n - 1)}
-                        loading={loading}
-                        itemCount={items.length}
-                        itemLabel="adjustment"
-                    />
+                {!loading && !error && rows.length === 0 && (
+                    <p className="text-sm text-muted-foreground py-8 text-center">
+                        No adjustments recorded yet.
+                    </p>
                 )}
+
+                {!loading && !error && rows.length > 0 && (
+                    <div className="border rounded-md overflow-hidden">
+                        <table className="w-full text-sm">
+                            <thead className="bg-muted/30 border-b text-xs uppercase text-muted-foreground">
+                            <tr>
+                                <th className="text-left px-3 py-2">When</th>
+                                <th className="text-right px-3 py-2">Previous</th>
+                                <th className="text-right px-3 py-2">New</th>
+                                <th className="text-right px-3 py-2">Delta</th>
+                                <th className="text-left px-3 py-2">Type</th>
+                                <th className="text-left px-3 py-2">Reason</th>
+                            </tr>
+                            </thead>
+                            <tbody className="divide-y">
+                            {rows.map((a) => (
+                                <tr key={a.id}>
+                                    <td className="px-3 py-2 whitespace-nowrap text-xs">
+                                        {formatDateTime(a.performedAt)}
+                                    </td>
+                                    <td className="px-3 py-2 text-right">{fmtKg(a.previousQuantity)}</td>
+                                    <td className="px-3 py-2 text-right">{fmtKg(a.newQuantity)}</td>
+                                    <td className={`px-3 py-2 text-right font-medium ${
+                                        Number(a.delta) >= 0 ? 'text-emerald-600' : 'text-red-600'
+                                    }`}>
+                                        {Number(a.delta) > 0 ? '+' : ''}{fmtKg(a.delta)}
+                                    </td>
+                                    <td className="px-3 py-2 text-xs">{a.adjustmentType}</td>
+                                    <td className="px-3 py-2 text-xs text-muted-foreground max-w-[220px] truncate">
+                                        {a.reason || '—'}
+                                    </td>
+                                </tr>
+                            ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>Close</Button>
+                </DialogFooter>
             </DialogContent>
         </Dialog>
     );
