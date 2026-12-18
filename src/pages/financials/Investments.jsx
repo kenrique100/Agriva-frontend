@@ -166,7 +166,7 @@ export default function Investments() {
         return true;
     });
 
-    const totalInvested = Number(totals.convertedTotalInvestment ?? totals.totalInvestment ?? 0);
+    const totalInvested = totals.conversionAvailable === false ? null : Number(totals.convertedTotalInvestment ?? totals.totalInvestment ?? 0);
     const displayCurrency = totals.displayCurrency || active?.displayCurrency || 'XAF';
     const activeCapital = Number(active?.conversionAvailable === true && active?.convertedAmount != null ? active.convertedAmount : active?.amount || 0);
     const spent = Number(active?.conversionAvailable === true && active?.convertedSpent != null ? active.convertedSpent : active?.spent ?? active?.spentAmount ?? 0);
@@ -201,7 +201,7 @@ export default function Investments() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Total invested</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(totalInvested, displayCurrency)}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{(totalInvested == null ? '—' : formatCurrency(totalInvested, displayCurrency))}</h3>
                     <p className="text-xs text-gray-400 mt-1">{totals.totalInvestments || 0} investments all time</p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
