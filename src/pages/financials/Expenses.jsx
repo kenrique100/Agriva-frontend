@@ -6,7 +6,7 @@ import {
     Plus, AlertTriangle, FileText, X, Edit, Trash2, MoreHorizontal, Eye, Upload, Download, Search, Filter, TrendingUp, TrendingDown,
     Clock, CheckCircle2, XCircle,
 } from 'lucide-react';
-import { formatCurrency, formatDate, extractErrorMessage } from '@/utils/formatters.js';
+import { formatCurrency, formatRecordCurrency, getRecordDisplayAmount, getDefaultCurrency, formatDate, extractErrorMessage } from '@/utils/formatters.js';
 import { openProtectedFile } from '@/utils/files.js';
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +41,7 @@ export default function Expenses() {
     const [activeCategory, setActiveCategory] = useState('ALL');
     const [isUploading, setIsUploading] = useState(false);
     const [allExpenses, setAllExpenses] = useState([]);
-    const [chartCurrency, setChartCurrency] = useState('XAF');
+    const [chartCurrency, setChartCurrency] = useState(() => getDefaultCurrency());
 
     const { data: response, loading, refetch } = useFetch(
         `/expenses?page=${page}&size=${PAGE_SIZE}`,
@@ -176,12 +176,12 @@ export default function Expenses() {
     });
 
     const chartData = useMemo(() => {
-        const total = allExpenses.reduce((sum, expense) => sum + ((expense.currency || 'XAF') === chartCurrency ? Number(expense.amountPaid || 0) : 0), 0);
+        const total = allExpenses.reduce((sum, expense) => sum + ((expense.displayCurrency || expense.currency || 'XAF') === chartCurrency ? getRecordDisplayAmount(expense, expense.amountPaid, expense.convertedAmountPaid) : 0), 0);
         if (total <= 0) return [];
         const grouped = allExpenses.reduce((groups, expense) => {
-            if ((expense.currency || 'XAF') !== chartCurrency) return groups;
+            if ((expense.displayCurrency || expense.currency || 'XAF') !== chartCurrency) return groups;
             const category = expense.category || 'MISCELLANEOUS';
-            groups[category] = (groups[category] || 0) + Number(expense.amountPaid || 0);
+            groups[category] = (groups[category] || 0) + getRecordDisplayAmount(expense, expense.amountPaid, expense.convertedAmountPaid);
             return groups;
         }, {});
         return Object.entries(grouped).map(([category, value]) => ({
@@ -233,17 +233,17 @@ export default function Expenses() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Total paid</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.totalPaid || 0, 'XAF')}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.convertedTotalAmountPaid ?? stats?.totalAmountPaid ?? stats?.totalPaid ?? 0, stats?.displayCurrency || 'XAF')}</h3>
                     <p className="text-xs text-gray-400 mt-1">Recorded expense payments</p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Expected</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.totalExpected || 0, 'XAF')}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.convertedTotalExpectedAmount ?? stats?.totalExpectedAmount ?? stats?.totalExpected ?? 0, stats?.displayCurrency || 'XAF')}</h3>
                     <p className="text-xs text-gray-400 mt-1">this month incl. unpaid</p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Due balance</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.totalDue || 0, 'XAF')}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.convertedTotalDueBalance ?? stats?.totalDueBalance ?? stats?.totalDue ?? 0, stats?.displayCurrency || 'XAF')}</h3>
                     <p className="text-xs text-gray-400 mt-1">to suppliers</p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
@@ -327,10 +327,10 @@ export default function Expenses() {
                                         </Badge>
                                     </DataTableCell>
                                     <DataTableCell align="right" className="font-bold text-red-600">
-                                        -{formatCurrency(exp.amountPaid, exp.currency)}
+                                        -{formatRecordCurrency(exp, exp.amountPaid, exp.convertedAmountPaid)}
                                     </DataTableCell>
                                     <DataTableCell align="right" className={Number(exp.dueBalance) > 0 ? 'text-amber-600 font-medium' : 'text-gray-500'}>
-                                        {formatCurrency(exp.dueBalance, exp.currency)}
+                                        {formatRecordCurrency(exp, exp.dueBalance, exp.convertedDueBalance)}
                                     </DataTableCell>
                                     <DataTableCell align="right">
                                         {exp.receipt ? (
@@ -401,16 +401,16 @@ export default function Expenses() {
                             </div>
                             <div>
                                 <p className="text-muted-foreground text-xs uppercase font-semibold">Amount Paid</p>
-                                <p className="font-semibold text-red-600 text-lg">-{formatCurrency(showDetails.amountPaid, showDetails.currency)}</p>
+                                <p className="font-semibold text-red-600 text-lg">-{formatRecordCurrency(showDetails, showDetails.amountPaid, showDetails.convertedAmountPaid)}</p>
                             </div>
                             <div>
                                 <p className="text-muted-foreground text-xs uppercase font-semibold">Expected</p>
-                                <p className="font-medium">{formatCurrency(showDetails.expectedAmount, showDetails.currency)}</p>
+                                <p className="font-medium">{formatRecordCurrency(showDetails, showDetails.expectedAmount, showDetails.convertedExpectedAmount)}</p>
                             </div>
                             <div>
                                 <p className="text-muted-foreground text-xs uppercase font-semibold">Due</p>
                                 <p className={`font-medium ${Number(showDetails.dueBalance) > 0 ? 'text-amber-600' : 'text-green-600'}`}>
-                                    {formatCurrency(showDetails.dueBalance, showDetails.currency)}
+                                    {formatRecordCurrency(showDetails, showDetails.dueBalance, showDetails.convertedDueBalance)}
                                 </p>
                             </div>
                             <div>
