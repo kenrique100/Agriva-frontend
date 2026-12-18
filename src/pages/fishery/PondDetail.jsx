@@ -146,7 +146,8 @@ export default function PondDetail() {
     };
 
     const handleAction = (key) => {
-        if (key === 'feed') setShowFeed(true);
+        if (key === 'add-stock') setShowAddStock(true);
+        else if (key === 'feed') setShowFeed(true);
         else if (key === 'mortality') setShowMortality(true);
         else if (key === 'sample') setShowSample(true);
         else if (key === 'harvest') setShowHarvest(true);
