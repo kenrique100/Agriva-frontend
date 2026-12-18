@@ -7,7 +7,7 @@ import {
     MoreHorizontal, Eye, Upload, Download, Search, Filter, TrendingUp, TrendingDown,
     Clock, XCircle,
 } from 'lucide-react';
-import { formatCurrency, formatRecordCurrency, getRecordDisplayAmount, formatDate, extractErrorMessage } from '@/utils/formatters.js';
+import { formatCurrency, formatRecordCurrency, getRecordDisplayAmount, getDefaultCurrency, formatDate, extractErrorMessage } from '@/utils/formatters.js';
 import { openProtectedFile } from '@/utils/files.js';
 import { CURRENCIES } from '@/utils/currencies.js';
 import { Button } from "@/components/ui/button";
