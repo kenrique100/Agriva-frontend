@@ -11,6 +11,13 @@ export function useFetch(url, options = {}) {
     const [tick, setTick]       = useState(0);
     const requestIdRef = useRef(0);
 
+    // Refetch all GET-backed views after a user changes their display currency.
+    useEffect(() => {
+        const refreshForCurrency = () => setTick((value) => value + 1);
+        window.addEventListener('agriva:currency-changed', refreshForCurrency);
+        return () => window.removeEventListener('agriva:currency-changed', refreshForCurrency);
+    }, []);
+
     useEffect(() => {
         if (skip || !url) {
             if (!keepPreviousData) setData(null);
