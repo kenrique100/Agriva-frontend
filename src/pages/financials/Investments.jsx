@@ -245,20 +245,20 @@ export default function Investments() {
                                 <div className="min-w-0">
                                     <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1">Spent</p>
                                     <p className="text-sm font-bold text-gray-900 truncate" title={formatCurrency(active.conversionAvailable === true && active.convertedSpent != null ? active.convertedSpent : (active.spent ?? active.spentAmount), active.conversionAvailable === true ? (active.displayCurrency || active.currency) : active.currency)}>
-                                        {formatCurrency(active.conversionAvailable === true && active.convertedSpent != null ? active.convertedSpent : active.spentAmount, active.conversionAvailable === true ? (active.displayCurrency || active.currency) : active.currency)}
+                                        {formatCurrency(active.conversionAvailable === true && active.convertedSpent != null ? active.convertedSpent : (active.spent ?? active.spentAmount), active.conversionAvailable === true ? (active.displayCurrency || active.currency) : active.currency)}
                                     </p>
                                 </div>
                                 <div className="min-w-0">
                                     <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1">Remaining</p>
                                     <p className="text-sm font-bold text-gray-900 truncate" title={formatCurrency(active.conversionAvailable === true && active.convertedRemaining != null ? active.convertedRemaining : (active.remaining ?? active.remainingAmount), active.conversionAvailable === true ? (active.displayCurrency || active.currency) : active.currency)}>
-                                        {formatCurrency(active.conversionAvailable === true && active.convertedRemaining != null ? active.convertedRemaining : active.remainingAmount, active.conversionAvailable === true ? (active.displayCurrency || active.currency) : active.currency)}
+                                        {formatCurrency(active.conversionAvailable === true && active.convertedRemaining != null ? active.convertedRemaining : (active.remaining ?? active.remainingAmount), active.conversionAvailable === true ? (active.displayCurrency || active.currency) : active.currency)}
                                     </p>
                                 </div>
                             </div>
                             <div className="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
                                 <div
                                     className="bg-emerald-500 h-full rounded-full"
-                                    style={{ width: `${Math.min(100, (Number(active.spentAmount) / Number(active.amount)) * 100)}%` }}
+                                    style={{ width: `${Math.min(100, (Number(active.spent ?? active.spentAmount) / Number(active.amount)) * 100)}%` }}
                                 />
                             </div>
                             <p className="text-xs font-semibold text-gray-500 mt-2 text-right">{Math.round((Number(active.spentAmount) / Number(active.amount)) * 100)}%</p>
