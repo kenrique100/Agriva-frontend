@@ -93,3 +93,23 @@ export const relativeDays = (isoDate) => {
     if (diff === 1) return 'yesterday';
     return `${diff} d ago`;
 };
+
+
+/**
+ * Format a backend-converted monetary value without ever relabelling an
+ * unconverted original amount. The original amount/currency remain the
+ * fallback when the exchange rate is unavailable.
+ */
+export const formatRecordCurrency = (record, originalAmount, convertedAmount, fallbackCurrency) => {
+    if (record?.conversionAvailable === true && convertedAmount !== undefined && convertedAmount !== null) {
+        return formatCurrency(convertedAmount, record.displayCurrency || getDefaultCurrency());
+    }
+    return formatCurrency(originalAmount, record?.currency || fallbackCurrency || getDefaultCurrency());
+};
+
+export const getRecordDisplayAmount = (record, originalAmount, convertedAmount) => {
+    if (record?.conversionAvailable === true && convertedAmount !== undefined && convertedAmount !== null) {
+        return Number(convertedAmount);
+    }
+    return Number(originalAmount || 0);
+};
