@@ -2,27 +2,19 @@ import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useFetch } from '@/hooks/useFetch';
 import { formatDate } from '@/utils/formatters';
-import { Plus, Search, Filter, UserCog } from 'lucide-react';
+import { Plus, Search, UserCog } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell } from '@/components/shared/DataTable';
 import PaginationControls from '@/components/shared/PaginationControls';
-import PersonnelStatusBadge from '@/components/personnel/PersonnelStatusBadge';
 import CreatePersonnelDialog from './CreatePersonnelDialog';
 
 const PAGE_SIZE = 10;
 const EXPECTED_HOURS = 160; // Standard baseline for 30 days
 
-const STATUS_TABS = [
-    { value: '', label: 'All' },
-    { value: 'ACTIVE', label: 'Active' },
-    { value: 'ON_LEAVE', label: 'On leave' },
-    { value: 'SUSPENDED', label: 'Suspended' },
-];
-
 export default function PersonnelList() {
     const [searchQuery, setSearchQuery] = useState('');
-    const [statusFilter, setStatusFilter] = useState('');
+    const [departmentFilter, setDepartmentFilter] = useState('');
     const [page, setPage] = useState(0);
     const [showCreate, setShowCreate] = useState(false);
 
@@ -36,23 +28,21 @@ export default function PersonnelList() {
         if (!allPersonnel.length) return { total: 0, active: 0, onLeave: 0, avgProd: 0, totalHours: 0 };
 
         const total = allPersonnel.length;
-        const active = allPersonnel.filter(p => p.status === 'ACTIVE').length;
-        const onLeave = allPersonnel.filter(p => p.status === 'ON_LEAVE').length;
         const totalHours = allPersonnel.reduce((sum, p) => sum + (p.totalHoursWorkedLast30Days || 0), 0);
 
         // Calculate average productivity (capped at 100% per person to avoid skewing)
         const totalPossibleHours = total * EXPECTED_HOURS;
         const avgProd = totalPossibleHours > 0 ? Math.round((totalHours / totalPossibleHours) * 100) : 0;
 
-        return { total, active, onLeave, avgProd, totalHours };
+        return { total, avgProd, totalHours };
     }, [allPersonnel]);
 
     // Filtering for the table
     const filteredPersonnel = useMemo(() => {
         let result = allPersonnel;
 
-        if (statusFilter) {
-            result = result.filter(p => p.status === statusFilter);
+        if (departmentFilter) {
+            result = result.filter(p => p.department === departmentFilter);
         }
 
         if (searchQuery) {
@@ -65,7 +55,7 @@ export default function PersonnelList() {
         }
 
         return result;
-    }, [allPersonnel, statusFilter, searchQuery]);
+    }, [allPersonnel, departmentFilter, searchQuery]);
 
     // Pagination
     const totalPages = Math.ceil(filteredPersonnel.length / PAGE_SIZE) || 1;
@@ -75,7 +65,7 @@ export default function PersonnelList() {
 
     useEffect(() => {
         setPage(0);
-    }, [searchQuery, statusFilter]);
+    }, [searchQuery, departmentFilter]);
 
     const goNext = () => { if (hasNext) setPage(p => p + 1); };
     const goPrev = () => { if (hasPrev) setPage(p => Math.max(0, p - 1)); };
@@ -84,11 +74,6 @@ export default function PersonnelList() {
     const topProductivity = [...allPersonnel]
         .sort((a, b) => (b.totalHoursWorkedLast30Days || 0) - (a.totalHoursWorkedLast30Days || 0))
         .slice(0, 4);
-
-    // Find recent status changes for the sidebar
-    const recentStatusChanges = allPersonnel
-        .filter(p => ['ON_LEAVE', 'SUSPENDED'].includes(p.status))
-        .slice(0, 3);
 
     return (
         <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
@@ -115,16 +100,11 @@ export default function PersonnelList() {
             </div>
 
             {/* Top Stat Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Team members</p>
                     <h3 className="text-2xl font-bold text-gray-900">{stats.total}</h3>
                     <p className="text-xs text-gray-400 mt-1">{stats.active} active <span className="text-gray-300">·</span> on this farm</p>
-                </div>
-                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
-                    <p className="text-sm font-medium text-gray-500 mb-1">On leave</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{stats.onLeave}</h3>
-                    <p className="text-xs text-gray-400 mt-1">back 28 Nov <span className="text-gray-300">·</span> currently</p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Avg productivity</p>
@@ -143,21 +123,16 @@ export default function PersonnelList() {
                 {/* Left Column: Table */}
                 <div className="lg:col-span-2 bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
                     <div className="p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4 bg-gray-50/50">
-                        <div className="flex flex-wrap items-center gap-2">
-                            {STATUS_TABS.map(tab => (
-                                <Button
-                                    key={tab.value}
-                                    variant={statusFilter === tab.value ? 'default' : 'ghost'}
-                                    className={statusFilter === tab.value ? 'bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white rounded-full px-4 h-8 text-xs' : 'rounded-full px-4 h-8 text-xs text-gray-600'}
-                                    onClick={() => setStatusFilter(tab.value)}
-                                >
-                                    {tab.label}
-                                </Button>
-                            ))}
+                        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                            <label htmlFor="personnel-department-filter" className="text-xs font-medium text-gray-500">Department</label>
+                            <select id="personnel-department-filter" value={departmentFilter} onChange={e => setDepartmentFilter(e.target.value)}
+                                className="h-9 min-w-[180px] rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 focus:border-[#0B4E2E] focus:outline-none focus:ring-2 focus:ring-[#0B4E2E]/15">
+                                <option value="">All departments</option>
+                                {[...new Set(allPersonnel.map(p => p.department).filter(Boolean))].sort().map(department => (
+                                    <option key={department} value={department}>{department.replace(/_/g, ' ')}</option>
+                                ))}
+                            </select>
                         </div>
-                        <Button variant="outline" size="sm" className="h-8 text-xs bg-white">
-                            <Filter className="h-3 w-3 mr-2" /> Filter
-                        </Button>
                     </div>
 
                     <DataTable>
@@ -166,11 +141,11 @@ export default function PersonnelList() {
                             <DataTableHead>Department</DataTableHead>
                             <DataTableHead className="hidden md:table-cell">Employed</DataTableHead>
                             <DataTableHead>Productivity</DataTableHead>
-                            <DataTableHead>Status</DataTableHead>
+                            
                         </DataTableHeader>
                         <DataTableBody>
                             {loading && allPersonnel.length === 0 ? (
-                                <DataTableRow><DataTableCell colSpan={5} className="text-center py-8">Loading...</DataTableCell></DataTableRow>
+                                <DataTableRow><DataTableCell colSpan={4} className="text-center py-8">Loading...</DataTableCell></DataTableRow>
                             ) : paginatedPersonnel.length === 0 ? (
                                 <DataTableRow><DataTableCell colSpan={5} className="text-center py-8 text-gray-500">
                                     <UserCog className="h-8 w-8 mx-auto mb-2 opacity-40" />
@@ -195,22 +170,13 @@ export default function PersonnelList() {
                                             {p.dateOfEmployment ? formatDate(p.dateOfEmployment) : '—'}
                                         </DataTableCell>
                                         <DataTableCell>
-                                            {['ACTIVE', 'ON_LEAVE', 'SUSPENDED'].includes(p.status) ? (
-                                                <div className="flex items-center gap-2">
-                                                    <div className="w-16 bg-gray-100 h-1.5 rounded-full overflow-hidden">
-                                                        <div
-                                                            className={`h-full rounded-full ${prodPct >= 80 ? 'bg-emerald-500' : prodPct >= 60 ? 'bg-blue-500' : 'bg-amber-500'}`}
-                                                            style={{ width: `${prodPct}%` }}
-                                                        />
-                                                    </div>
-                                                    <span className="text-xs font-semibold text-gray-700 w-8">{prodPct}%</span>
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-16 bg-gray-100 h-1.5 rounded-full overflow-hidden">
+                                                    <div className={`h-full rounded-full ${prodPct >= 80 ? 'bg-emerald-500' : prodPct >= 60 ? 'bg-blue-500' : 'bg-amber-500'}`}
+                                                        style={{ width: `${prodPct}%` }} />
                                                 </div>
-                                            ) : (
-                                                <span className="text-gray-400 text-sm">—</span>
-                                            )}
-                                        </DataTableCell>
-                                        <DataTableCell>
-                                            <PersonnelStatusBadge status={p.status} />
+                                                <span className="text-xs font-semibold text-gray-700 w-8">{prodPct}%</span>
+                                            </div>
                                         </DataTableCell>
                                     </DataTableRow>
                                 );
@@ -250,34 +216,6 @@ export default function PersonnelList() {
                         </div>
                     </div>
 
-                    {/* Status History Sidebar */}
-                    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-                        <h3 className="text-sm font-bold text-gray-900 mb-4">Status history</h3>
-                        <div className="space-y-4">
-                            {recentStatusChanges.length === 0 ? (
-                                <p className="text-xs text-gray-500">No recent changes</p>
-                            ) : recentStatusChanges.map(p => (
-                                <div key={p.id} className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs ${p.status === 'SUSPENDED' ? 'bg-red-500' : 'bg-amber-500'}`}>
-                                            {p.status === 'SUSPENDED' ? 'S' : 'L'}
-                                        </div>
-                                        <div>
-                                            <p className="text-xs font-semibold text-gray-900">
-                                                {p.status === 'SUSPENDED' ? 'Suspension' : 'On leave'}
-                                            </p>
-                                            <p className="text-[10px] text-gray-500">
-                                                {p.name} · {p.statusExpiration ? `until ${formatDate(p.statusExpiration)}` : 'currently'}
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <span className={`text-[10px] font-bold ${p.status === 'SUSPENDED' ? 'text-red-600' : 'text-amber-600'}`}>
-                                        {p.status === 'SUSPENDED' ? 'Active' : 'Away'}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
                 </div>
             </div>
 
