@@ -122,7 +122,7 @@ export default function Incomes() {
         try {
             const records = await fetchAllFinanceRecords('/incomes');
             setAllIncomes(records);
-            setChartCurrency((current) => records.some((item) => item.currency === current) ? current : records.find((item) => item.currency)?.currency || 'XAF');
+            setChartCurrency((current) => records.some((item) => (item.displayCurrency || item.currency) === current) ? current : records.find((item) => item.displayCurrency || item.currency)?.displayCurrency || records.find((item) => item.currency)?.currency || getDefaultCurrency());
         } catch { setAllIncomes([]); }
     };
     useEffect(() => { refreshAllIncomes(); }, []);
