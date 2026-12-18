@@ -88,11 +88,13 @@ export default function Dashboard() {
     const farmInvestment = farmTotals?.totalInvestment;
     const personalIncome = personalTotals?.totalIncome;
     const fmtMaybe = (value) => value == null ? '—' : formatCurrency(value, workingCurrency);
-    const netPosition = farmTotals?.netPosition != null
-        ? farmTotals.netPosition
-        : farmIncome != null && farmExpense != null
-            ? number(farmIncome) - number(farmExpense)
-            : null;
+    const netPosition = mixedCurrency
+        ? null
+        : farmTotals?.netPosition != null
+            ? farmTotals.netPosition
+            : farmIncome != null && farmExpense != null
+                ? number(farmIncome) - number(farmExpense)
+                : null;
 
     const { chartData, recentTransactions } = useMemo(() => ({
         chartData: buildMonthlySeries(incomeRes?.content || [], expenseRes?.content || []),
@@ -226,7 +228,7 @@ export default function Dashboard() {
                             const amount = positive ? income : expense > 0 ? expense : investment;
                             const Icon = positive ? ArrowUpRight : ArrowDownRight;
                             const color = positive ? 'text-emerald-700 bg-emerald-50' : expense > 0 ? 'text-rose-700 bg-rose-50' : 'text-sky-700 bg-sky-50';
-                            return <div key={tx.id} className="flex min-w-0 items-center gap-3 py-3 first:pt-0 last:pb-0"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${color}`}><Icon className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-slate-900">{tx.transactionRef || tx.notes || 'Transaction'}</p><p className="mt-1 truncate text-[11px] text-slate-500">{tx.recordedByUsername || 'System'} · {formatDate(tx.occurredAt)}</p></div><p className={`shrink-0 text-right text-xs font-semibold tabular-nums ${positive ? 'text-emerald-700' : 'text-slate-700'}`}>{amount > 0 ? `${positive ? '+' : '−'}${formatCurrency(amount, workingCurrency)}` : '—'}</p></div>;
+                            return <div key={tx.id} className="flex min-w-0 items-center gap-3 py-3 first:pt-0 last:pb-0"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${color}`}><Icon className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-slate-900">{tx.transactionRef || tx.notes || 'Transaction'}</p><p className="mt-1 truncate text-[11px] text-slate-500">{tx.recordedByUsername || 'System'} · {formatDate(tx.occurredAt)}</p></div><p className={`shrink-0 text-right text-xs font-semibold tabular-nums ${positive ? 'text-emerald-700' : 'text-slate-700'}`}>{amount > 0 ? `${positive ? '+' : '−'}${mixedCurrency ? amount.toLocaleString() : formatCurrency(amount, workingCurrency)}` : '—'}</p></div>;
                         })}</div>}
                     </Panel>
 
