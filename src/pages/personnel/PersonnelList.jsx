@@ -173,9 +173,9 @@ export default function PersonnelList() {
                             {loading && allPersonnel.length === 0 ? (
                                 <DataTableRow><DataTableCell colSpan={canManagePersonnel ? 5 : 4} className="text-center py-8">Loading personnel...</DataTableCell></DataTableRow>
                             ) : response == null && !loading ? (
-                                <DataTableRow><DataTableCell colSpan={4} className="text-center py-8 text-red-600">Could not load personnel. Please refresh and try again.</DataTableCell></DataTableRow>
+                                <DataTableRow><DataTableCell colSpan={canManagePersonnel ? 5 : 4} className="text-center py-8 text-red-600">Could not load personnel. Please refresh and try again.</DataTableCell></DataTableRow>
                             ) : paginatedPersonnel.length === 0 ? (
-                                <DataTableRow><DataTableCell colSpan={4} className="text-center py-8 text-gray-500">
+                                <DataTableRow><DataTableCell colSpan={canManagePersonnel ? 5 : 4} className="text-center py-8 text-gray-500">
                                     <UserCog className="h-8 w-8 mx-auto mb-2 opacity-40" />
                                     No personnel found
                                 </DataTableCell></DataTableRow>
@@ -208,17 +208,17 @@ export default function PersonnelList() {
                                         </DataTableCell>
                                         {canManagePersonnel && (
                                             <DataTableCell>
-                                                <div className="flex items-center justify-end gap-1">
+                                                <div className="flex flex-wrap items-center justify-end gap-1 sm:gap-1.5 min-w-[124px]">
                                                     <Link to={`/personnel/${p.id}`} aria-label={`View ${p.name}`}
-                                                        title="View personnel" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-emerald-50 hover:text-[#0B4E2E]">
+                                                        title="View personnel" className="inline-flex h-10 w-10 sm:h-9 sm:w-9 lg:h-8 lg:w-8 items-center justify-center rounded-lg text-gray-600 hover:bg-emerald-50 hover:text-[#0B4E2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4E2E]">
                                                         <Eye className="h-4 w-4" />
                                                     </Link>
                                                     <button type="button" onClick={() => setEditingPersonnel(p)} aria-label={`Edit ${p.name}`}
-                                                        title="Edit personnel" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-blue-50 hover:text-blue-700">
+                                                        title="Edit personnel" className="inline-flex h-10 w-10 sm:h-9 sm:w-9 lg:h-8 lg:w-8 items-center justify-center rounded-lg text-gray-600 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
                                                         <Edit className="h-4 w-4" />
                                                     </button>
                                                     <button type="button" onClick={() => { setActionError(''); setDeletingPersonnel(p); }} aria-label={`Delete ${p.name}`}
-                                                        title="Delete personnel" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-red-50 hover:text-red-700">
+                                                        title="Delete personnel" className="inline-flex h-10 w-10 sm:h-9 sm:w-9 lg:h-8 lg:w-8 items-center justify-center rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600">
                                                         <Trash2 className="h-4 w-4" />
                                                     </button>
                                                 </div>
