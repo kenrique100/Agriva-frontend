@@ -18,13 +18,36 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const number = (value) => Number(value || 0);
 const monthKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 
-function buildMonthlySeries(incomes = [], expenses = []) {
-    // Never add unconverted source-currency values to a chart labelled with the preferred currency.
-    if (incomes.some((item) => item.conversionAvailable === false)
-        || expenses.some((item) => item.conversionAvailable === false)) return [];
-    const now = new Date();
+function buildMonthlySeries(incomes = [], expenses = [], displayCurrency = 'XAF') {
+    const validIncomes = incomes.map((item) => {
+        const date = new Date(item.incomeDate || item.createdAt);
+        const converted = item.conversionAvailable === true && item.convertedAmountReceived != null;
+        const sameCurrency = String(item.currency || '').toUpperCase() === String(displayCurrency).toUpperCase();
+        const amount = converted ? item.convertedAmountReceived : sameCurrency ? item.amountReceived : null;
+        return { date, amount };
+    }).filter((item) => !Number.isNaN(item.date.getTime()) && item.amount != null);
+
+    const validExpenses = expenses.map((item) => {
+        const date = new Date(item.expenseDate || item.createdAt);
+        const converted = item.conversionAvailable === true && item.convertedAmountPaid != null;
+        const sameCurrency = String(item.currency || '').toUpperCase() === String(displayCurrency).toUpperCase();
+        const amount = converted ? item.convertedAmountPaid : sameCurrency ? item.amountPaid : null;
+        return { date, amount };
+    }).filter((item) => !Number.isNaN(item.date.getTime()) && item.amount != null);
+
+    const allDates = [...validIncomes, ...validExpenses].map((item) => item.date);
+    if (allDates.length === 0) return [];
+
+    // Anchor the six-month window to the latest recorded activity when the farm's
+    // newest records are older than the current month; otherwise recent history vanishes.
+    const latestRecord = new Date(Math.max(...allDates.map((date) => date.getTime())));
+    const currentMonth = new Date();
+    const anchor = latestRecord.getFullYear() < currentMonth.getFullYear()
+        || (latestRecord.getFullYear() === currentMonth.getFullYear() && latestRecord.getMonth() < currentMonth.getMonth() - 1)
+        ? latestRecord : currentMonth;
+
     const months = Array.from({ length: 6 }, (_, index) => {
-        const date = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
+        const date = new Date(anchor.getFullYear(), anchor.getMonth() - (5 - index), 1);
         return {
             key: monthKey(date),
             name: MONTHS[date.getMonth()],
@@ -35,17 +58,13 @@ function buildMonthlySeries(incomes = [], expenses = []) {
     });
     const byMonth = new Map(months.map((month) => [month.key, month]));
 
-    incomes.forEach((item) => {
-        const date = new Date(item.incomeDate);
-        if (Number.isNaN(date.getTime())) return;
+    validIncomes.forEach(({ date, amount }) => {
         const month = byMonth.get(monthKey(date));
-        if (month) month.income += number(item.conversionAvailable === true && item.convertedAmountReceived != null ? item.convertedAmountReceived : item.amountReceived);
+        if (month) month.income += number(amount);
     });
-    expenses.forEach((item) => {
-        const date = new Date(item.expenseDate);
-        if (Number.isNaN(date.getTime())) return;
+    validExpenses.forEach(({ date, amount }) => {
         const month = byMonth.get(monthKey(date));
-        if (month) month.expense += number(item.conversionAvailable === true && item.convertedAmountPaid != null ? item.convertedAmountPaid : item.amountPaid);
+        if (month) month.expense += number(amount);
     });
     return months;
 }
@@ -97,9 +116,9 @@ export default function Dashboard() {
         : (farmTotals?.convertedNetPosition ?? farmTotals?.netPosition ?? (farmIncome != null && farmExpense != null ? number(farmIncome) - number(farmExpense) : null));
 
     const { chartData, recentTransactions } = useMemo(() => ({
-        chartData: buildMonthlySeries(incomeRes?.content || [], expenseRes?.content || []),
+        chartData: buildMonthlySeries(incomeRes?.content || [], expenseRes?.content || [], workingCurrency),
         recentTransactions: transactionsRes?.content || [],
-    }), [transactionsRes, incomeRes, expenseRes]);
+    }), [transactionsRes, incomeRes, expenseRes, workingCurrency]);
 
     const productivity = productivityRes?.users || [];
     const tasks = tasksRes?.content || [];
@@ -157,11 +176,11 @@ export default function Dashboard() {
 
             <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-3">
                 <div className="min-w-0 space-y-5 xl:col-span-2">
-                    <Panel title="Income and expenses" subtitle="Monthly totals from the latest 100 income and expense records returned by the API.">
+                    <Panel title="Income and expenses" subtitle="Monthly totals from the latest income and expense records available in your selected currency.">
                         <div className="mb-4 flex flex-wrap items-center gap-4 text-xs text-slate-600">
                             <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />Income</span>
                             <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-amber-500" />Expenses</span>
-                            {(loadingIncome || loadingExpense) && <span className="text-slate-400">Updating chart…</span>}
+                            {(loadingIncome || loadingExpense) && <span className="text-slate-400">Loading financial records…</span>}{!loadingIncome && incomeRes?.content?.length === 0 && <span className="text-slate-400">No income records returned</span>}{!loadingExpense && expenseRes?.content?.length === 0 && <span className="text-slate-400">No expense records returned</span>}
                         </div>
                         <div className="h-64 min-w-0 sm:h-72" role="img" aria-label="Monthly income and expenses area chart">
                             {chartData.length > 0 ? (
@@ -179,7 +198,7 @@ export default function Dashboard() {
                                         <Area type="monotone" dataKey="expense" name="expense" stroke="#d97706" strokeWidth={2.5} fill="url(#agrivaExpenseFill)" />
                                     </AreaChart>
                                 </ResponsiveContainer>
-                            ) : <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 text-sm text-slate-500">No financial records available for this period.</div>}
+                            ) : <div className="flex h-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 px-4 text-center text-sm text-slate-500">{(incomeRes?.content?.length || 0) + (expenseRes?.content?.length || 0) === 0 ? 'No income or expense records were returned by the API.' : 'Records were fetched, but none have a usable date and amount in the selected display currency.'}</div>}
                         </div>
                     </Panel>
 
