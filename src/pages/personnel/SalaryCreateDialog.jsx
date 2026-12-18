@@ -13,7 +13,7 @@ export default function SalaryCreateDialog({ open, onClose, onSaved }) {
     const { data: activeInvestment } = useActiveInvestment();
     const personnel = personnelPage?.content || [];
     const hasActive = !!activeInvestment?.id;
-    const remaining = Number(activeInvestment?.remainingAmount ?? 0);
+    const remaining = Number(activeInvestment?.conversionAvailable === true && activeInvestment?.convertedRemaining != null ? activeInvestment.convertedRemaining : (activeInvestment?.remaining ?? activeInvestment?.remainingAmount ?? 0));
 
     const [form, setForm] = useState({ personnelId: '', amount: '', paymentDate: '' });
     const [error, setError] = useState('');
@@ -54,7 +54,7 @@ export default function SalaryCreateDialog({ open, onClose, onSaved }) {
                         <div className="rounded border border-green-200 bg-green-50 p-3 text-sm text-green-900">
                             <Wallet className="inline h-4 w-4 mr-1" />
                             Active investment: <strong>{activeInvestment.investorName}</strong>. Remaining:
-                            {' '}<strong>{formatCurrency(remaining, activeInvestment.currency)}</strong>
+                            {' '}<strong>{formatCurrency(remaining, activeInvestment.conversionAvailable === true ? (activeInvestment.displayCurrency || 'XAF') : (activeInvestment.currency || 'XAF'))}</strong>
                         </div>
                     )}
 
