@@ -322,7 +322,7 @@ export default function Incomes() {
         const total = allIncomes.reduce((sum, income) => sum + (((income.conversionAvailable === true ? income.displayCurrency : income.currency) || 'XAF') === chartCurrency ? getRecordDisplayAmount(income, income.amountReceived, income.convertedAmountReceived) : 0), 0);
         if (total <= 0) return [];
         const grouped = allIncomes.reduce((groups, income) => {
-            if ((income.displayCurrency || income.currency || 'XAF') !== chartCurrency) return groups;
+            if (((income.conversionAvailable === true ? income.displayCurrency : income.currency) || 'XAF') !== chartCurrency) return groups;
             const category = income.category || 'MISCELLANEOUS';
             groups[category] = (groups[category] || 0) + getRecordDisplayAmount(income, income.amountReceived, income.convertedAmountReceived);
             return groups;
