@@ -56,9 +56,9 @@ export default function AdminFarms() {
                 </div>
             )}
 
-            <Card>
+            <Card className="flex flex-1 flex-col">
                 <CardHeader><CardTitle>Farm Overview</CardTitle></CardHeader>
-                <CardContent>
+                <CardContent className="flex flex-1 flex-col">
                     <Table>
                         <TableHeader>
                             <TableRow>
