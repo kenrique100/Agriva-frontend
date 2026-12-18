@@ -230,7 +230,7 @@ export default function FarmUsers() {
                 </DialogContent>
             </Dialog>
 
-            <div className="rounded-md border bg-white shadow-sm overflow-x-auto flex flex-col">
+            <div className="flex flex-1 flex-col rounded-md border bg-white shadow-sm overflow-x-auto">
                 <Table>
                     <TableHeader>
                         <TableRow>
