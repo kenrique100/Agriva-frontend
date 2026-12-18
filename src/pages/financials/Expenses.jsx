@@ -58,7 +58,7 @@ export default function Expenses() {
 
     const { data: activeInvestment, refetch: refetchActiveInvestment } = useFetch('/investments/active');
     const hasActive = !!activeInvestment?.id;
-    const remaining = Number(activeInvestment?.conversionAvailable === true && activeInvestment?.convertedRemaining != null ? activeInvestment.convertedRemaining : (activeInvestment?.remaining ?? activeInvestment?.remainingAmount ?? 0));
+    const remaining = Number(activeInvestment?.remaining ?? activeInvestment?.remainingAmount ?? 0);
     const activeExhausted = hasActive && remaining <= 0;
     const canRecordExpense = hasActive && !activeExhausted;
 
