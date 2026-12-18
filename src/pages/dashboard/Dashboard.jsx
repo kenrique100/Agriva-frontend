@@ -115,10 +115,51 @@ export default function Dashboard() {
         ? null
         : (farmTotals?.convertedNetPosition ?? farmTotals?.netPosition ?? (farmIncome != null && farmExpense != null ? number(farmIncome) - number(farmExpense) : null));
 
-    const { chartData, recentTransactions } = useMemo(() => ({
-        chartData: buildMonthlySeries(incomeRes?.content || [], expenseRes?.content || [], workingCurrency),
-        recentTransactions: transactionsRes?.content || [],
-    }), [transactionsRes, incomeRes, expenseRes, workingCurrency]);
+    const { chartData, recentTransactions } = useMemo(() => {
+        const incomeItems = (incomeRes?.content || []).map((item) => ({
+            id: `income-${item.id}`,
+            sourceId: item.id,
+            type: 'INCOME',
+            title: item.reason || item.category || 'Income',
+            date: item.incomeDate || item.createdAt,
+            amount: item.convertedAmountReceived ?? item.amountReceived,
+            currency: item.displayCurrency || item.currency,
+            conversionAvailable: item.conversionAvailable,
+            createdBy: item.createdByUsername,
+        }));
+        const expenseItems = (expenseRes?.content || []).map((item) => ({
+            id: `expense-${item.id}`,
+            sourceId: item.id,
+            type: 'EXPENSE',
+            title: item.reason || item.category || 'Expense',
+            date: item.expenseDate || item.createdAt,
+            amount: item.convertedAmountPaid ?? item.amountPaid,
+            currency: item.displayCurrency || item.currency,
+            conversionAvailable: item.conversionAvailable,
+            createdBy: item.createdByUsername,
+        }));
+        const financialItems = [...incomeItems, ...expenseItems]
+            .filter((item) => item.date)
+            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+            .slice(0, 5);
+
+        // Income and expense records are the source of truth for recent activity.
+        // The ledger endpoint can be empty for older records that have not been backfilled.
+        const ledgerItems = (transactionsRes?.content || []).map((item) => ({
+            id: item.id,
+            type: item.primaryType || 'TRANSACTION',
+            title: item.transactionRef || item.notes || 'Transaction',
+            date: item.occurredAt || item.createdAt,
+            amount: item.convertedTotalAmount ?? item.totalAmount,
+            currency: item.displayCurrency,
+            conversionAvailable: item.conversionAvailable,
+            createdBy: item.createdByUsername,
+        }));
+        return {
+            chartData: buildMonthlySeries(incomeRes?.content || [], expenseRes?.content || [], workingCurrency),
+            recentTransactions: financialItems.length > 0 ? financialItems : ledgerItems.slice(0, 5),
+        };
+    }, [transactionsRes, incomeRes, expenseRes, workingCurrency]);
 
     const productivity = productivityRes?.users || [];
     const tasks = tasksRes?.content || [];
@@ -240,16 +281,16 @@ export default function Dashboard() {
 
                     <Panel title="Recent transactions" subtitle="Latest activity recorded for your farm." action={<Link to="/transactions" className="text-xs font-semibold text-emerald-800 hover:underline">View all</Link>}>
                         {loadingTransactions ? <p className="py-6 text-center text-xs text-slate-500">Loading recent transactions…</p> : transactionsError ? <Empty text="Recent transactions could not be loaded. Please try again." /> : recentTransactions.length === 0 ? <Empty text="No recent transactions yet." /> : <div className="divide-y divide-slate-100">{recentTransactions.map((tx) => {
-                            const type = String(tx.primaryType || '').toUpperCase();
+                            const type = String(tx.type || '').toUpperCase();
                             const income = type.includes('INCOME');
                             const expense = type.includes('EXPENSE');
                             const investment = type.includes('INVESTMENT');
                             const positive = income;
-                            const amount = tx.conversionAvailable === false ? null : number(tx.convertedTotalAmount ?? tx.totalAmount);
+                            const amount = tx.conversionAvailable === false ? null : number(tx.amount);
                             const Icon = income ? ArrowUpRight : ArrowDownRight;
                             const color = income ? 'text-emerald-700 bg-emerald-50' : expense ? 'text-rose-700 bg-rose-50' : 'text-sky-700 bg-sky-50';
-                            const typeLabel = income ? 'Income' : expense ? 'Expense' : investment ? 'Investment' : (tx.primaryType || 'Transaction').replace(/_/g, ' ');
-                            return <div key={tx.id} className="flex min-w-0 items-center gap-3 py-3 first:pt-0 last:pb-0"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${color}`}><Icon className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-slate-900">{tx.transactionRef || tx.notes || typeLabel}</p><p className="mt-1 truncate text-[11px] text-slate-500">{typeLabel} · {tx.createdByUsername || 'System'} · {formatDate(tx.occurredAt)}</p></div><p className={`shrink-0 text-right text-xs font-semibold tabular-nums ${positive ? 'text-emerald-700' : 'text-slate-700'}`}>{amount == null ? '—' : `${positive ? '+' : '−'}${mixedCurrency ? amount.toLocaleString() : formatCurrency(amount, tx.displayCurrency || workingCurrency)}`}</p></div>;
+                            const typeLabel = income ? 'Income' : expense ? 'Expense' : investment ? 'Investment' : type.replace(/_/g, ' ') || 'Transaction';
+                            return <div key={tx.id} className="flex min-w-0 items-center gap-3 py-3 first:pt-0 last:pb-0"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${color}`}><Icon className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-slate-900">{tx.title || typeLabel}</p><p className="mt-1 truncate text-[11px] text-slate-500">{typeLabel} · {tx.createdBy || 'System'} · {formatDate(tx.date)}</p></div><p className={`shrink-0 text-right text-xs font-semibold tabular-nums ${positive ? 'text-emerald-700' : 'text-slate-700'}`}>{amount == null ? '—' : `${positive ? '+' : '−'}${mixedCurrency ? amount.toLocaleString() : formatCurrency(amount, tx.currency || workingCurrency)}`}</p></div>;
                         })}</div>}
                     </Panel>
 
