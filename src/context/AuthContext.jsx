@@ -51,6 +51,11 @@ export const AuthProvider = ({ children }) => {
         setUser((prev) => {
             const next = { ...(prev || {}), ...partial };
             try { localStorage.setItem(USER_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+            if (partial?.preferredCurrency && partial.preferredCurrency !== prev?.preferredCurrency) {
+                window.dispatchEvent(new CustomEvent('agriva:currency-changed', {
+                    detail: { currency: partial.preferredCurrency },
+                }));
+            }
             return next;
         });
     }, []);
