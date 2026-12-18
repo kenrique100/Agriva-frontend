@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Search, ArrowDownLeft, ArrowUpRight, Wallet, RefreshCw } from 'lucide-react';
-import api from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 import { formatCurrency, formatDate, extractErrorMessage } from '@/utils/formatters';
 import { fetchAllFinanceRecords } from '@/utils/financeRecords';
