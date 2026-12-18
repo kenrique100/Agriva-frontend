@@ -73,9 +73,15 @@ export default function Expenses() {
         try {
             const records = await fetchAllFinanceRecords('/expenses');
             setAllExpenses(records);
-            setChartCurrency((current) => records.some((item) => (item.displayCurrency || item.currency) === current) ? current : records.find((item) => item.displayCurrency || item.currency)?.displayCurrency || records.find((item) => item.currency)?.currency || getDefaultCurrency());
+            setChartCurrency((current) => records.some((item) => (item.displayCurrency || item.currency) === current) ? current : records.find((item) => item.conversionAvailable === true && item.displayCurrency)?.displayCurrency || records.find((item) => item.currency)?.currency || getDefaultCurrency());
         } catch { setAllExpenses([]); }
     };
+    useEffect(() => {
+        refreshAllExpenses();
+        const refreshForCurrency = () => refreshAllExpenses();
+        window.addEventListener('agriva:currency-changed', refreshForCurrency);
+        return () => window.removeEventListener('agriva:currency-changed', refreshForCurrency);
+    }, []);
     useEffect(() => { refreshAllExpenses(); }, []);
 
     const bulkInputRef = useRef(null);
@@ -176,7 +182,7 @@ export default function Expenses() {
     });
 
     const chartData = useMemo(() => {
-        const total = allExpenses.reduce((sum, expense) => sum + ((expense.displayCurrency || expense.currency || 'XAF') === chartCurrency ? getRecordDisplayAmount(expense, expense.amountPaid, expense.convertedAmountPaid) : 0), 0);
+        const total = allExpenses.reduce((sum, expense) => sum + (((expense.conversionAvailable === true ? expense.displayCurrency : expense.currency) || 'XAF') === chartCurrency ? getRecordDisplayAmount(expense, expense.amountPaid, expense.convertedAmountPaid) : 0), 0);
         if (total <= 0) return [];
         const grouped = allExpenses.reduce((groups, expense) => {
             if ((expense.displayCurrency || expense.currency || 'XAF') !== chartCurrency) return groups;
