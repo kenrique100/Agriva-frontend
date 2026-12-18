@@ -97,7 +97,7 @@ export default function AuthLayout() {
             </div>
 
             {/* Right Panel - Authentication Forms */}
-            <div className="flex-1 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
+            <div className="flex-1 flex flex-col justify-center py-6 px-3 sm:py-10 sm:px-6 lg:px-8">
 
                 <div className="sm:mx-auto sm:w-full sm:max-w-md">
 
@@ -117,7 +117,7 @@ export default function AuthLayout() {
                     </div>
 
                     {/* Form Card */}
-                    <div className="bg-white py-8 px-4 shadow-xl shadow-gray-200/50 sm:rounded-2xl sm:px-10 border border-gray-100">
+                    <div className="bg-white py-6 px-4 shadow-xl shadow-gray-200/50 rounded-2xl sm:py-8 sm:px-8 lg:px-10 border border-gray-100">
                         <Outlet />
                     </div>
 
