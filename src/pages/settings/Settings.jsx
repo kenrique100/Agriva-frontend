@@ -52,9 +52,7 @@ export default function Settings() {
         setBusy(true);
         try {
             const res = await api.put('/users/me', profile);
-            // PUT /users/me returns the full UserResponse with the updated fields.
-            // Update local state directly — GET /users/me (used by refreshUser)
-            // does not return preferredCurrency so it would otherwise stay stale.
+            // Keep the persisted profile and active views in sync with the saved currency.
             const updated = res.data || {};
             const savedCurrency = updated.preferredCurrency ?? profile.preferredCurrency;
             updateLocalUser({
