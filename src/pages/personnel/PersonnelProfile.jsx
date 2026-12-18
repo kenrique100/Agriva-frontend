@@ -44,6 +44,7 @@ export default function PersonnelProfile({ self = false }) {
         try {
             await api.post(`/personnel/${personnel.id}/picture`, body);
             await refetch();
+            window.dispatchEvent(new Event('agriva:profile-updated'));
         } catch (err) {
             alert(extractErrorMessage(err, 'Failed to upload picture'));
         } finally {
@@ -57,6 +58,7 @@ export default function PersonnelProfile({ self = false }) {
         try {
             await api.delete(`/personnel/${personnel.id}/picture`);
             await refetch();
+            window.dispatchEvent(new Event('agriva:profile-updated'));
         } catch (err) {
             alert(extractErrorMessage(err, 'Failed to delete picture'));
         }
@@ -217,7 +219,7 @@ export default function PersonnelProfile({ self = false }) {
             {showEdit && (
                 <PersonnelFormDialog open={showEdit} onClose={() => setShowEdit(false)}
                                      personnel={personnel}
-                                     onSaved={() => { refetch(); setShowEdit(false); }} />
+                                     onSaved={() => { refetch(); window.dispatchEvent(new Event('agriva:profile-updated')); setShowEdit(false); }} />
             )}
             {showDeleteAccount && (
                 <ConfirmDialog
