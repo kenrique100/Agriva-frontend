@@ -74,7 +74,7 @@ export default function AdminFarms() {
                                 <TableRow><TableCell colSpan={5} className="text-center py-8">Loading...</TableCell></TableRow>
                             ) : farms.length === 0 ? (
                                 <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No farms found</TableCell></TableRow>
-                            ) : farms.map(f => (
+                            ) : paginatedFarms.map(f => (
                                 <TableRow key={f.farmId}>
                                     <TableCell className="font-medium">{f.farmName}</TableCell>
                                     <TableCell className="text-right text-green-600">{formatCurrency(f.totalIncomeAmount)}</TableCell>
