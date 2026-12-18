@@ -369,17 +369,17 @@ export default function Incomes() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Total received</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.convertedTotalAmountReceived ?? stats?.totalAmountReceived ?? stats?.totalReceived ?? 0, stats?.displayCurrency || 'XAF')}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.conversionAvailable === false ? null : (stats?.convertedTotalAmountReceived ?? stats?.totalAmountReceived ?? stats?.totalReceived ?? 0), stats?.displayCurrency || getDefaultCurrency())}</h3>
                     <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1"><TrendingUp className="h-3 w-3" /> 11.9% vs last month</p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Expected</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.convertedTotalExpectedAmount ?? stats?.totalExpectedAmount ?? stats?.totalExpected ?? 0, stats?.displayCurrency || 'XAF')}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.conversionAvailable === false ? null : (stats?.convertedTotalExpectedAmount ?? stats?.totalExpectedAmount ?? stats?.totalExpected ?? 0), stats?.displayCurrency || getDefaultCurrency())}</h3>
                     <p className="text-xs text-gray-400 mt-1">this month incl. unpaid</p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Due balance</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.convertedTotalDueBalance ?? stats?.totalDueBalance ?? stats?.totalDue ?? 0, stats?.displayCurrency || 'XAF')}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.conversionAvailable === false ? null : (stats?.convertedTotalDueBalance ?? stats?.totalDueBalance ?? stats?.totalDue ?? 0), stats?.displayCurrency || getDefaultCurrency())}</h3>
                     <p className="text-xs text-red-500 mt-1 font-medium bg-red-50 inline-block px-1.5 rounded">owed to you · 3 buyers</p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
