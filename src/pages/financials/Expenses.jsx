@@ -184,7 +184,7 @@ export default function Expenses() {
         const total = allExpenses.reduce((sum, expense) => sum + (((expense.conversionAvailable === true ? expense.displayCurrency : expense.currency) || 'XAF') === chartCurrency ? getRecordDisplayAmount(expense, expense.amountPaid, expense.convertedAmountPaid) : 0), 0);
         if (total <= 0) return [];
         const grouped = allExpenses.reduce((groups, expense) => {
-            if ((expense.displayCurrency || expense.currency || 'XAF') !== chartCurrency) return groups;
+            if (((expense.conversionAvailable === true ? expense.displayCurrency : expense.currency) || 'XAF') !== chartCurrency) return groups;
             const category = expense.category || 'MISCELLANEOUS';
             groups[category] = (groups[category] || 0) + getRecordDisplayAmount(expense, expense.amountPaid, expense.convertedAmountPaid);
             return groups;
