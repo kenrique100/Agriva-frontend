@@ -45,8 +45,25 @@
 }
 
 @layer base {
-  * {
+  *, *::before, *::after {
+    box-sizing: border-box;
     @apply border-border outline-primary-800/50;
+  }
+  html {
+    min-width: 320px;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-width: 320px;
+    margin: 0;
+    overflow-x: hidden;
+  }
+  button, input, select, textarea {
+    font: inherit;
+  }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]) {
+    touch-action: manipulation;
   }
   body {
     @apply bg-background text-text-primary antialiased;
@@ -64,7 +81,19 @@
     @apply w-full px-4 py-2 border border-border rounded-lg focus:ring-2 focus:ring-primary-800 focus:border-primary-800 outline-none transition-all bg-white;
   }
   .card {
-    @apply bg-surface rounded-xl shadow-sm border border-border/50 p-6;
+    @apply bg-surface rounded-xl shadow-sm border border-border/50 p-4 sm:p-5 lg:p-6;
+  }
+  .app-page-content {
+    @apply w-full min-w-0 px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6 xl:px-8;
+  }
+  .app-section-gap {
+    @apply space-y-4 sm:space-y-5 lg:space-y-6;
+  }
+  .app-action-group {
+    @apply flex flex-wrap items-center gap-2 sm:gap-2.5;
+  }
+  .app-form-grid {
+    @apply grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5;
   }
 }
 
@@ -77,4 +106,16 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+}
+@layer utilities {
+  .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }
+  .pt-safe { padding-top: env(safe-area-inset-top); }
+  .px-safe { padding-left: max(env(safe-area-inset-left), 0px); padding-right: max(env(safe-area-inset-right), 0px); }
+}
+
+@media (max-width: 639px) {
+  [data-slot="card"] { border-radius: 0.875rem; }
+  [data-slot="table"] { min-width: 100%; }
+  [data-slot="table-head"] { padding: 0.75rem 0.625rem; }
+  [data-slot="table-cell"] { padding: 0.75rem 0.625rem; }
 }
