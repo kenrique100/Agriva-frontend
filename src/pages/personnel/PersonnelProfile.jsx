@@ -3,17 +3,10 @@ import { useParams, useNavigate } from 'react-router-dom';
 import api from '@/services/api';
 import { useFetch } from '@/hooks/useFetch';
 import { useAuth } from '@/context/AuthContext';
-import { formatDate, formatCurrency, formatDuration, extractErrorMessage } from '@/utils/formatters';
-import { Edit, ArrowLeft, ClipboardList, Wallet, Clock, AlertCircle, Camera, Trash2, Mail, Phone, Calendar, Briefcase, FileText, UserX } from 'lucide-react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatDate, extractErrorMessage } from '@/utils/formatters';
+import { Edit, ArrowLeft, Clock, Camera, Trash2, Mail, Phone, Calendar, Briefcase, UserX } from 'lucide-react';
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import PersonnelStatusBadge from '@/components/personnel/PersonnelStatusBadge';
-import TaskStatusBadge from '@/components/personnel/TaskStatusBadge';
-import SalaryStatusBadge from '@/components/personnel/SalaryStatusBadge';
 import ProtectedImage from '@/components/personnel/ProtectedImage';
-import PersonnelStatusDialog from './PersonnelStatusDialog';
 import PersonnelFormDialog from './PersonnelFormDialog';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 
@@ -25,7 +18,6 @@ export default function PersonnelProfile({ self = false }) {
     const { data, loading, error, refetch } = useFetch(url);
 
     const [showEdit, setShowEdit] = useState(false);
-    const [showStatus, setShowStatus] = useState(false);
     const [showDeleteAccount, setShowDeleteAccount] = useState(false);
     const [deletingAccount, setDeletingAccount] = useState(false);
     const [accountError, setAccountError] = useState('');
@@ -36,7 +28,7 @@ export default function PersonnelProfile({ self = false }) {
     if (error) return <div className="p-8 text-center text-red-500">{error}</div>;
     if (!data) return null;
 
-    const { personnel, statusHistory, tasks, salaryPayments } = data;
+    const { personnel } = data;
     const workedHours = personnel.totalHoursWorkedLast30Days || 0;
     const role = user?.role;
     const isMasterRole = role === 'MASTER';
@@ -149,14 +141,10 @@ export default function PersonnelProfile({ self = false }) {
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                    <PersonnelStatusBadge status={personnel.status} />
                                     {!self && (
                                         <>
                                             <Button variant="outline" size="sm" onClick={() => setShowEdit(true)}>
                                                 <Edit className="h-4 w-4 mr-1" /> Edit
-                                            </Button>
-                                            <Button size="sm" onClick={() => setShowStatus(true)} className="bg-primary-600 hover:bg-primary-700">
-                                                Change Status
                                             </Button>
                                         </>
                                     )}
@@ -194,121 +182,9 @@ export default function PersonnelProfile({ self = false }) {
                                 </div>
                             </div>
 
-                            {personnel.status === 'ON_LEAVE' && personnel.statusExpiration && (
-                                <div className="mt-6 p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg text-sm text-amber-900 dark:text-amber-200 flex items-center">
-                                    <Clock className="h-4 w-4 mr-2" /> On leave until <strong className="ml-1">{formatDate(personnel.statusExpiration)}</strong>
-                                </div>
-                            )}
-                            {personnel.status === 'SUSPENDED' && personnel.suspensionDuration && (
-                                <div className="mt-6 p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-lg text-sm text-red-900 dark:text-red-200 flex items-center">
-                                    <AlertCircle className="h-4 w-4 mr-2" /> Suspended for <strong className="mx-1">{formatDuration(personnel.suspensionDuration)}</strong>
-                                    {personnel.statusExpiration && <> (until {formatDate(personnel.statusExpiration)})</>}
-                                </div>
-                            )}
                         </div>
                     </div>
                 </div>
-            </div>
-
-            <div className="bg-white dark:bg-gray-950 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
-                <Tabs defaultValue="tasks">
-                    <div className="px-6 pt-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/20">
-                        <TabsList className="w-full justify-start bg-transparent p-0 h-auto gap-6">
-                            <TabsTrigger value="tasks" className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent data-active:shadow-none px-2 pb-3 pt-2 text-sm font-medium">
-                                <ClipboardList className="h-4 w-4 mr-2" /> Tasks ({tasks?.length || 0})
-                            </TabsTrigger>
-                            <TabsTrigger value="salaries" className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent data-active:shadow-none px-2 pb-3 pt-2 text-sm font-medium">
-                                <Wallet className="h-4 w-4 mr-2" /> Salaries ({salaryPayments?.length || 0})
-                            </TabsTrigger>
-                            <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent data-active:shadow-none px-2 pb-3 pt-2 text-sm font-medium">
-                                <Clock className="h-4 w-4 mr-2" /> Status History
-                            </TabsTrigger>
-                        </TabsList>
-                    </div>
-
-                    <TabsContent value="tasks" className="p-0 m-0">
-                        <Table>
-                            <TableHeader className="bg-gray-50 dark:bg-gray-900/50">
-                                <TableRow>
-                                    <TableHead>Task</TableHead>
-                                    <TableHead>Deadline</TableHead>
-                                    <TableHead>Hours</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead className="text-right">Created</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {!tasks || tasks.length === 0 ? (
-                                    <TableRow><TableCell colSpan={5} className="text-center py-12 text-muted-foreground">No tasks assigned yet</TableCell></TableRow>
-                                ) : tasks.map(t => (
-                                    <TableRow key={t.id}>
-                                        <TableCell className="font-medium">{t.title}</TableCell>
-                                        <TableCell className="text-sm">{formatDate(t.deadline)}</TableCell>
-                                        <TableCell className="text-sm">{t.actualHours?.toFixed(1) || '0'} / {t.expectedHours || '—'} h</TableCell>
-                                        <TableCell><TaskStatusBadge status={t.status} isValidated={t.isValidated} /></TableCell>
-                                        <TableCell className="text-right text-sm text-gray-500">{formatDate(t.createdAt)}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TabsContent>
-
-                    <TabsContent value="salaries" className="p-0 m-0">
-                        <Table>
-                            <TableHeader className="bg-gray-50 dark:bg-gray-900/50">
-                                <TableRow>
-                                    <TableHead>Payment Date</TableHead>
-                                    <TableHead>Amount</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead>Reference</TableHead>
-                                    <TableHead className="text-right">Actions</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {!salaryPayments || salaryPayments.length === 0 ? (
-                                    <TableRow><TableCell colSpan={5} className="text-center py-12 text-muted-foreground">No salary payments yet</TableCell></TableRow>
-                                ) : salaryPayments.map(s => (
-                                    <TableRow key={s.id}>
-                                        <TableCell className="text-sm">{formatDate(s.paymentDate)}</TableCell>
-                                        <TableCell className="text-sm font-semibold">{formatCurrency(s.amount)}</TableCell>
-                                        <TableCell><SalaryStatusBadge status={s.status} /></TableCell>
-                                        <TableCell className="text-xs font-mono text-gray-500">{s.paymentReference}</TableCell>
-                                        <TableCell className="text-right">
-                                            <Button variant="ghost" size="sm" onClick={() => viewPdf(s.id)}>
-                                                <FileText className="h-4 w-4 mr-1" /> View PDF
-                                            </Button>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TabsContent>
-
-                    <TabsContent value="history" className="p-0 m-0">
-                        <Table>
-                            <TableHeader className="bg-gray-50 dark:bg-gray-900/50">
-                                <TableRow>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead>Start Date</TableHead>
-                                    <TableHead>End Date</TableHead>
-                                    <TableHead>Duration</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {!statusHistory || statusHistory.length === 0 ? (
-                                    <TableRow><TableCell colSpan={4} className="text-center py-12 text-muted-foreground">No status history</TableCell></TableRow>
-                                ) : statusHistory.map((h, i) => (
-                                    <TableRow key={i}>
-                                        <TableCell><PersonnelStatusBadge status={h.status} /></TableCell>
-                                        <TableCell className="text-sm">{formatDate(h.startTimestamp)}</TableCell>
-                                        <TableCell className="text-sm">{h.endTimestamp ? formatDate(h.endTimestamp) : <Badge variant="secondary">Current</Badge>}</TableCell>
-                                        <TableCell className="text-sm text-gray-500">{formatDuration(h.actualDuration) || '—'}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TabsContent>
-                </Tabs>
             </div>
 
             {self && role !== 'ADMIN' && (
@@ -342,11 +218,6 @@ export default function PersonnelProfile({ self = false }) {
                 <PersonnelFormDialog open={showEdit} onClose={() => setShowEdit(false)}
                                      personnel={personnel}
                                      onSaved={() => { refetch(); setShowEdit(false); }} />
-            )}
-            {showStatus && (
-                <PersonnelStatusDialog open={showStatus} onClose={() => setShowStatus(false)}
-                                       personnelId={personnel.id} currentStatus={personnel.status}
-                                       onSaved={() => { refetch(); setShowStatus(false); }} />
             )}
             {showDeleteAccount && (
                 <ConfirmDialog
