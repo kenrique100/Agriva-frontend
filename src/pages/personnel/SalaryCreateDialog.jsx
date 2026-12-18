@@ -13,7 +13,7 @@ export default function SalaryCreateDialog({ open, onClose, onSaved }) {
     const { data: activeInvestment } = useActiveInvestment();
     const personnel = personnelPage?.content || [];
     const hasActive = !!activeInvestment?.id;
-    const remaining = Number(activeInvestment?.conversionAvailable === true && activeInvestment?.convertedRemaining != null ? activeInvestment.convertedRemaining : (activeInvestment?.remaining ?? activeInvestment?.remainingAmount ?? 0));
+    const remaining = Number(activeInvestment?.remaining ?? activeInvestment?.remainingAmount ?? 0);
 
     const [form, setForm] = useState({ personnelId: '', amount: '', paymentDate: '' });
     const [error, setError] = useState('');
