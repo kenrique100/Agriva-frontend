@@ -73,7 +73,7 @@ export default function Expenses() {
         try {
             const records = await fetchAllFinanceRecords('/expenses');
             setAllExpenses(records);
-            setChartCurrency((current) => records.some((item) => (item.displayCurrency || item.currency) === current) ? current : records.find((item) => item.conversionAvailable === true && item.displayCurrency)?.displayCurrency || records.find((item) => item.currency)?.currency || getDefaultCurrency());
+            setChartCurrency((current) => records.some((item) => ((item.conversionAvailable === true ? item.displayCurrency : item.currency) || 'XAF') === current) ? current : records.find((item) => item.conversionAvailable === true && item.displayCurrency)?.displayCurrency || records.find((item) => item.currency)?.currency || getDefaultCurrency());
         } catch { setAllExpenses([]); }
     };
     useEffect(() => {
@@ -82,7 +82,6 @@ export default function Expenses() {
         window.addEventListener('agriva:currency-changed', refreshForCurrency);
         return () => window.removeEventListener('agriva:currency-changed', refreshForCurrency);
     }, []);
-    useEffect(() => { refreshAllExpenses(); }, []);
 
     const bulkInputRef = useRef(null);
     const pollTimersRef = useRef([]);
@@ -364,7 +363,7 @@ export default function Expenses() {
                 <div className="space-y-6">
                     <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
                         <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-900">Spending by category</h3><p className="mt-1 text-xs text-slate-500">Actual paid amounts from all expense pages.</p></div>
-                            <select aria-label="Chart currency" value={chartCurrency} onChange={(event) => setChartCurrency(event.target.value)} className="h-9 max-w-28 rounded-lg border border-slate-200 bg-white px-2 text-xs">{[...new Set(allExpenses.map((item) => item.currency || 'XAF'))].sort().map((currency) => <option key={currency} value={currency}>{currency}</option>)}</select>
+                            <select aria-label="Chart currency" value={chartCurrency} onChange={(event) => setChartCurrency(event.target.value)} className="h-9 max-w-28 rounded-lg border border-slate-200 bg-white px-2 text-xs">{[...new Set(allExpenses.map((item) => (item.conversionAvailable === true ? item.displayCurrency : item.currency) || 'XAF'))].sort().map((currency) => <option key={currency} value={currency}>{currency}</option>)}</select>
                         </div>
                         <div className="relative mt-3 h-52">{chartData.length ? <>
                             <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={chartData} cx="50%" cy="50%" innerRadius={58} outerRadius={82} paddingAngle={2} dataKey="value" stroke="none">{chartData.map((item, index) => <Cell key={item.name} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}</Pie><Tooltip formatter={(value) => formatCurrency(value, chartCurrency)} /></PieChart></ResponsiveContainer>
