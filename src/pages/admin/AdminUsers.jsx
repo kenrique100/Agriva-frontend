@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import PaginationControls from '@/components/shared/PaginationControls';
 import { useNavigate } from 'react-router-dom';
 import { useFetch } from '@/hooks/useFetch.js';
 import { useAuth } from '@/context/AuthContext';
@@ -18,6 +19,8 @@ export default function AdminUsers() {
     const { user, logout } = useAuth();
     const { data: users, loading, error: listError, refetch } = useFetch('/users/admin/all-users');
     const [searchQuery, setSearchQuery] = useState('');
+    const [page, setPage] = useState(0);
+    const pageSize = 10;
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [error, setError] = useState('');
@@ -111,6 +114,9 @@ export default function AdminUsers() {
         u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (u.username && u.username.toLowerCase().includes(searchQuery.toLowerCase()))
     ) || [];
+    const totalPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
+    const paginatedUsers = filteredUsers.slice(page * pageSize, (page + 1) * pageSize);
+    useEffect(() => { setPage(0); }, [searchQuery]);
 
     return (
         <div className="space-y-6">
@@ -200,7 +206,7 @@ export default function AdminUsers() {
                 </DialogContent>
             </Dialog>
 
-            <div className="rounded-md border bg-white shadow-sm overflow-x-auto">
+            <div className="rounded-md border bg-white shadow-sm overflow-x-auto flex flex-col">
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -216,7 +222,7 @@ export default function AdminUsers() {
                             <TableRow><TableCell colSpan={5} className="text-center py-8">Loading...</TableCell></TableRow>
                         ) : filteredUsers.length === 0 ? (
                             <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No users found</TableCell></TableRow>
-                        ) : filteredUsers.map(u => (
+                        ) : paginatedUsers.map(u => (
                             <TableRow key={u.userId}>
                                 <TableCell className="font-medium">{u.email}</TableCell>
                                 <TableCell>{u.username || 'N/A'}</TableCell>
@@ -236,6 +242,7 @@ export default function AdminUsers() {
                         ))}
                     </TableBody>
                 </Table>
+                <PaginationControls pageNumber={page + 1} totalPages={totalPages} hasPrev={page > 0} hasNext={page + 1 < totalPages} onPrev={() => setPage(p => Math.max(0, p - 1))} onNext={() => setPage(p => Math.min(totalPages - 1, p + 1))} onPageNumberChange={n => setPage(n - 1)} itemCount={filteredUsers.length} itemLabel="user" loading={loading} />
             </div>
         </div>
     );
