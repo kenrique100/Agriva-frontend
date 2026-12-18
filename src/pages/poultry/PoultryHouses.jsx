@@ -12,6 +12,7 @@ import DonutChart from '@/components/feeding/DonutChart.jsx';
 import PageHeader from '@/components/shared/PageHeader';
 import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell } from '@/components/shared/DataTable';
 import FeatureNotAvailable from '@/components/shared/FeatureNotAvailable';
+import PaginationControls from '@/components/shared/PaginationControls';
 
 export default function PoultryHouses() {
     const navigate = useNavigate();
@@ -19,6 +20,7 @@ export default function PoultryHouses() {
     const { user } = useAuth();
     const { isEnabled } = useFeatureFlags();
     const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
+    const [page, setPage] = useState(0);
 
     const tabs = [
         { label: 'Houses', value: '/poultry/houses' },
@@ -26,7 +28,7 @@ export default function PoultryHouses() {
         { label: 'FCR', value: '/poultry/fcr' },
     ];
 
-    const { data: response, loading } = usePoultryHouses(isEnabled('poultry') ? 0 : null, 20);
+    const { data: response, loading } = usePoultryHouses(isEnabled('poultry') ? page : null, 20);
     const houses = response?.content || [];
 
     // N+1 Batch Summary Fetch (from your original code)
@@ -99,7 +101,7 @@ export default function PoultryHouses() {
                                 <p className="text-sm text-gray-500 col-span-2">Loading houses...</p>
                             ) : houses.length === 0 ? (
                                 <p className="text-sm text-gray-500 col-span-2">No houses found.</p>
-                            ) : houses.slice(0, 4).map(house => {
+                            ) : houses.map(house => {
                                 const summary = summaryById[house.id];
                                 return (
                                     <EntityCard
@@ -120,6 +122,18 @@ export default function PoultryHouses() {
                                 );
                             })}
                         </div>
+                        <PaginationControls
+                            pageNumber={(response?.page ?? page) + 1}
+                            totalPages={Math.max(1, response?.totalPages || 1)}
+                            hasPrev={response?.hasPrevious ?? page > 0}
+                            hasNext={response?.hasNext ?? false}
+                            onPrev={() => setPage(p => Math.max(0, p - 1))}
+                            onNext={() => setPage(p => p + 1)}
+                            onPageNumberChange={n => setPage(n - 1)}
+                            loading={loading}
+                            itemCount={response?.totalElements ?? houses.length}
+                            itemLabel="house"
+                        />
                     </div>
                 </div>
 
