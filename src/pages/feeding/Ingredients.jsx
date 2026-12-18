@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useIngredients } from '@/hooks/useIngredients';
 import { useFetch } from '@/hooks/useFetch';
 import { useAuth } from '@/context/AuthContext';
-import { formatCurrency, fmtKg, fmtNum, fmtPct, isLowStock } from '@/utils/formatters';
+import { formatCurrency, formatRecordCurrency, fmtKg, fmtNum, fmtPct, isLowStock } from '@/utils/formatters';
 import { Plus, Search, ChevronRight, Package, TrendingDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -76,7 +76,7 @@ export default function Ingredients() {
             all.map((i) => ({
                 name: i.name,
                 unit: i.unit,
-                costPerUnit: i.costPerUnit,
+                costPerUnit: i.conversionAvailable === true && i.convertedCostPerUnit != null ? i.convertedCostPerUnit : i.costPerUnit,
                 stock: i.currentStock?.quantityOnHand ?? '',
                 cp: i.crudeProteinPct,
             })),
@@ -287,7 +287,7 @@ export default function Ingredients() {
                                             {i.unit}
                                         </DataTableCell>
                                         <DataTableCell align="right" className="text-sm">
-                                            {formatCurrency(i.costPerUnit, i.currency || currency)}
+                                            {formatRecordCurrency(i, i.costPerUnit, i.convertedCostPerUnit, currency)}
                                         </DataTableCell>
                                         <DataTableCell align="right" className="font-bold text-gray-900 text-sm">
                                             {fmtKg(i.currentStock?.quantityOnHand)}
