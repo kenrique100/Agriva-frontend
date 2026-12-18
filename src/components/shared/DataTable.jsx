@@ -58,9 +58,9 @@ export function DataTableRow({ children, className, onClick }) {
     );
 }
 
-export function DataTableCell({ children, className, align = "left" }) {
+export function DataTableCell({ children, className, align = "left", ...props }) {
     return (
-        <TableCell className={cn(
+        <TableCell {...props} className={cn(
             "px-4 py-3 text-sm text-gray-700",
             align === "right" && "text-right",
             align === "center" && "text-center",
