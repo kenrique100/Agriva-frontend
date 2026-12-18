@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CURRENCIES } from '@/utils/currencies';
-import { CheckCircle2, AlertCircle, Download, FileSpreadsheet, User, Shield, Database } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Download, FileSpreadsheet, User, Shield, Database, Eye, EyeOff } from 'lucide-react';
 
 const TABS = [
     { id: 'profile',  name: 'Profile',     icon: User,     desc: 'Manage your personal information and preferences.' },
@@ -38,6 +38,8 @@ export default function Settings() {
     }, [user?.email, user?.username, user?.preferredCurrency]);
 
     const [pwd, setPwd] = useState({ currentPassword: '', newPassword: '' });
+    const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+    const [showNewPassword, setShowNewPassword] = useState(false);
     const [msg, setMsg] = useState(null);
     const [busy, setBusy] = useState(false);
     const [exporting, setExporting] = useState(false);
@@ -194,11 +196,21 @@ export default function Settings() {
                                 <div className="space-y-6 max-w-lg">
                                     <div className="space-y-2">
                                         <label className="text-sm font-semibold text-gray-700">Current Password</label>
-                                        <Input type="password" value={pwd.currentPassword} onChange={e => setPwd({ ...pwd, currentPassword: e.target.value })} />
+                                        <div className="relative">
+                                            <Input type={showCurrentPassword ? 'text' : 'password'} autoComplete="current-password" value={pwd.currentPassword} onChange={e => setPwd({ ...pwd, currentPassword: e.target.value })} className="pr-11" />
+                                            <button type="button" onClick={() => setShowCurrentPassword(v => !v)} aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-[#0B4E2E]">
+                                                {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                            </button>
+                                        </div>
                                     </div>
                                     <div className="space-y-2">
                                         <label className="text-sm font-semibold text-gray-700">New Password</label>
-                                        <Input type="password" minLength={12} value={pwd.newPassword} onChange={e => setPwd({ ...pwd, newPassword: e.target.value })} />
+                                        <div className="relative">
+                                            <Input type={showNewPassword ? 'text' : 'password'} minLength={12} autoComplete="new-password" value={pwd.newPassword} onChange={e => setPwd({ ...pwd, newPassword: e.target.value })} className="pr-11" />
+                                            <button type="button" onClick={() => setShowNewPassword(v => !v)} aria-label={showNewPassword ? 'Hide new password' : 'Show new password'} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-[#0B4E2E]">
+                                                {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                            </button>
+                                        </div>
                                         <p className="text-xs text-gray-500">Must be at least 12 characters long.</p>
                                     </div>
                                     <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
