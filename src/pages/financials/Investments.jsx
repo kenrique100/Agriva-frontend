@@ -261,7 +261,7 @@ export default function Investments() {
                                     style={{ width: `${Math.min(100, (Number(active.spent ?? active.spentAmount) / Number(active.amount)) * 100)}%` }}
                                 />
                             </div>
-                            <p className="text-xs font-semibold text-gray-500 mt-2 text-right">{Math.round((Number(active.spentAmount) / Number(active.amount)) * 100)}%</p>
+                            <p className="text-xs font-semibold text-gray-500 mt-2 text-right">{Math.round((Number(active.spent ?? active.spentAmount) / Number(active.amount)) * 100)}%</p>
                         </div>
                     </div>
                 </div>
