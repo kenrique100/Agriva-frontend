@@ -142,11 +142,11 @@ export default function DashboardLayout() {
         ];
 
         return (
-            <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex justify-around items-center py-2 pb-safe z-50">
+            <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-gray-200 flex justify-around items-center px-2 pt-2 pb-safe z-50">
                 {tabs.filter(t => !t.roles || t.roles.includes(user?.role)).map(tab => {
                     const active = isActive(tab.path);
                     return (
-                        <Link key={tab.name} to={tab.path} className={`flex flex-col items-center gap-1 p-2 ${active ? 'text-[#0B4E2E]' : 'text-gray-400'}`}>
+                        <Link key={tab.name} to={tab.path} className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 ${active ? 'text-[#0B4E2E]' : 'text-gray-400'}`}>
                             <tab.icon className={`h-5 w-5 ${active ? 'text-[#0B4E2E]' : 'text-gray-400'}`} />
                             <span className="text-[10px] font-medium">{tab.name}</span>
                         </Link>
@@ -291,7 +291,7 @@ export default function DashboardLayout() {
                     </div>
                 )}
 
-                <main className="flex-1 overflow-y-auto">
+                <main className="flex-1 min-w-0 overflow-y-auto overscroll-y-contain">
                     <Outlet />
                 </main>
             </div>
