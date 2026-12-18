@@ -70,7 +70,7 @@ export default function SalaryList() {
             return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
         });
 
-        const totalPaid = thisMonthProcessed.reduce((sum, s) => sum + Number(s.amount), 0);
+        const totalPaid = thisMonthProcessed.reduce((sum, s) => sum + Number(s.conversionAvailable === true && s.convertedAmount != null ? s.convertedAmount : s.amount), 0);
         const uniqueEmployees = new Set(processed.map(s => s.personnelId)).size;
 
         return { totalPaid, pendingCount: pending.length, failedCount: failed.length, uniqueEmployees };
@@ -83,8 +83,9 @@ export default function SalaryList() {
         let total = 0;
         allSalaries.filter(s => s.status === 'PROCESSED').forEach(s => {
             const dept = getDept(s.personnelId);
-            deptTotals[dept] = (deptTotals[dept] || 0) + Number(s.amount);
-            total += Number(s.amount);
+            const displayAmount = Number(s.conversionAvailable === true && s.convertedAmount != null ? s.convertedAmount : s.amount);
+            deptTotals[dept] = (deptTotals[dept] || 0) + displayAmount;
+            total += displayAmount;
         });
         return Object.keys(deptTotals).map((dept, idx) => ({
             name: dept.replace(/_/g, ' ').toLowerCase(),
@@ -200,12 +201,12 @@ export default function SalaryList() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Paid this month</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats.totalPaid, 'XAF')}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats.totalPaid, user?.preferredCurrency || 'XAF')}</h3>
                     <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1">↑ 3.0% <span className="text-gray-400 font-normal">vs October</span></p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Pending</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(0, 'XAF')}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(0, user?.preferredCurrency || 'XAF')}</h3>
                     <p className="text-xs text-gray-400 mt-1">{stats.pendingCount} payments <span className="text-gray-300">·</span> awaiting</p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
@@ -252,7 +253,7 @@ export default function SalaryList() {
                                     </DataTableCell>
                                     <DataTableCell className="text-sm text-gray-600 whitespace-nowrap">{formatDate(s.paymentDate)}</DataTableCell>
                                     <DataTableCell align="right" className="font-semibold text-gray-900 whitespace-nowrap">
-                                        {formatCurrency(s.amount, s.currency || 'XAF')}
+                                        {formatCurrency(s.conversionAvailable === true && s.convertedAmount != null ? s.convertedAmount : s.amount, s.conversionAvailable === true ? (s.displayCurrency || user?.preferredCurrency || s.currency || 'XAF') : (s.currency || 'XAF'))}
                                     </DataTableCell>
                                     <DataTableCell>
                                         {s.status === 'PROCESSED' ? (
@@ -289,12 +290,12 @@ export default function SalaryList() {
                                     <Pie data={chartData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={2} dataKey="value" stroke="none">
                                         {chartData.map((entry, idx) => <Cell key={`cell-${idx}`} fill={entry.color} />)}
                                     </Pie>
-                                    <Tooltip formatter={(value) => formatCurrency(value, 'XAF')} />
+                                    <Tooltip formatter={(value) => formatCurrency(value, user?.preferredCurrency || 'XAF')} />
                                 </PieChart>
                             </ResponsiveContainer>
                             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                                <span className="text-lg font-bold text-gray-900">{formatCurrency(stats.totalPaid, 'XAF').split('.')[0]}</span>
-                                <span className="text-[10px] text-gray-400">XAF</span>
+                                <span className="text-lg font-bold text-gray-900">{formatCurrency(stats.totalPaid, user?.preferredCurrency || 'XAF').split('.')[0]}</span>
+                                <span className="text-[10px] text-gray-400">{user?.preferredCurrency || 'XAF'}</span>
                             </div>
                         </div>
                         <div className="space-y-2 mt-4">
