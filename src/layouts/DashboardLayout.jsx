@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useFetch } from '@/hooks/useFetch';
+import ProtectedImage from '@/components/personnel/ProtectedImage';
 import { useFeatureFlags } from '../context/FeatureFlagContext';
 import { useCapability } from '@/hooks/useCapability';
 import {
@@ -58,6 +60,7 @@ const SIDEBAR_LINKS = [
 
 export default function DashboardLayout() {
     const { user, logout } = useAuth();
+    const { data: personnelProfile, refetch: refetchPersonnelProfile } = useFetch('/personnel/me', { keepPreviousData: true });
     const { isEnabled } = useFeatureFlags();
     const location = useLocation();
     const navigate = useNavigate();
@@ -72,6 +75,12 @@ export default function DashboardLayout() {
         setIsMobileMenuOpen(false);
         setSearchQuery('');
     }, [location.pathname]);
+
+    useEffect(() => {
+        const refreshProfilePicture = () => refetchPersonnelProfile();
+        window.addEventListener('agriva:profile-updated', refreshProfilePicture);
+        return () => window.removeEventListener('agriva:profile-updated', refreshProfilePicture);
+    }, [refetchPersonnelProfile]);
 
     const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + '/');
 
@@ -204,7 +213,7 @@ export default function DashboardLayout() {
 
             <div className="flex-1 flex flex-col min-w-0 overflow-hidden pb-16 md:pb-0">
 
-                <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 shrink-0 z-10">
+                <header className="min-h-16 bg-white border-b border-gray-200 flex items-center justify-between gap-4 px-5 sm:px-8 lg:px-10 py-2 shrink-0 z-10">
                     <div className="flex md:hidden items-center gap-3">
                         <img src={agrivaEmblem} alt="Agriva" className="h-8 w-8 object-contain" />
                         <div className="flex items-center gap-1 text-sm font-bold text-[#0B4E2E]">
@@ -238,12 +247,17 @@ export default function DashboardLayout() {
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 sm:gap-4 shrink-0">
                         <div className="hidden md:flex items-center gap-2 text-sm font-semibold text-gray-700">
                             {user?.farmName || 'K-Farms'} <span className="text-gray-300">•</span> <span className="text-[#E89F16]">{user?.role}</span>
                         </div>
-                        <div className="h-8 w-8 rounded-full bg-[#0B4E2E] text-white flex items-center justify-center font-bold text-xs">
-                            {user?.username?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || 'U'}
+                        <div className="h-9 w-9 rounded-full bg-[#0B4E2E] text-white flex items-center justify-center font-bold text-xs overflow-hidden ring-2 ring-white shadow-sm shrink-0">
+                            <ProtectedImage
+                                src={personnelProfile?.personnel?.profilePictureUrl}
+                                alt={personnelProfile?.personnel?.name || user?.username || 'Profile'}
+                                className="h-full w-full object-cover"
+                                fallback={user?.username?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || 'U'}
+                            />
                         </div>
                         <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="md:hidden p-2 text-gray-600">
                             {isMobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
