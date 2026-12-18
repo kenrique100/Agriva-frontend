@@ -1,328 +1,196 @@
-import { useState, useEffect, useMemo } from 'react';
-import { useFetch } from '@/hooks/useFetch.js';
-import api from '../../services/api';
+import { useEffect, useMemo, useState } from 'react';
+import { Download, Search, ArrowDownLeft, ArrowUpRight, Wallet, RefreshCw } from 'lucide-react';
+import api from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
-import { formatCurrency } from '@/utils/formatters.js';
-import { Search, Download, Plus, Filter, FileClock, XCircle, CheckCircle2 } from 'lucide-react';
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { formatCurrency, formatDate, extractErrorMessage } from '@/utils/formatters';
+import { fetchAllFinanceRecords } from '@/utils/financeRecords';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell } from '@/components/shared/DataTable';
 import PaginationControls from '@/components/shared/PaginationControls';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 
 const PAGE_SIZE = 10;
-const CHART_COLORS = ['#10b981', '#ef4444', '#3b82f6'];
+const COLORS = ['#059669', '#e11d48', '#2563eb'];
 
-const buildRef = (record, transactionId, typeCode) => {
-    if (transactionId) {
-        return `TX-${transactionId.split('-')[0].toUpperCase()}`;
-    }
-    return `${typeCode}-${record.id.split('-')[0].toUpperCase()}`;
-};
+const recordDate = (record) => record.date || record.incomeDate || record.expenseDate || record.investmentDate || record.createdAt;
+const safeText = (value) => String(value ?? '').toLowerCase();
 
 export default function Transactions() {
     const { user } = useAuth();
     const isMaster = user?.role === 'MASTER' || user?.role === 'ADMIN';
-
-    const [page, setPage] = useState(0);
+    const [records, setRecords] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
     const [search, setSearch] = useState('');
     const [activeType, setActiveType] = useState('ALL');
+    const [page, setPage] = useState(0);
+    const [exporting, setExporting] = useState(false);
 
-    const { data: incRes, loading: incLoad } = useFetch('/incomes?size=100', { keepPreviousData: true });
-    const { data: expRes, loading: expLoad } = useFetch('/expenses?size=100', { keepPreviousData: true });
-    const { data: invRes, loading: invLoad } = useFetch(isMaster ? '/investments?size=100' : null, { keepPreviousData: true });
-
-    const { data: stats } = useFetch('/transactions/stats');
-    const { data: dashboard } = useFetch('/dashboard/farm');
-
-    const loading = incLoad || expLoad || (isMaster && invLoad);
-    const totals = dashboard?.farm || {};
-
-    useEffect(() => {
-        setPage(0);
-    }, [search, activeType]);
-
-    const unifiedLedger = useMemo(() => {
-        const incomes = incRes?.content || [];
-        const expenses = expRes?.content || [];
-        const investments = invRes?.content || [];
-
-        let all = [
-            ...incomes.map(i => ({
-                ...i,
-                type: 'INCOME',
-                date: i.incomeDate,
-                amount: i.amountReceived,
-                title: i.reason,
-                status: 'POSTED',
-                ref: buildRef(i, i.transactionId, 'INC'),
-            })),
-            ...expenses.map(e => ({
-                ...e,
-                type: 'EXPENSE',
-                date: e.expenseDate,
-                amount: e.amountPaid,
-                title: e.reason,
-                status: 'POSTED',
-                ref: buildRef(e, e.transactionId, 'EXP'),
-            })),
-            ...(isMaster ? investments.map(v => ({
-                ...v,
-                type: 'INVESTMENT',
-                date: v.investmentDate,
-                amount: v.amount,
-                title: `Capital: ${v.investorName}`,
-                status: v.active ? 'POSTED' : 'DRAFT',
-                ref: buildRef(v, v.transactionId, 'INV'),
-            })) : []),
-        ];
-
-        if (activeType !== 'ALL') {
-            all = all.filter(item => item.type === activeType);
+    const loadLedger = async () => {
+        setLoading(true);
+        setError('');
+        try {
+            const requests = [
+                fetchAllFinanceRecords('/incomes'),
+                fetchAllFinanceRecords('/expenses'),
+                ...(isMaster ? [fetchAllFinanceRecords('/investments')] : []),
+            ];
+            const [incomes, expenses, investments = []] = await Promise.all(requests);
+            const ledger = [
+                ...incomes.map((item) => ({
+                    ...item, id: item.id, type: 'INCOME', date: item.incomeDate,
+                    amount: Number(item.amountReceived || 0), currency: item.currency || 'XAF',
+                    title: item.reason || 'Income', category: item.category,
+                    recordedBy: item.createdByUsername, status: 'Recorded',
+                    ref: item.transactionRef || (item.transactionId ? `TX-${item.transactionId.slice(0, 8).toUpperCase()}` : `INC-${String(item.id).slice(0, 8).toUpperCase()}`),
+                })),
+                ...expenses.map((item) => ({
+                    ...item, id: item.id, type: 'EXPENSE', date: item.expenseDate,
+                    amount: Number(item.amountPaid || 0), currency: item.currency || 'XAF',
+                    title: item.reason || 'Expense', category: item.category,
+                    recordedBy: item.createdByUsername, status: 'Recorded',
+                    ref: item.transactionRef || (item.transactionId ? `TX-${item.transactionId.slice(0, 8).toUpperCase()}` : `EXP-${String(item.id).slice(0, 8).toUpperCase()}`),
+                })),
+                ...investments.map((item) => ({
+                    ...item, id: item.id, type: 'INVESTMENT', date: item.investmentDate,
+                    amount: Number(item.amount || 0), currency: item.currency || 'XAF',
+                    title: item.description || `Capital from ${item.investorName || 'investor'}`,
+                    category: item.type || 'CAPITAL', recordedBy: item.createdByUsername,
+                    status: item.active ? 'Active' : 'Inactive',
+                    ref: item.transactionRef || (item.transactionId ? `TX-${item.transactionId.slice(0, 8).toUpperCase()}` : `INV-${String(item.id).slice(0, 8).toUpperCase()}`),
+                })),
+            ];
+            ledger.sort((a, b) => new Date(recordDate(b) || 0) - new Date(recordDate(a) || 0));
+            setRecords(ledger);
+        } catch (err) {
+            setError(extractErrorMessage(err, 'Could not load the financial ledger.'));
+        } finally {
+            setLoading(false);
         }
+    };
 
-        if (search) {
-            const lower = search.toLowerCase();
-            all = all.filter(item =>
-                item.title.toLowerCase().includes(lower) ||
-                item.ref.toLowerCase().includes(lower) ||
-                item.createdByUsername?.toLowerCase().includes(lower)
-            );
-        }
+    useEffect(() => { loadLedger(); }, [isMaster]);
 
-        return all.sort((a, b) => new Date(b.date) - new Date(a.date));
-    }, [incRes, expRes, invRes, isMaster, activeType, search]);
+    const filtered = useMemo(() => {
+        const query = search.trim().toLowerCase();
+        return records.filter((item) => {
+            const matchesType = activeType === 'ALL' || item.type === activeType;
+            const matchesSearch = !query || [
+                item.title, item.ref, item.recordedBy, item.category, item.supplier,
+                item.customerName, item.pondName, item.transactionId,
+            ].some((value) => safeText(value).includes(query));
+            return matchesType && matchesSearch;
+        });
+    }, [records, search, activeType]);
 
-    const totalPages = Math.ceil(unifiedLedger.length / PAGE_SIZE) || 1;
-    const paginatedLedger = unifiedLedger.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
-    const hasNext = page + 1 < totalPages;
-    const hasPrev = page > 0;
-
-    const goNext = () => { if (hasNext) setPage(p => p + 1); };
-    const goPrev = () => { if (hasPrev) setPage(p => Math.max(0, p - 1)); };
+    useEffect(() => { setPage(0); }, [search, activeType]);
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    const pageRecords = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+    const counts = useMemo(() => ({
+        INCOME: records.filter((item) => item.type === 'INCOME').length,
+        EXPENSE: records.filter((item) => item.type === 'EXPENSE').length,
+        INVESTMENT: records.filter((item) => item.type === 'INVESTMENT').length,
+    }), [records]);
+    const chartData = [
+        { name: 'Income', value: counts.INCOME },
+        { name: 'Expenses', value: counts.EXPENSE },
+        ...(isMaster ? [{ name: 'Investments', value: counts.INVESTMENT }] : []),
+    ].filter((item) => item.value > 0);
 
     const handleExport = async () => {
+        setExporting(true);
         try {
-            const res = await api.get('/transactions/export', { responseType: 'blob' });
-            const url = window.URL.createObjectURL(new Blob([res.data]));
+            const response = await api.get('/transactions/export', { responseType: 'blob' });
+            const url = window.URL.createObjectURL(new Blob([response.data], { type: 'text/csv' }));
             const link = document.createElement('a');
             link.href = url;
-            link.setAttribute('download', `transactions_${new Date().toISOString().split('T')[0]}.csv`);
+            link.download = `transactions_${new Date().toISOString().slice(0, 10)}.csv`;
             document.body.appendChild(link);
             link.click();
             link.remove();
             window.URL.revokeObjectURL(url);
         } catch (err) {
-            alert('Failed to export transactions.');
+            setError(extractErrorMessage(err, 'Failed to export transactions.'));
+        } finally {
+            setExporting(false);
         }
     };
 
-    const chartData = useMemo(() => {
-        if (!totals) return [];
-        const inc = Number(totals.totalIncome || 0);
-        const exp = Number(totals.totalExpense || 0);
-        const inv = Number(totals.totalInvestment || 0);
-        const sum = inc + exp + inv;
-        if (sum === 0) return [];
-
-        return [
-            { name: 'Income', value: inc, pct: Math.round((inc / sum) * 100) },
-            { name: 'Expenses', value: exp, pct: Math.round((exp / sum) * 100) },
-            { name: 'Investments', value: inv, pct: Math.round((inv / sum) * 100) },
-        ];
-    }, [totals]);
-
-    const getStatusColor = (status) => {
-        if (status === 'POSTED') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-        if (status === 'DRAFT') return 'bg-amber-50 text-amber-700 border-amber-200';
-        if (status === 'VOID') return 'bg-red-50 text-red-700 border-red-200';
-        return 'bg-gray-100 text-gray-700';
-    };
-
-    const getTypeColor = (type) => {
-        if (type === 'INCOME') return 'text-emerald-700 bg-emerald-100';
-        if (type === 'EXPENSE') return 'text-red-700 bg-red-100';
-        if (type === 'INVESTMENT') return 'text-blue-700 bg-blue-100';
-        return 'text-gray-700 bg-gray-100';
-    };
+    const currencyTotals = useMemo(() => {
+        const totals = new Map();
+        records.forEach((item) => {
+            const current = totals.get(item.currency) || { income: 0, expense: 0, investment: 0 };
+            if (item.type === 'INCOME') current.income += item.amount;
+            if (item.type === 'EXPENSE') current.expense += item.amount;
+            if (item.type === 'INVESTMENT') current.investment += item.amount;
+            totals.set(item.currency, current);
+        });
+        return [...totals.entries()];
+    }, [records]);
 
     return (
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
-            <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Transactions</h1>
-                    <p className="text-sm text-gray-500 mt-1">Every income, expense and investment posted to your farm ledger.</p>
+        <main className="mx-auto w-full max-w-[1440px] space-y-6 px-3 py-5 sm:px-6 lg:px-8">
+            <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-800">Farm finances</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Transactions</h1><p className="mt-1 text-sm text-slate-500">A complete ledger of income, expenses and investments recorded in Agriva.</p></div>
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                    <Button variant="outline" onClick={loadLedger} disabled={loading}><RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Refresh</Button>
+                    <Button onClick={handleExport} disabled={exporting} className="bg-emerald-800 text-white hover:bg-emerald-900"><Download className="mr-2 h-4 w-4" />{exporting ? 'Exporting…' : 'Export CSV'}</Button>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
-                    <div className="relative flex-1 min-w-[200px]">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                        <Input
-                            placeholder="Search..."
-                            className="pl-9 bg-white"
-                            value={search}
-                            onChange={e => setSearch(e.target.value)}
-                        />
-                    </div>
-                    <Button variant="outline" className="bg-white" onClick={handleExport}>
-                        <Download className="h-4 w-4 mr-2" /> Export
-                    </Button>
-                </div>
-            </div>
+            </header>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
-                    <p className="text-sm font-medium text-gray-500 mb-1">Total transactions</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{unifiedLedger.length}</h3>
-                    <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1"><Plus className="h-3 w-3" /> 18 this month <span className="text-gray-400 font-normal">all time</span></p>
-                </div>
-                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
-                    <p className="text-sm font-medium text-gray-500 mb-1">Total income</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(totals.totalIncome || 0, 'XAF')}</h3>
-                    <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1"><Plus className="h-3 w-3" /> 11.9% <span className="text-gray-400 font-normal">vs last month</span></p>
-                </div>
-                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
-                    <p className="text-sm font-medium text-gray-500 mb-1">Total expenses</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(totals.totalExpense || 0, 'XAF')}</h3>
-                    <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><Plus className="h-3 w-3" /> 4.2% <span className="text-gray-400 font-normal">vs last month</span></p>
-                </div>
-                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
-                    <p className="text-sm font-medium text-gray-500 mb-1">Net position</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(totals.netPosition || 0, 'XAF')}</h3>
-                    <p className="text-xs text-emerald-600 mt-1 font-medium bg-emerald-50 inline-block px-1.5 rounded">Net gain <span className="text-gray-400 font-normal">this month</span></p>
-                </div>
-            </div>
+            {error && <div role="alert" className="flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 sm:flex-row sm:items-center sm:justify-between"><span>{error}</span><Button size="sm" variant="outline" onClick={loadLedger}>Try again</Button></div>}
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
-                    <div className="p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4 bg-gray-50/50">
-                        <h3 className="text-sm font-bold text-gray-900">Ledger</h3>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Button
-                                variant={activeType === 'ALL' ? 'default' : 'ghost'}
-                                className={activeType === 'ALL' ? 'bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white rounded-full px-4 h-8 text-xs' : 'rounded-full px-4 h-8 text-xs text-gray-600'}
-                                onClick={() => setActiveType('ALL')}
-                            >
-                                All
-                            </Button>
-                            {['INCOME', 'EXPENSE', 'INVESTMENT'].map(type => (
-                                <Button
-                                    key={type}
-                                    variant={activeType === type ? 'default' : 'ghost'}
-                                    className={activeType === type ? 'bg-[#0B4E2E] hover:bg-[#0D5F3B] text-white rounded-full px-4 h-8 text-xs' : 'rounded-full px-4 h-8 text-xs text-gray-600'}
-                                    onClick={() => setActiveType(type)}
-                                >
-                                    {type.charAt(0) + type.slice(1).toLowerCase()}
-                                </Button>
-                            ))}
-                            <Button variant="outline" size="sm" className="h-8 text-xs bg-white ml-2">
-                                <Filter className="h-3 w-3 mr-2" /> Filter
-                            </Button>
+            <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <SummaryCard label="Income records" value={counts.INCOME} icon={ArrowDownLeft} tone="emerald" />
+                <SummaryCard label="Expense records" value={counts.EXPENSE} icon={ArrowUpRight} tone="rose" />
+                {isMaster && <SummaryCard label="Investment records" value={counts.INVESTMENT} icon={Wallet} tone="blue" />}
+            </section>
+
+            {currencyTotals.length > 0 && <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {currencyTotals.map(([currency, totals]) => <div key={currency} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold text-slate-900">Ledger totals</h2><Badge variant="outline">{currency}</Badge></div><div className="grid grid-cols-3 gap-2 text-xs"><div><p className="text-slate-500">Income</p><p className="mt-1 break-words font-semibold text-emerald-700">{formatCurrency(totals.income, currency)}</p></div><div><p className="text-slate-500">Expenses</p><p className="mt-1 break-words font-semibold text-rose-700">{formatCurrency(totals.expense, currency)}</p></div><div><p className="text-slate-500">Investments</p><p className="mt-1 break-words font-semibold text-blue-700">{formatCurrency(totals.investment, currency)}</p></div></div></div>)}
+            </section>}
+
+            <section className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:p-5">
+                        <div className="flex flex-wrap gap-2">
+                            {['ALL', 'INCOME', 'EXPENSE', ...(isMaster ? ['INVESTMENT'] : [])].map((type) => <Button key={type} size="sm" variant={activeType === type ? 'default' : 'outline'} onClick={() => setActiveType(type)} className={activeType === type ? 'bg-emerald-800 text-white hover:bg-emerald-900' : ''}>{type === 'ALL' ? 'All records' : type.charAt(0) + type.slice(1).toLowerCase()}</Button>)}
                         </div>
+                        <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search description, reference, category, person…" className="pl-9" /></div>
+                        <p className="text-xs text-slate-500">Showing {filtered.length.toLocaleString()} matching records from all available pages.</p>
                     </div>
-
                     <DataTable>
-                        <DataTableHeader>
-                            <DataTableHead>Reference</DataTableHead>
-                            <DataTableHead>Recorded by</DataTableHead>
-                            <DataTableHead align="right">Amount</DataTableHead>
-                            <DataTableHead>Type</DataTableHead>
-                            <DataTableHead align="right">Status</DataTableHead>
-                        </DataTableHeader>
+                        <DataTableHeader><DataTableHead>Date / reference</DataTableHead><DataTableHead>Description</DataTableHead><DataTableHead>Category</DataTableHead><DataTableHead>Recorded by</DataTableHead><DataTableHead align="right">Amount</DataTableHead></DataTableHeader>
                         <DataTableBody>
-                            {loading && paginatedLedger.length === 0 ? (
-                                <DataTableRow><DataTableCell colSpan={5} className="text-center py-8">Loading...</DataTableCell></DataTableRow>
-                            ) : paginatedLedger.length === 0 ? (
-                                <DataTableRow><DataTableCell colSpan={5} className="text-center py-8 text-gray-500">No transactions found</DataTableCell></DataTableRow>
-                            ) : paginatedLedger.map((item) => (
-                                <DataTableRow key={`${item.type}-${item.id}`} className="hover:bg-gray-50 transition-colors">
-                                    <DataTableCell>
-                                        <div className="font-semibold text-gray-900">{item.ref}</div>
-                                        <div className="text-xs text-gray-500 mt-1 truncate max-w-[200px]">{item.title}</div>
-                                    </DataTableCell>
-                                    <DataTableCell>
-                                        <div className="font-medium text-gray-900">{item.createdByUsername || 'System'}</div>
-                                        <div className="text-xs text-gray-500 capitalize">{item.type.toLowerCase()}</div>
-                                    </DataTableCell>
-                                    <DataTableCell align="right" className={`font-bold ${
-                                        item.type === 'INCOME' ? 'text-emerald-600' :
-                                            item.type === 'EXPENSE' ? 'text-red-600' :
-                                                'text-blue-600'
-                                    }`}>
-                                        {item.type === 'INCOME' ? '+' : item.type === 'EXPENSE' ? '-' : '+'}
-                                        {formatCurrency(item.amount, item.currency || 'XAF')}
-                                    </DataTableCell>
-                                    <DataTableCell>
-                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${getTypeColor(item.type)}`}>
-                                            {item.type}
-                                        </span>
-                                    </DataTableCell>
-                                    <DataTableCell align="right">
-                                        <Badge variant="outline" className={`text-[10px] uppercase border ${getStatusColor(item.status)}`}>
-                                            {item.status}
-                                        </Badge>
-                                    </DataTableCell>
-                                </DataTableRow>
-                            ))}
+                            {loading && <DataTableRow><DataTableCell colSpan={5} className="py-10 text-center text-slate-500">Loading all financial records…</DataTableCell></DataTableRow>}
+                            {!loading && pageRecords.length === 0 && <DataTableRow><DataTableCell colSpan={5} className="py-10 text-center text-slate-500">No financial records match these filters.</DataTableCell></DataTableRow>}
+                            {!loading && pageRecords.map((item) => <DataTableRow key={`${item.type}-${item.id}`}>
+                                <DataTableCell><p className="whitespace-nowrap text-sm font-semibold text-slate-900">{formatDate(recordDate(item))}</p><p className="mt-1 text-[11px] text-slate-500">{item.ref}</p></DataTableCell>
+                                <DataTableCell><p className="max-w-[240px] break-words text-sm font-medium text-slate-900">{item.title}</p><p className="mt-1 text-[11px] text-slate-500">{item.type} · {item.status}</p></DataTableCell>
+                                <DataTableCell><Badge variant="outline">{String(item.category || 'Uncategorised').replace(/_/g, ' ')}</Badge></DataTableCell>
+                                <DataTableCell className="text-sm text-slate-600">{item.recordedBy || 'Unknown'}</DataTableCell>
+                                <DataTableCell align="right" className={`whitespace-nowrap font-semibold tabular-nums ${item.type === 'INCOME' ? 'text-emerald-700' : item.type === 'EXPENSE' ? 'text-rose-700' : 'text-blue-700'}`}>{item.type === 'EXPENSE' ? '−' : '+'}{formatCurrency(item.amount, item.currency)}</DataTableCell>
+                            </DataTableRow>)}
                         </DataTableBody>
                     </DataTable>
+                    <div className="border-t border-slate-100 p-3"><PaginationControls pageNumber={page + 1} totalPages={totalPages} hasNext={page + 1 < totalPages} hasPrev={page > 0} onNext={() => setPage((value) => Math.min(totalPages - 1, value + 1))} onPrev={() => setPage((value) => Math.max(0, value - 1))} onPageNumberChange={(value) => setPage(Math.max(0, Math.min(totalPages - 1, value - 1)))} loading={loading} itemCount={pageRecords.length} itemLabel="record" /></div>
                 </div>
 
-                <div className="space-y-6">
-                    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-                        <h3 className="text-sm font-bold text-gray-900 mb-4">Composition</h3>
-                        <div className="h-48 relative">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={chartData}
-                                        cx="50%"
-                                        cy="50%"
-                                        innerRadius={60}
-                                        outerRadius={80}
-                                        paddingAngle={2}
-                                        dataKey="value"
-                                        stroke="none"
-                                    >
-                                        {chartData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip formatter={(value) => formatCurrency(value, 'XAF')} />
-                                </PieChart>
-                            </ResponsiveContainer>
-                            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                                <span className="text-lg font-bold text-gray-900">{unifiedLedger.length}</span>
-                                <span className="text-[10px] text-gray-400">records</span>
-                            </div>
-                        </div>
-                        <div className="space-y-2 mt-4">
-                            {chartData.map((item, idx) => (
-                                <div key={item.name} className="flex justify-between items-center text-xs">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: CHART_COLORS[idx] }} />
-                                        <span className="text-gray-600">{item.name}</span>
-                                    </div>
-                                    <span className="font-semibold text-gray-900">{item.pct}%</span>
-                                </div>
-                            ))}
-                        </div>
+                <aside className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <h2 className="text-sm font-semibold text-slate-900">Record mix</h2><p className="mt-1 text-xs text-slate-500">Number of records by financial type. Values are not combined across currencies.</p>
+                    <div className="relative mt-3 h-56">
+                        {chartData.length ? <><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={chartData} dataKey="value" nameKey="name" innerRadius={58} outerRadius={82} paddingAngle={3} stroke="none">{chartData.map((item) => <Cell key={item.name} fill={item.name === 'Income' ? COLORS[0] : item.name === 'Expenses' ? COLORS[1] : COLORS[2]} />)}</Pie><Tooltip formatter={(value, name) => [`${value} records`, name]} /></PieChart></ResponsiveContainer><div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"><span className="text-2xl font-bold text-slate-900">{records.length.toLocaleString()}</span><span className="text-xs text-slate-500">records</span></div></> : <div className="flex h-full items-center justify-center text-sm text-slate-500">No records to chart yet.</div>}
                     </div>
-                </div>
-            </div>
-
-            <PaginationControls
-                pageNumber={page + 1}
-                totalPages={totalPages}
-                hasNext={hasNext}
-                hasPrev={hasPrev}
-                onNext={goNext}
-                onPrev={goPrev}
-                onPageNumberChange={(n) => setPage(n - 1)}
-                loading={loading}
-                itemCount={paginatedLedger.length}
-                itemLabel="transaction"
-            />
-        </div>
+                    <div className="mt-3 space-y-2">{chartData.map((item) => <div key={item.name} className="flex items-center justify-between text-xs"><span className="flex items-center gap-2 text-slate-600"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.name === 'Income' ? COLORS[0] : item.name === 'Expenses' ? COLORS[1] : COLORS[2] }} />{item.name}</span><strong className="text-slate-900">{item.value.toLocaleString()}</strong></div>)}</div>
+                </aside>
+            </section>
+        </main>
     );
+}
+
+function SummaryCard({ label, value, icon: Icon, tone }) {
+    const styles = { emerald: 'bg-emerald-50 text-emerald-700', rose: 'bg-rose-50 text-rose-700', blue: 'bg-blue-50 text-blue-700' };
+    return <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between gap-3"><p className="text-sm text-slate-500">{label}</p><span className={`flex h-9 w-9 items-center justify-center rounded-xl ${styles[tone]}`}><Icon className="h-4 w-4" /></span></div><p className="mt-2 text-2xl font-bold tabular-nums text-slate-950">{value.toLocaleString()}</p></div>;
 }
