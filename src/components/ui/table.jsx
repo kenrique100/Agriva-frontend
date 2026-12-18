@@ -21,10 +21,10 @@ function TableRow({ className, ...props }) {
   return <tr data-slot="table-row" className={cn("border-b transition-colors hover:bg-muted/50", className)} {...props} />
 }
 function TableHead({ className, ...props }) {
-  return <th data-slot="table-head" className={cn("h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground", className)} {...props} />
+  return <th data-slot="table-head" className={cn("h-11 px-3 sm:px-3.5 text-left align-middle font-medium whitespace-nowrap text-foreground", className)} {...props} />
 }
 function TableCell({ className, ...props }) {
-  return <td data-slot="table-cell" className={cn("p-2 align-middle whitespace-nowrap", className)} {...props} />
+  return <td data-slot="table-cell" className={cn("px-3 py-3 sm:px-3.5 sm:py-3 align-middle whitespace-nowrap", className)} {...props} />
 }
 function TableCaption({ className, ...props }) {
   return <caption data-slot="table-caption" className={cn("mt-4 text-sm text-muted-foreground", className)} {...props} />
