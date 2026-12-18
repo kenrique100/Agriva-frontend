@@ -3,7 +3,7 @@ import { useFetch } from '@/hooks/useFetch.js';
 import { useIsMaster } from '@/hooks/useIsMaster';
 import api from '../../services/api';
 import { extractErrorMessage } from '@/utils/formatters';
-import { Plus, Edit, Trash2, AlertCircle } from 'lucide-react';
+import { Plus, Edit, Trash2, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,7 @@ export default function FarmUsers() {
     const [error, setError] = useState('');
     const [formData, setFormData] = useState(initialFormState);
     const [submitting, setSubmitting] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
 
     const openCreateModal = () => {
         setEditingId(null);
@@ -163,10 +164,17 @@ export default function FarmUsers() {
                             <>
                                 <div className="space-y-2">
                                     <label className="text-sm font-medium">Password</label>
-                                    <Input type="password" required minLength={12}
-                                           value={formData.password}
-                                           onChange={e => setFormData({ ...formData, password: e.target.value })}
-                                           placeholder="At least 12 characters" />
+                                    <div className="relative">
+                                <Input type={showPassword ? 'text' : 'password'} required minLength={12}
+                                       value={formData.password}
+                                       onChange={e => setFormData({ ...formData, password: e.target.value })}
+                                       placeholder="At least 12 characters" className="pr-11" />
+                                <button type="button" onClick={() => setShowPassword(v => !v)}
+                                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-gray-500 hover:bg-gray-100">
+                                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                </button>
+                            </div>
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
