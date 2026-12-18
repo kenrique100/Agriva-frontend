@@ -37,7 +37,7 @@ export const formatDateTime = (dateString) => {
 
 export const formatDuration = (isoDuration) => {
     if (!isoDuration) return '—';
-    const match = /^PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?$/.exec(isoDuration);
+    const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(isoDuration);
     if (!match) return isoDuration;
     const [, h, m] = match;
     const parts = [];
