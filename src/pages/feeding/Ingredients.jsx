@@ -298,7 +298,7 @@ export default function Ingredients() {
                                         <DataTableCell align="right" onClick={(e) => e.stopPropagation()}>
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild>
-                                                    <Button variant="ghost" size="icon">
+                                                    <Button variant="ghost" size="icon" aria-label={`Actions for ${i.name}`} onClick={(event) => event.stopPropagation()}>
                                                         ⋯
                                                     </Button>
                                                 </DropdownMenuTrigger>
