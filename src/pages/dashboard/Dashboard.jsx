@@ -83,10 +83,10 @@ export default function Dashboard() {
     const workingCurrency = farmTotals?.displayCurrency || user?.preferredCurrency || 'XAF';
     const userName = user?.username || user?.email?.split('@')[0] || 'Farmer';
     const mixedCurrency = farmTotals?.conversionAvailable === false || (farmTotals?.conversionAvailable == null && farmTotals?.mixedCurrency === true);
-    const farmIncome = farmTotals?.convertedTotalIncome ?? farmTotals?.totalIncome;
-    const farmExpense = farmTotals?.convertedTotalExpense ?? farmTotals?.totalExpense;
-    const farmInvestment = farmTotals?.convertedTotalInvestment ?? farmTotals?.totalInvestment;
-    const personalIncome = personalTotals?.convertedTotalIncome ?? personalTotals?.totalIncome;
+    const farmIncome = farmTotals?.conversionAvailable === false ? null : (farmTotals?.convertedTotalIncome ?? farmTotals?.totalIncome);
+    const farmExpense = farmTotals?.conversionAvailable === false ? null : (farmTotals?.convertedTotalExpense ?? farmTotals?.totalExpense);
+    const farmInvestment = farmTotals?.conversionAvailable === false ? null : (farmTotals?.convertedTotalInvestment ?? farmTotals?.totalInvestment);
+    const personalIncome = personalTotals?.conversionAvailable === false ? null : (personalTotals?.convertedTotalIncome ?? personalTotals?.totalIncome);
     const fmtMaybe = (value) => value == null ? '—' : formatCurrency(value, workingCurrency);
     const netPosition = mixedCurrency
         ? null
@@ -217,9 +217,9 @@ export default function Dashboard() {
 
                     <Panel title="Recent transactions" subtitle="Latest activity recorded for your farm." action={<Link to="/transactions" className="text-xs font-semibold text-emerald-800 hover:underline">View all</Link>}>
                         {recentTransactions.length === 0 ? <Empty text="No recent transactions yet." /> : <div className="divide-y divide-slate-100">{recentTransactions.map((tx) => {
-                            const income = number(tx.convertedIncome ?? tx.income);
-                            const expense = number(tx.convertedExpense ?? tx.expense);
-                            const investment = number(tx.convertedInvestment ?? tx.investment);
+                            const income = tx.conversionAvailable === false ? 0 : number(tx.convertedIncome ?? tx.income);
+                            const expense = tx.conversionAvailable === false ? 0 : number(tx.convertedExpense ?? tx.expense);
+                            const investment = tx.conversionAvailable === false ? 0 : number(tx.convertedInvestment ?? tx.investment);
                             const positive = income > 0;
                             const amount = positive ? income : expense > 0 ? expense : investment;
                             const Icon = positive ? ArrowUpRight : ArrowDownRight;
