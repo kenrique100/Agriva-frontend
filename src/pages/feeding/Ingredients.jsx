@@ -302,18 +302,18 @@ export default function Ingredients() {
                                                         ⋯
                                                     </Button>
                                                 </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end">
-                                                    <DropdownMenuItem onClick={() => setReplenishTarget(i)}>
+                                                <DropdownMenuContent align="end" side="bottom" sideOffset={6} collisionPadding={12}>
+                                                    <DropdownMenuItem onSelect={() => setReplenishTarget(i)} className="min-h-10 px-3 text-sm focus:bg-emerald-50 focus:text-[#0B4E2E]">
                                                         Replenish
                                                     </DropdownMenuItem>
-                                                    <DropdownMenuItem onClick={() => setAdjustTarget(i)}>
+                                                    <DropdownMenuItem onSelect={() => setAdjustTarget(i)} className="min-h-10 px-3 text-sm focus:bg-emerald-50 focus:text-[#0B4E2E]">
                                                         Adjust stock…
                                                     </DropdownMenuItem>
-                                                    <DropdownMenuItem onClick={() => setWriteOffTarget(i)}>
+                                                    <DropdownMenuItem onSelect={() => setWriteOffTarget(i)} className="min-h-10 px-3 text-sm focus:bg-emerald-50 focus:text-[#0B4E2E]">
                                                         Write off…
                                                     </DropdownMenuItem>
                                                     <DropdownMenuSeparator />
-                                                    <DropdownMenuItem onClick={() => setHistoryTarget(i)}>
+                                                    <DropdownMenuItem onSelect={() => setHistoryTarget(i)} className="min-h-10 px-3 text-sm focus:bg-emerald-50 focus:text-[#0B4E2E]">
                                                         View adjustment history
                                                     </DropdownMenuItem>
                                                 </DropdownMenuContent>
