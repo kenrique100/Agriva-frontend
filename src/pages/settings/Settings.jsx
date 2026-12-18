@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
@@ -28,6 +28,15 @@ export default function Settings() {
         username: user?.username || '',
         preferredCurrency: user?.preferredCurrency || 'XAF',
     });
+    useEffect(() => {
+        setProfile((current) => ({
+            ...current,
+            email: user?.email || '',
+            username: user?.username || '',
+            preferredCurrency: user?.preferredCurrency || 'XAF',
+        }));
+    }, [user?.email, user?.username, user?.preferredCurrency]);
+
     const [pwd, setPwd] = useState({ currentPassword: '', newPassword: '' });
     const [msg, setMsg] = useState(null);
     const [busy, setBusy] = useState(false);
@@ -47,11 +56,13 @@ export default function Settings() {
             // Update local state directly — GET /users/me (used by refreshUser)
             // does not return preferredCurrency so it would otherwise stay stale.
             const updated = res.data || {};
+            const savedCurrency = updated.preferredCurrency ?? profile.preferredCurrency;
             updateLocalUser({
                 email: updated.email ?? profile.email,
                 username: updated.username ?? profile.username,
-                preferredCurrency: updated.preferredCurrency ?? profile.preferredCurrency,
+                preferredCurrency: savedCurrency,
             });
+            setProfile((current) => ({ ...current, preferredCurrency: savedCurrency }));
             showMsg('success', 'Profile updated successfully.');
         } catch (e) {
             showMsg('error', extractErrorMessage(e, 'Failed to save profile'));
