@@ -39,23 +39,24 @@ export default function WeightChart({ samples = [] }) {
 
     if (!samples || samples.length < 2) {
         return (
-            <div className="rounded-xl border bg-white p-5 text-sm text-muted-foreground">
-                Not enough samples for a trend yet — record at least 2 samples.
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-5 text-sm text-slate-600 sm:p-6">
+                <p className="font-semibold text-slate-800">Growth trend will appear here</p><p className="mt-1 leading-5">Record at least two samples for the same species to see average weight changes over time.</p>
             </div>
         );
     }
 
     return (
-        <div className="bg-white rounded-xl border shadow-sm p-5">
-            <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-bold text-gray-900">Average weight trend</h3>
-                <Button variant="ghost" size="sm" onClick={() => setView(view === 'chart' ? 'table' : 'chart')}>
-                    {view === 'chart' ? 'View as table' : 'View as chart'}
-                </Button>
+        <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div><h3 className="text-sm font-semibold text-slate-900">Average weight trend</h3><p className="mt-1 text-xs text-slate-500">Track sample weight by species over time.</p></div>
+                <div className="inline-flex w-fit rounded-lg bg-slate-100 p-1">
+                    <Button variant={view === 'chart' ? 'secondary' : 'ghost'} size="sm" onClick={() => setView('chart')} aria-pressed={view === 'chart'}>Chart</Button>
+                    <Button variant={view === 'table' ? 'secondary' : 'ghost'} size="sm" onClick={() => setView('table')} aria-pressed={view === 'table'}>Table</Button>
+                </div>
             </div>
 
             {view === 'chart' ? (
-                <div className="h-64" role="img" aria-label="Average weight trend chart">
+                <div className="h-64 min-w-0 sm:h-72" role="img" aria-label="Average weight trend chart">
                     <ResponsiveContainer width="100%" height="100%">
                         <LineChart data={series} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
@@ -78,7 +79,7 @@ export default function WeightChart({ samples = [] }) {
                     </ResponsiveContainer>
                 </div>
             ) : (
-                <div className="rounded-md border overflow-x-auto">
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -101,6 +102,6 @@ export default function WeightChart({ samples = [] }) {
                     </Table>
                 </div>
             )}
-        </div>
+        </section>
     );
 }

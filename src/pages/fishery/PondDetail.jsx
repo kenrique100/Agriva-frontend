@@ -146,7 +146,8 @@ export default function PondDetail() {
     };
 
     const handleAction = (key) => {
-        if (key === 'feed') setShowFeed(true);
+        if (key === 'add-stock') setShowAddStock(true);
+        else if (key === 'feed') setShowFeed(true);
         else if (key === 'mortality') setShowMortality(true);
         else if (key === 'sample') setShowSample(true);
         else if (key === 'harvest') setShowHarvest(true);
@@ -186,7 +187,14 @@ export default function PondDetail() {
     if (!isEnabled('fishery')) {
         return <FeatureNotAvailable title="Fishery" message="The Fishery module is disabled." backTo="/dashboard" />;
     }
-    if (loading) return <div className="p-8 text-center text-muted-foreground">Loading pond…</div>;
+    if (loading) return (
+        <main className="mx-auto w-full max-w-[1440px] space-y-5 px-3 py-5 sm:px-6 lg:px-8" aria-busy="true">
+            <div className="h-8 w-28 animate-pulse rounded-lg bg-slate-100" />
+            <div className="h-56 animate-pulse rounded-2xl bg-slate-100" />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[1,2,3,4].map((n) => <div key={n} className="h-20 animate-pulse rounded-xl bg-slate-100" />)}</div>
+            <div className="h-96 animate-pulse rounded-2xl bg-slate-100" />
+        </main>
+    );
     if (error || !pond) {
         return (
             <div className="max-w-xl mx-auto mt-8 rounded-xl border border-red-200 bg-red-50 p-6">
@@ -219,9 +227,10 @@ export default function PondDetail() {
         { key: 'harvests',    label: 'Harvests',   Icon: Package },
         ...(movementsCap.supported ? [{ key: 'movements', label: 'Movements', Icon: ArrowRightLeft }] : []),
     ];
+    const activeTab = tabs.some(({ key }) => key === tab) ? tab : 'growth';
 
     return (
-        <div className="max-w-6xl mx-auto px-4 py-4 sm:px-6 sm:py-6 space-y-4">
+        <main className="mx-auto w-full max-w-[1440px] space-y-5 px-3 py-4 sm:px-6 sm:py-6 xl:px-8">
             <Button variant="ghost" size="sm" onClick={() => navigate('/fishery/ponds')} className="-ml-2">
                 <ArrowLeft className="h-4 w-4 mr-1" /> All ponds
             </Button>
@@ -244,25 +253,30 @@ export default function PondDetail() {
                 showTransfer={false}
                 showAdjust={false}
                 showWater={waterEnabled}
+                showEquipment={equipmentEnabled}
             />
 
-            <div className="bg-white rounded-2xl border shadow-sm overflow-hidden">
-                <Tabs value={tab} onValueChange={setTab}>
-                    <div className="border-b bg-muted/30">
-                        <TabsList className="w-full justify-start bg-transparent p-0 h-auto gap-1 overflow-x-auto flex-nowrap">
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <Tabs value={activeTab} onValueChange={setTab} orientation="vertical" className="flex flex-col gap-0 lg:flex-row">
+                    <div className="border-b border-slate-200 bg-slate-50/80 p-3 lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r lg:p-3 xl:w-64">
+                        <div className="mb-3 hidden px-3 pt-2 lg:block">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Pond workspace</p>
+                            <p className="mt-1 text-sm font-semibold text-slate-800">Manage pond</p>
+                        </div>
+                        <label htmlFor="pond-section-select" className="mb-1.5 block text-xs font-semibold text-slate-600 lg:hidden">Go to section</label>
+                        <select id="pond-section-select" value={activeTab} onChange={(event) => setTab(event.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 shadow-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 lg:hidden">
+                            {tabs.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+                        </select>
+                        <TabsList variant="line" className="hidden h-auto w-full flex-col items-stretch gap-1 rounded-none bg-transparent p-0 lg:flex">
                             {tabs.map(({ key, label, Icon }) => (
-                                <TabsTrigger
-                                    key={key}
-                                    value={key}
-                                    className="shrink-0 rounded-none border-b-2 border-transparent data-active:border-primary-600 data-active:bg-transparent px-3 pb-3 pt-3 text-sm font-medium"
-                                >
-                                    <Icon className="h-4 w-4 mr-1.5" /> {label}
+                                <TabsTrigger key={key} value={key} className="h-10 w-full justify-start rounded-lg border-0 px-3 py-2 text-left text-sm text-slate-600 hover:bg-white hover:text-slate-900 data-active:bg-white data-active:text-emerald-900 data-active:shadow-sm">
+                                    <Icon className="mr-2.5 h-4 w-4 shrink-0" /><span className="truncate">{label}</span>
                                 </TabsTrigger>
                             ))}
                         </TabsList>
                     </div>
 
-                    <TabsContent value="growth" className="m-0 p-4 sm:p-6">
+                    <TabsContent value="growth" className="m-0 min-w-0 flex-1 p-4 sm:p-6">
                         <GrowthSamplesTab pondId={id} isMaster={isMaster} onRecord={() => setShowSample(true)} />
                     </TabsContent>
 
@@ -391,7 +405,7 @@ export default function PondDetail() {
                         </TabsContent>
                     )}
                 </Tabs>
-            </div>
+            </section>
 
             {showEdit && (
                 <CreatePondDialog
@@ -516,6 +530,6 @@ export default function PondDetail() {
                 }
                 buttonLabel="Delete"
             />
-        </div>
+        </main>
     );
 }
