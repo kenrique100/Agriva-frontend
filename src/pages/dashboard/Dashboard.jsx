@@ -36,13 +36,13 @@ function buildMonthlySeries(incomes = [], expenses = []) {
         const date = new Date(item.incomeDate);
         if (Number.isNaN(date.getTime())) return;
         const month = byMonth.get(monthKey(date));
-        if (month) month.income += number(item.amountReceived);
+        if (month) month.income += number(item.conversionAvailable === true && item.convertedAmountReceived != null ? item.convertedAmountReceived : item.amountReceived);
     });
     expenses.forEach((item) => {
         const date = new Date(item.expenseDate);
         if (Number.isNaN(date.getTime())) return;
         const month = byMonth.get(monthKey(date));
-        if (month) month.expense += number(item.amountPaid);
+        if (month) month.expense += number(item.conversionAvailable === true && item.convertedAmountPaid != null ? item.convertedAmountPaid : item.amountPaid);
     });
     return months;
 }
@@ -78,10 +78,10 @@ export default function Dashboard() {
     const { data: fisherySummary } = useFetch(fisheryEnabled ? '/fishery/summary' : null);
     const { data: housesRes } = useFetch(poultryEnabled ? '/poultry/houses?size=1' : null);
 
-    const workingCurrency = farmTotals?.displayCurrency || user?.preferredCurrency || 'XAF';
-    const userName = user?.username || user?.email?.split('@')[0] || 'Farmer';
     const farmTotals = dashboardData?.farm;
     const personalTotals = dashboardData?.personal;
+    const workingCurrency = farmTotals?.displayCurrency || user?.preferredCurrency || 'XAF';
+    const userName = user?.username || user?.email?.split('@')[0] || 'Farmer';
     const mixedCurrency = farmTotals?.conversionAvailable === false || (farmTotals?.conversionAvailable == null && farmTotals?.mixedCurrency === true);
     const farmIncome = farmTotals?.convertedTotalIncome ?? farmTotals?.totalIncome;
     const farmExpense = farmTotals?.convertedTotalExpense ?? farmTotals?.totalExpense;
@@ -90,11 +90,7 @@ export default function Dashboard() {
     const fmtMaybe = (value) => value == null ? '—' : formatCurrency(value, workingCurrency);
     const netPosition = mixedCurrency
         ? null
-        : farmTotals?.netPosition != null
-            ? farmTotals.netPosition
-            : farmIncome != null && farmExpense != null
-                ? number(farmIncome) - number(farmExpense)
-                : null;
+        : (farmTotals?.convertedNetPosition ?? farmTotals?.netPosition ?? (farmIncome != null && farmExpense != null ? number(farmIncome) - number(farmExpense) : null));
 
     const { chartData, recentTransactions } = useMemo(() => ({
         chartData: buildMonthlySeries(incomeRes?.content || [], expenseRes?.content || []),
