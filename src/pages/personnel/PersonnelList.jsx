@@ -19,7 +19,7 @@ export default function PersonnelList() {
     const [showCreate, setShowCreate] = useState(false);
 
     // Fetch all personnel to generate accurate stats and sidebars
-    const { data: response, loading, refetch } = useFetch('/personnel?size=1000');
+    const { data: response, loading, refetch } = useFetch('/personnel?size=100');
 
     const allPersonnel = response?.content || [];
 
@@ -104,7 +104,7 @@ export default function PersonnelList() {
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Team members</p>
                     <h3 className="text-2xl font-bold text-gray-900">{stats.total}</h3>
-                    <p className="text-xs text-gray-400 mt-1">{stats.active} active <span className="text-gray-300">·</span> on this farm</p>
+                    <p className="text-xs text-gray-400 mt-1">on this farm</p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Avg productivity</p>
@@ -145,9 +145,11 @@ export default function PersonnelList() {
                         </DataTableHeader>
                         <DataTableBody>
                             {loading && allPersonnel.length === 0 ? (
-                                <DataTableRow><DataTableCell colSpan={4} className="text-center py-8">Loading...</DataTableCell></DataTableRow>
+                                <DataTableRow><DataTableCell colSpan={4} className="text-center py-8">Loading personnel...</DataTableCell></DataTableRow>
+                            ) : response == null && !loading ? (
+                                <DataTableRow><DataTableCell colSpan={4} className="text-center py-8 text-red-600">Could not load personnel. Please refresh and try again.</DataTableCell></DataTableRow>
                             ) : paginatedPersonnel.length === 0 ? (
-                                <DataTableRow><DataTableCell colSpan={5} className="text-center py-8 text-gray-500">
+                                <DataTableRow><DataTableCell colSpan={4} className="text-center py-8 text-gray-500">
                                     <UserCog className="h-8 w-8 mx-auto mb-2 opacity-40" />
                                     No personnel found
                                 </DataTableCell></DataTableRow>
