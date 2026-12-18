@@ -234,7 +234,7 @@ export default function Expenses() {
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Total paid</p>
                     <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.totalPaid || 0, 'XAF')}</h3>
-                    <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><TrendingDown className="h-3 w-3" /> 4.2% vs last month</p>
+                    <p className="text-xs text-gray-400 mt-1">Recorded expense payments</p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Expected</p>
@@ -249,7 +249,7 @@ export default function Expenses() {
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Records</p>
                     <h3 className="text-2xl font-bold text-gray-900">{stats?.totalRecords || 0}</h3>
-                    <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1"><TrendingUp className="h-3 w-3" /> +6 new this month</p>
+                    <p className="text-xs text-gray-400 mt-1">All recorded expense entries</p>
                 </div>
             </div>
 
@@ -445,6 +445,7 @@ export default function Expenses() {
                         refetchActiveInvestment();
                         setShowCreate(false);
                         setExpenseToEdit(null);
+                        refreshAllExpenses();
                     }}
                 />
             )}
