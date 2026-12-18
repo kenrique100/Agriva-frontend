@@ -166,10 +166,11 @@ export default function Investments() {
         return true;
     });
 
-    const totalInvested = Number(totals.totalInvestment || 0);
-    const activeCapital = Number(active?.amount || 0);
-    const spent = Number(active?.spentAmount || 0);
-    const remaining = Number(active?.remainingAmount || 0);
+    const totalInvested = Number(totals.convertedTotalInvestment ?? totals.totalInvestment ?? 0);
+    const displayCurrency = totals.displayCurrency || active?.displayCurrency || 'XAF';
+    const activeCapital = Number(active?.conversionAvailable === true && active?.convertedAmount != null ? active.convertedAmount : active?.amount || 0);
+    const spent = Number(active?.conversionAvailable === true && active?.convertedSpent != null ? active.convertedSpent : active?.spent ?? active?.spent ?? 0);
+    const remaining = Number(active?.conversionAvailable === true && active?.convertedRemaining != null ? active.convertedRemaining : active?.remaining ?? active?.remaining ?? 0);
 
     return (
         <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
@@ -200,22 +201,22 @@ export default function Investments() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Total invested</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(totalInvested, 'XAF')}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(totalInvested, displayCurrency)}</h3>
                     <p className="text-xs text-gray-400 mt-1">{totals.totalInvestments || 0} investments all time</p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Active capital</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(activeCapital, active?.currency || 'XAF')}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(activeCapital, active?.conversionAvailable === true ? displayCurrency : (active?.currency || 'XAF'))}</h3>
                     <p className="text-xs text-emerald-600 mt-1">{active ? '1 active in use' : 'No active investment'}</p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Spent</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(spent, active?.currency || 'XAF')}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(spent, active?.conversionAvailable === true ? displayCurrency : (active?.currency || 'XAF'))}</h3>
                     <p className="text-xs text-gray-400 mt-1">{activeCapital > 0 ? Math.round((spent / activeCapital) * 100) : 0}% used of active</p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Remaining</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(remaining, active?.currency || 'XAF')}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(remaining, active?.conversionAvailable === true ? displayCurrency : (active?.currency || 'XAF'))}</h3>
                     <p className="text-xs text-emerald-600 mt-1">available to spend</p>
                 </div>
             </div>
@@ -312,7 +313,7 @@ export default function Investments() {
                                     <DataTableCell align="right" className="font-semibold text-gray-900">
                                         {formatCurrency(inv.conversionAvailable === true && inv.convertedAmount != null ? inv.convertedAmount : inv.amount, inv.conversionAvailable === true ? (inv.displayCurrency || inv.currency) : inv.currency)}
                                     </DataTableCell>
-                                    <DataTableCell align="right" className={Number(inv.remainingAmount) <= 0 ? 'text-red-600 font-bold' : 'text-gray-600'}>
+                                    <DataTableCell align="right" className={Number((inv.remaining ?? inv.remainingAmount)) <= 0 ? 'text-red-600 font-bold' : 'text-gray-600'}>
                                         {formatCurrency(inv.conversionAvailable === true && inv.convertedRemaining != null ? inv.convertedRemaining : inv.remainingAmount, inv.conversionAvailable === true ? (inv.displayCurrency || inv.currency) : inv.currency)}
                                     </DataTableCell>
                                     <DataTableCell>
@@ -382,9 +383,9 @@ export default function Investments() {
                             <div>
                                 <p className="text-muted-foreground text-xs uppercase font-semibold">Spent / Remaining</p>
                                 <p className="font-medium text-gray-900">
-                                    {formatCurrency(showDetails.conversionAvailable === true && showDetails.convertedSpent != null ? showDetails.convertedSpent : showDetails.spentAmount, showDetails.conversionAvailable === true ? (showDetails.displayCurrency || showDetails.currency) : showDetails.currency)}
+                                    {formatCurrency(showDetails.conversionAvailable === true && showDetails.convertedSpent != null ? showDetails.convertedSpent : (showDetails.spent ?? showDetails.spentAmount), showDetails.conversionAvailable === true ? (showDetails.displayCurrency || showDetails.currency) : showDetails.currency)}
                                     {' / '}
-                                    <span className={Number(showDetails.remainingAmount) <= 0 ? 'text-red-600' : 'text-green-600'}>
+                                    <span className={Number((showDetails.remaining ?? showDetails.remainingAmount)) <= 0 ? 'text-red-600' : 'text-green-600'}>
                                         {formatCurrency(showDetails.conversionAvailable === true && showDetails.convertedRemaining != null ? showDetails.convertedRemaining : showDetails.remainingAmount, showDetails.conversionAvailable === true ? (showDetails.displayCurrency || showDetails.currency) : showDetails.currency)}
                                     </span>
                                 </p>
