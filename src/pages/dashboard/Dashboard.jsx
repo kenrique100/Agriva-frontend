@@ -4,8 +4,8 @@ import { useFetch } from '@/hooks/useFetch.js';
 import { useAuth } from '@/context/AuthContext';
 import { useFeatureFlags } from '@/context/FeatureFlagContext';
 import {
-    Plus, Sprout, Fish, Egg, CheckSquare, AlertCircle, TrendingUp,
-    TrendingDown, Wallet, Users, ArrowUpRight, ArrowDownRight, RefreshCw,
+    Plus, Sprout, Fish, Egg, CheckSquare, AlertCircle,
+    ArrowUpRight, ArrowDownRight, RefreshCw,
 } from 'lucide-react';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
