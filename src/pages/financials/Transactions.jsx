@@ -70,7 +70,12 @@ export default function Transactions() {
         }
     };
 
-    useEffect(() => { loadLedger(); }, [isMaster]);
+    useEffect(() => {
+        loadLedger();
+        const refreshForCurrency = () => loadLedger();
+        window.addEventListener('agriva:currency-changed', refreshForCurrency);
+        return () => window.removeEventListener('agriva:currency-changed', refreshForCurrency);
+    }, [isMaster]);
 
     const filtered = useMemo(() => {
         const query = search.trim().toLowerCase();
