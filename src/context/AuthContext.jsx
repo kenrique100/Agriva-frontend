@@ -8,6 +8,7 @@ import api, {
     REFRESH_KEY,
     USER_KEY,
 } from '../services/api';
+import { setDefaultCurrency } from '../utils/formatters';
 
 const AuthContext = createContext(null);
 const EMPTY_USER = null;
@@ -19,6 +20,7 @@ const mergeProfile = (profile, stored) => ({
     role:              profile.role ?? stored.role,
     farmId:            profile.farmId ?? stored.farmId,
     farmName:          profile.farmName ?? stored.farmName ?? null,
+    // GET /users/me is authoritative now that the backend returns this field.
     preferredCurrency: profile.preferredCurrency ?? stored.preferredCurrency ?? 'XAF',
 });
 
@@ -28,7 +30,10 @@ export const AuthProvider = ({ children }) => {
     const bootstrapRan = useRef(false);
     const navigate = useNavigate();
 
-    // Wire 401-refresh failure → clear + navigate.
+    useEffect(() => {
+        setDefaultCurrency(user?.preferredCurrency || 'XAF');
+    }, [user?.preferredCurrency]);
+
     useEffect(() => {
         setAuthFailureHandler(() => {
             setUser(null);
@@ -55,7 +60,7 @@ export const AuthProvider = ({ children }) => {
         bootstrapRan.current = true;
 
         (async () => {
-            const token   = localStorage.getItem(TOKEN_KEY);
+            const token = localStorage.getItem(TOKEN_KEY);
             const refresh = localStorage.getItem(REFRESH_KEY);
             if (!token || !refresh) { setLoading(false); return; }
 
@@ -90,7 +95,6 @@ export const AuthProvider = ({ children }) => {
 
     const logout = async ({ skipServer = false } = {}) => {
         if (!skipServer) {
-            // Best-effort: let the server revoke first, THEN clear local state.
             try { await api.post('/users/logout'); } catch { /* server may be down */ }
         }
         clearPersistedSession();
@@ -113,17 +117,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     return (
-        <AuthContext.Provider
-            value={{
-                user,
-                login,
-                adoptSession,
-                logout,
-                refreshUser,
-                updateLocalUser,
-                loading,
-            }}
-        >
+        <AuthContext.Provider value={{ user, login, adoptSession, logout, refreshUser, updateLocalUser, loading }}>
             {children}
         </AuthContext.Provider>
     );
