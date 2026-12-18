@@ -1,13 +1,17 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useFetch } from '@/hooks/useFetch';
+import api from '@/services/api';
+import { useAuth } from '@/context/AuthContext';
+import { extractErrorMessage } from '@/utils/formatters';
 import { formatDate } from '@/utils/formatters';
-import { Plus, Search, UserCog } from 'lucide-react';
+import { Plus, Search, UserCog, Eye, Edit, Trash2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DataTable, DataTableHeader, DataTableHead, DataTableBody, DataTableRow, DataTableCell } from '@/components/shared/DataTable';
 import PaginationControls from '@/components/shared/PaginationControls';
 import CreatePersonnelDialog from './CreatePersonnelDialog';
+import PersonnelFormDialog from './PersonnelFormDialog';
 
 const PAGE_SIZE = 10;
 const EXPECTED_HOURS = 160; // Standard baseline for 30 days
@@ -17,6 +21,12 @@ export default function PersonnelList() {
     const [departmentFilter, setDepartmentFilter] = useState('');
     const [page, setPage] = useState(0);
     const [showCreate, setShowCreate] = useState(false);
+    const [editingPersonnel, setEditingPersonnel] = useState(null);
+    const [deletingPersonnel, setDeletingPersonnel] = useState(null);
+    const [actionError, setActionError] = useState('');
+    const [deleting, setDeleting] = useState(false);
+    const { user } = useAuth();
+    const canManagePersonnel = ['MASTER', 'ADMIN'].includes(user?.role);
 
     // Fetch all personnel to generate accurate stats and sidebars
     const { data: response, loading, refetch } = useFetch('/personnel?size=100');
@@ -70,6 +80,21 @@ export default function PersonnelList() {
     const goNext = () => { if (hasNext) setPage(p => p + 1); };
     const goPrev = () => { if (hasPrev) setPage(p => Math.max(0, p - 1)); };
 
+    const handleDeletePersonnel = async () => {
+        if (!deletingPersonnel || !canManagePersonnel) return;
+        setDeleting(true);
+        setActionError('');
+        try {
+            await api.delete(`/personnel/${deletingPersonnel.id}`);
+            setDeletingPersonnel(null);
+            await refetch();
+        } catch (err) {
+            setActionError(extractErrorMessage(err, 'Failed to delete personnel.'));
+        } finally {
+            setDeleting(false);
+        }
+    };
+
     // Find top 4 personnel for the productivity sidebar
     const topProductivity = [...allPersonnel]
         .sort((a, b) => (b.totalHoursWorkedLast30Days || 0) - (a.totalHoursWorkedLast30Days || 0))
@@ -81,7 +106,7 @@ export default function PersonnelList() {
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h2 className="text-2xl font-bold tracking-tight text-gray-900">Personnel</h2>
-                    <p className="text-sm text-gray-500 mt-1">Team members, departments, status and productivity.</p>
+                    <p className="text-sm text-gray-500 mt-1">Team members, departments and productivity.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
                     <div className="relative flex-1 min-w-[200px]">
@@ -141,11 +166,12 @@ export default function PersonnelList() {
                             <DataTableHead>Department</DataTableHead>
                             <DataTableHead className="hidden md:table-cell">Employed</DataTableHead>
                             <DataTableHead>Productivity</DataTableHead>
+                            {canManagePersonnel && <DataTableHead className="text-right">Actions</DataTableHead>}
                             
                         </DataTableHeader>
                         <DataTableBody>
                             {loading && allPersonnel.length === 0 ? (
-                                <DataTableRow><DataTableCell colSpan={4} className="text-center py-8">Loading personnel...</DataTableCell></DataTableRow>
+                                <DataTableRow><DataTableCell colSpan={canManagePersonnel ? 5 : 4} className="text-center py-8">Loading personnel...</DataTableCell></DataTableRow>
                             ) : response == null && !loading ? (
                                 <DataTableRow><DataTableCell colSpan={4} className="text-center py-8 text-red-600">Could not load personnel. Please refresh and try again.</DataTableCell></DataTableRow>
                             ) : paginatedPersonnel.length === 0 ? (
@@ -180,6 +206,24 @@ export default function PersonnelList() {
                                                 <span className="text-xs font-semibold text-gray-700 w-8">{prodPct}%</span>
                                             </div>
                                         </DataTableCell>
+                                        {canManagePersonnel && (
+                                            <DataTableCell>
+                                                <div className="flex items-center justify-end gap-1">
+                                                    <Link to={`/personnel/${p.id}`} aria-label={`View ${p.name}`}
+                                                        title="View personnel" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-emerald-50 hover:text-[#0B4E2E]">
+                                                        <Eye className="h-4 w-4" />
+                                                    </Link>
+                                                    <button type="button" onClick={() => setEditingPersonnel(p)} aria-label={`Edit ${p.name}`}
+                                                        title="Edit personnel" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-blue-50 hover:text-blue-700">
+                                                        <Edit className="h-4 w-4" />
+                                                    </button>
+                                                    <button type="button" onClick={() => { setActionError(''); setDeletingPersonnel(p); }} aria-label={`Delete ${p.name}`}
+                                                        title="Delete personnel" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-red-50 hover:text-red-700">
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </button>
+                                                </div>
+                                            </DataTableCell>
+                                        )}
                                     </DataTableRow>
                                 );
                             })}
@@ -234,6 +278,38 @@ export default function PersonnelList() {
                 itemCount={paginatedPersonnel.length}
                 itemLabel="personnel"
             />
+
+            {actionError && (
+                <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    {actionError}
+                </div>
+            )}
+
+            {editingPersonnel && (
+                <PersonnelFormDialog
+                    open={!!editingPersonnel}
+                    onClose={() => setEditingPersonnel(null)}
+                    personnel={editingPersonnel}
+                    onSaved={() => { setEditingPersonnel(null); refetch(); }}
+                />
+            )}
+
+            {deletingPersonnel && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+                    <div role="alertdialog" aria-modal="true" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+                        <h3 className="text-lg font-semibold text-gray-900">Delete personnel?</h3>
+                        <p className="mt-2 text-sm text-gray-600">
+                            This will delete {deletingPersonnel.name}. This action cannot be undone.
+                        </p>
+                        <div className="mt-6 flex justify-end gap-3">
+                            <Button type="button" variant="outline" disabled={deleting} onClick={() => setDeletingPersonnel(null)}>Cancel</Button>
+                            <Button type="button" variant="destructive" disabled={deleting} onClick={handleDeletePersonnel}>
+                                {deleting ? 'Deleting…' : 'Delete personnel'}
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {showCreate && (
                 <CreatePersonnelDialog
