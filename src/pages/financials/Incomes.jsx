@@ -122,10 +122,15 @@ export default function Incomes() {
         try {
             const records = await fetchAllFinanceRecords('/incomes');
             setAllIncomes(records);
-            setChartCurrency((current) => records.some((item) => (item.displayCurrency || item.currency) === current) ? current : records.find((item) => item.displayCurrency || item.currency)?.displayCurrency || records.find((item) => item.currency)?.currency || getDefaultCurrency());
+            setChartCurrency((current) => records.some((item) => (item.displayCurrency || item.currency) === current) ? current : records.find((item) => item.conversionAvailable === true && item.displayCurrency)?.displayCurrency || records.find((item) => item.currency)?.currency || getDefaultCurrency());
         } catch { setAllIncomes([]); }
     };
-    useEffect(() => { refreshAllIncomes(); }, []);
+    useEffect(() => {
+        refreshAllIncomes();
+        const refreshForCurrency = () => refreshAllIncomes();
+        window.addEventListener('agriva:currency-changed', refreshForCurrency);
+        return () => window.removeEventListener('agriva:currency-changed', refreshForCurrency);
+    }, []);
 
     const [deletingId, setDeletingId] = useState(null);
     const [deleteBusy, setDeleteBusy] = useState(false);
@@ -314,7 +319,7 @@ export default function Incomes() {
     });
 
     const chartData = useMemo(() => {
-        const total = allIncomes.reduce((sum, income) => sum + ((income.displayCurrency || income.currency || 'XAF') === chartCurrency ? getRecordDisplayAmount(income, income.amountReceived, income.convertedAmountReceived) : 0), 0);
+        const total = allIncomes.reduce((sum, income) => sum + (((income.conversionAvailable === true ? income.displayCurrency : income.currency) || 'XAF') === chartCurrency ? getRecordDisplayAmount(income, income.amountReceived, income.convertedAmountReceived) : 0), 0);
         if (total <= 0) return [];
         const grouped = allIncomes.reduce((groups, income) => {
             if ((income.displayCurrency || income.currency || 'XAF') !== chartCurrency) return groups;
