@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PaginationControls from '@/components/shared/PaginationControls';
 import { useFetch } from '@/hooks/useFetch.js';
 import api from '../../services/api';
 import { extractErrorMessage, formatCurrency } from '@/utils/formatters.js';
@@ -13,6 +14,10 @@ export default function AdminFarms() {
     const [deletingFarm, setDeletingFarm] = useState(null);
     const [deleting, setDeleting] = useState(false);
     const farms = response?.farms || [];
+    const [page, setPage] = useState(0);
+    const pageSize = 10;
+    const totalPages = Math.max(1, Math.ceil(farms.length / pageSize));
+    const paginatedFarms = farms.slice(page * pageSize, (page + 1) * pageSize);
 
     const handleDelete = async () => {
         if (!deletingFarm) return;
@@ -90,6 +95,7 @@ export default function AdminFarms() {
                             ))}
                         </TableBody>
                     </Table>
+                    <PaginationControls pageNumber={page + 1} totalPages={totalPages} hasPrev={page > 0} hasNext={page + 1 < totalPages} onPrev={() => setPage(p => Math.max(0, p - 1))} onNext={() => setPage(p => Math.min(totalPages - 1, p + 1))} onPageNumberChange={n => setPage(n - 1)} itemCount={farms.length} itemLabel="farm" loading={loading} />
                 </CardContent>
             </Card>
 
