@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { fetchAllFinanceRecords } from '@/utils/financeRecords';
 import { useFetch } from '@/hooks/useFetch.js';
 import api from '../../services/api';
 import {
@@ -91,6 +92,8 @@ export default function Incomes() {
     const [page, setPage] = useState(0);
     const [searchTerm, setSearchTerm] = useState('');
     const [activeCategory, setActiveCategory] = useState('ALL');
+    const [allIncomes, setAllIncomes] = useState([]);
+    const [chartCurrency, setChartCurrency] = useState('XAF');
 
     const { data: response, loading, refetch } = useFetch(
         `/incomes?page=${page}&size=${PAGE_SIZE}`,
@@ -114,6 +117,15 @@ export default function Incomes() {
     const [submitting, setSubmitting] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [flash, setFlash] = useState(null);
+
+    const refreshAllIncomes = async () => {
+        try {
+            const records = await fetchAllFinanceRecords('/incomes');
+            setAllIncomes(records);
+            setChartCurrency((current) => records.some((item) => item.currency === current) ? current : records.find((item) => item.currency)?.currency || 'XAF');
+        } catch { setAllIncomes([]); }
+    };
+    useEffect(() => { refreshAllIncomes(); }, []);
 
     const [deletingId, setDeletingId] = useState(null);
     const [deleteBusy, setDeleteBusy] = useState(false);
@@ -217,6 +229,7 @@ export default function Incomes() {
                 await api.put(`/incomes/${editingId}`, body);
                 setFlash({ type: 'success', text: 'Income updated.' });
                 refetch?.();
+                refreshAllIncomes();
             } else {
                 await api.post('/incomes', body);
                 setFlash({ type: 'success', text: 'Income submitted. It will appear shortly.' });
@@ -245,6 +258,7 @@ export default function Incomes() {
             const res = await api.post('/incomes/bulk', body);
             const { totalRows, queued, failed } = res.data;
             setFlash({ type: 'success', text: `Uploaded: ${totalRows} rows. Queued: ${queued}, Failed: ${failed}.` });
+            refreshAllIncomes();
             setPage(0);
             scheduleRefetchPolling();
         } catch (err) {
@@ -261,10 +275,12 @@ export default function Incomes() {
         try {
             await api.delete(`/incomes/${deletingId}`);
             setDeletingId(null);
+            refreshAllIncomes();
             if (incomes.length === 1 && page > 0) {
                 setPage(p => Math.max(0, p - 1));
             } else {
                 refetch?.();
+                refreshAllIncomes();
             }
         } catch (err) {
             setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to delete.') });
@@ -297,15 +313,16 @@ export default function Incomes() {
     });
 
     const chartData = useMemo(() => {
-        if (!stats || !stats.totalReceived) return [];
-        const total = Number(stats.totalReceived);
-        return [
-            { name: 'Crop sales', value: total * 0.45, pct: '45%' },
-            { name: 'Fish sales', value: total * 0.22, pct: '22%' },
-            { name: 'Table birds', value: total * 0.18, pct: '18%' },
-            { name: 'Grants', value: total * 0.15, pct: '15%' },
-        ];
-    }, [stats]);
+        const total = allIncomes.reduce((sum, income) => sum + ((income.currency || 'XAF') === chartCurrency ? Number(income.amountReceived || 0) : 0), 0);
+        if (total <= 0) return [];
+        const grouped = allIncomes.reduce((groups, income) => {
+            if ((income.currency || 'XAF') !== chartCurrency) return groups;
+            const category = income.category || 'MISCELLANEOUS';
+            groups[category] = (groups[category] || 0) + Number(income.amountReceived || 0);
+            return groups;
+        }, {});
+        return Object.entries(grouped).map(([category, value]) => ({ name: category.replace(/_/g, ' '), value, pct: Math.round((value / total) * 100) })).filter((item) => item.value > 0).sort((a, b) => b.value - a.value);
+    }, [allIncomes, chartCurrency]);
 
     return (
         <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
@@ -453,44 +470,15 @@ export default function Incomes() {
                 </div>
 
                 <div className="space-y-6">
-                    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-                        <h3 className="text-sm font-bold text-gray-900 mb-4">By category</h3>
-                        <div className="h-48 relative">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={chartData}
-                                        cx="50%"
-                                        cy="50%"
-                                        innerRadius={60}
-                                        outerRadius={80}
-                                        paddingAngle={2}
-                                        dataKey="value"
-                                        stroke="none"
-                                    >
-                                        {chartData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip formatter={(value) => formatCurrency(value, 'XAF')} />
-                                </PieChart>
-                            </ResponsiveContainer>
-                            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                                <span className="text-lg font-bold text-gray-900">{formatCurrency(stats?.totalReceived || 0, 'XAF').split('.')[0]}</span>
-                                <span className="text-[10px] text-gray-400">XAF</span>
-                            </div>
+                    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                        <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-900">Income by category</h3><p className="mt-1 text-xs text-slate-500">Actual received amounts from all income pages.</p></div>
+                            <select aria-label="Chart currency" value={chartCurrency} onChange={(event) => setChartCurrency(event.target.value)} className="h-9 max-w-28 rounded-lg border border-slate-200 bg-white px-2 text-xs">{[...new Set(allIncomes.map((item) => item.currency || 'XAF'))].sort().map((currency) => <option key={currency} value={currency}>{currency}</option>)}</select>
                         </div>
-                        <div className="space-y-2 mt-4">
-                            {chartData.map((item, idx) => (
-                                <div key={item.name} className="flex justify-between items-center text-xs">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: CHART_COLORS[idx] }} />
-                                        <span className="text-gray-600">{item.name}</span>
-                                    </div>
-                                    <span className="font-semibold text-gray-900">{item.pct}</span>
-                                </div>
-                            ))}
-                        </div>
+                        <div className="relative mt-3 h-52">{chartData.length ? <>
+                            <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={chartData} cx="50%" cy="50%" innerRadius={58} outerRadius={82} paddingAngle={2} dataKey="value" stroke="none">{chartData.map((item, index) => <Cell key={item.name} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}</Pie><Tooltip formatter={(value) => formatCurrency(value, chartCurrency)} /></PieChart></ResponsiveContainer>
+                            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"><span className="text-base font-bold text-slate-900">{formatCurrency(chartData.reduce((sum, item) => sum + item.value, 0), chartCurrency)}</span><span className="text-[10px] text-slate-500">Received total</span></div>
+                        </> : <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-center text-xs text-slate-500">No received income to chart in this currency.</div>}</div>
+                        <div className="mt-4 space-y-3">{chartData.map((item, index) => <div key={item.name} className="flex items-center justify-between gap-3 text-xs"><span className="flex min-w-0 items-center gap-2 text-slate-600"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }} /><span className="truncate">{item.name}</span></span><span className="shrink-0 text-right"><strong className="text-slate-900">{formatCurrency(item.value, chartCurrency)}</strong><span className="ml-2 text-slate-500">{item.pct}%</span></span></div>)}</div>
                     </div>
                 </div>
             </div>
