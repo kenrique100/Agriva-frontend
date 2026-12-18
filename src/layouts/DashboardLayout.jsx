@@ -70,6 +70,7 @@ export default function DashboardLayout() {
 
     useEffect(() => {
         setIsMobileMenuOpen(false);
+        setSearchQuery('');
     }, [location.pathname]);
 
     const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + '/');
@@ -91,6 +92,7 @@ export default function DashboardLayout() {
         .filter((group) => group.items.length > 0);
 
     const visibleFlatItems = visibleSidebarLinks.flatMap((g) => g.items);
+    const searchResults = searchQuery.trim() ? visibleFlatItems.filter(item => item.name.toLowerCase().includes(searchQuery.trim().toLowerCase())).slice(0, 6) : [];
 
     const renderSidebarLinks = () => {
         return visibleSidebarLinks.map((group) => (
@@ -212,14 +214,24 @@ export default function DashboardLayout() {
 
                     <div className="hidden md:flex items-center gap-4 flex-1">
                         <div className="relative w-96 max-w-md">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                            <input
-                                type="text"
-                                placeholder="Search..."
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+                            <input type="search" placeholder="Search pages..." aria-label="Search pages" aria-autocomplete="list"
                                 className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4E2E]/20 focus:border-[#0B4E2E] transition-all"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                            />
+                                value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && searchResults[0]) { navigate(searchResults[0].path); setSearchQuery(''); }
+                                    if (e.key === 'Escape') setSearchQuery('');
+                                }} />
+                            {(searchResults.length > 0 || searchQuery.trim()) && (
+                                <div className="absolute left-0 right-0 top-full mt-2 rounded-xl border border-gray-200 bg-white py-1 shadow-xl z-50">
+                                    {searchResults.length ? searchResults.map(item => (
+                                        <button key={item.path} type="button" onClick={() => { navigate(item.path); setSearchQuery(''); }}
+                                            className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-emerald-50 hover:text-[#0B4E2E]">
+                                            <item.icon className="h-4 w-4 shrink-0" />{item.name}
+                                        </button>
+                                    )) : <p className="px-4 py-3 text-sm text-gray-500">No matching pages found.</p>}
+                                </div>
+                            )}
                         </div>
                         <div className="flex items-center gap-2 ml-auto text-sm text-gray-500 bg-gray-50 border border-gray-200 px-3 py-1.5 rounded-lg cursor-pointer hover:bg-gray-100">
                             This month <ChevronDown className="h-3 w-3" />
