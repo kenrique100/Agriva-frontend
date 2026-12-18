@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useIngredients } from '@/hooks/useIngredients';
 import { useFetch } from '@/hooks/useFetch';
 import { useAuth } from '@/context/AuthContext';
-import { formatCurrency, fmtKg, fmtNum, isLowStock, DEFAULT_REORDER_KG } from '@/utils/formatters';
+import { formatCurrency, formatRecordCurrency, fmtKg, fmtNum, isLowStock, DEFAULT_REORDER_KG } from '@/utils/formatters';
 import { Plus, Search, ChevronRight, Warehouse, Package, TrendingDown, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -77,7 +77,7 @@ export default function FeedStore() {
             all.map((i) => ({
                 name: i.name,
                 stock: i.currentStock?.quantityOnHand ?? '',
-                costPerUnit: i.costPerUnit,
+                costPerUnit: i.conversionAvailable === true && i.convertedCostPerUnit != null ? i.convertedCostPerUnit : i.costPerUnit,
                 cp: i.crudeProteinPct,
             })),
         [all]
@@ -135,7 +135,7 @@ export default function FeedStore() {
                 <KpiCard label="Ingredient stock" value={fmtKg(stats?.totalStockKg)}
                          sub={`${fmtNum(stats?.totalIngredients)} items`} />
                 <KpiCard label="Low stock" value={fmtNum(lowStock.length)} sub="reorder now" tone="text-red-500" />
-                <KpiCard label="Stock value" value={formatCurrency(stats?.currentStockValue, stats?.currency || currency)}
+                <KpiCard label="Stock value" value={stats?.conversionAvailable === false ? '—' : formatCurrency(stats?.convertedCurrentStockValue ?? stats?.currentStockValue, stats?.displayCurrency || currency)}
                          delta="3%" deltaTone="up" sub="vs last month" />
             </div>
 
@@ -241,7 +241,7 @@ export default function FeedStore() {
                                             {DEFAULT_REORDER_KG} kg
                                         </DataTableCell>
                                         <DataTableCell align="right" className="text-sm">
-                                            {formatCurrency(i.costPerUnit, i.currency || currency)}
+                                            {formatRecordCurrency(i, i.costPerUnit, i.convertedCostPerUnit, currency)}
                                         </DataTableCell>
                                         <DataTableCell align="right">
                                             <Badge variant="outline"
