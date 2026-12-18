@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
     ArrowLeft, Fish, Activity, Stethoscope, TrendingUp, Utensils,
-    Package, ArrowRightLeft, Droplet, FlaskConical, Wrench, Plus, BarChart3,
+    Package, ArrowRightLeft, Droplet, FlaskConical, BarChart3,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useFeatureFlags } from '@/context/FeatureFlagContext';
@@ -10,7 +10,6 @@ import { usePond, usePondStock } from '@/hooks/usePonds';
 import { useWithdrawal } from '@/hooks/useWithdrawal';
 import { useBatches } from '@/hooks/useBatches';
 import { useCapability } from '@/hooks/useCapability';
-import { useFisheryEquipment } from '@/hooks/useFisheryEquipment';
 import api from '@/services/api';
 import { extractErrorMessage } from '@/utils/formatters';
 
@@ -32,9 +31,6 @@ import FeedForm from '@/components/fishery/FeedForm';
 import TransferDialog from '@/components/fishery/TransferDialog';
 import AdjustStockDialog from '@/components/fishery/AdjustStockDialog';
 import HarvestDialog from '@/components/fishery/HarvestDialog';
-import EquipmentTable from '@/components/fishery/EquipmentTable';
-import EquipmentDialog from '@/components/fishery/EquipmentDialog';
-import EquipmentDetails from '@/components/fishery/EquipmentDetails';
 import PondEconomicsTab from '@/components/fishery/PondEconomicsTab';
 import FisheryExportButton from '@/components/fishery/FisheryExportButton';
 
@@ -49,7 +45,7 @@ import WaterTreatmentsTab from './WaterTreatmentsTab';
 
 const TAB_KEYS = [
     'growth', 'stock', 'feedings', 'mortality', 'treatments',
-    'water-readings', 'water-treatments', 'equipment',
+    'water-readings', 'water-treatments',
     'economics',
     'harvests', 'movements',
 ];
@@ -73,23 +69,8 @@ export default function PondDetail() {
 
     const movementsCap = useCapability(id ? `/fishery/ponds/${id}/stock/movements?page=0&size=1` : null);
     const waterCap = useCapability(id ? `/fishery/ponds/${id}/water/readings?page=0&size=1` : null);
-    const equipmentCap = useCapability(id ? `/fishery/equipment?page=0&size=1` : null);
 
     const waterEnabled = isEnabled('fishery', 'water') && waterCap.supported === true;
-    const equipmentEnabled = equipmentCap.supported === true;
-
-    const {
-        data: allEquipRes,
-        loading: equipLoading,
-        error: equipError,
-        refetch: refetchEquip,
-    } = useFisheryEquipment(equipmentEnabled ? { page: 0, size: 100 } : { page: null });
-
-    const pondEquipment = useMemo(() => {
-        if (!allEquipRes?.content) return [];
-        return allEquipRes.content.filter((e) => e.pondId === id);
-    }, [allEquipRes, id]);
-
     const [showEdit, setShowEdit] = useState(false);
     const [showAddStock, setShowAddStock] = useState(false);
     const [showDelete, setShowDelete] = useState(false);
@@ -100,12 +81,6 @@ export default function PondDetail() {
     const [showHarvest, setShowHarvest] = useState(false);
     const [transferTarget, setTransferTarget] = useState(null);
     const [adjustTarget, setAdjustTarget] = useState(null);
-
-    const [equipDialogOpen, setEquipDialogOpen] = useState(false);
-    const [equipEditing, setEquipEditing] = useState(null);
-    const [equipViewing, setEquipViewing] = useState(null);
-    const [equipDeleting, setEquipDeleting] = useState(null);
-    const [equipDeleteBusy, setEquipDeleteBusy] = useState(false);
 
     const [flash, setFlash] = useState(null);
 
@@ -154,35 +129,11 @@ export default function PondDetail() {
         else if (key === 'treatment') setSearchParams({ tab: 'treatments' }, { replace: true });
         else if (key === 'water-reading') setSearchParams({ tab: 'water-readings' }, { replace: true });
         else if (key === 'water-treatment') setSearchParams({ tab: 'water-treatments' }, { replace: true });
-        else if (key === 'equipment') setSearchParams({ tab: 'equipment' }, { replace: true });
         else if (key === 'transfer') setFlash({ type: 'info', text: 'Choose a row in the Stock tab to transfer.' });
         else if (key === 'adjust') setFlash({ type: 'info', text: 'Choose a row in the Stock tab to adjust.' });
     };
 
     const setTab = (value) => setSearchParams({ tab: value }, { replace: true });
-
-    const handleEquipSaved = () => {
-        const wasEditing = !!equipEditing;
-        setEquipDialogOpen(false);
-        setEquipEditing(null);
-        refetchEquip?.();
-        setFlash({ type: 'success', text: wasEditing ? 'Equipment updated.' : 'Equipment added.' });
-    };
-
-    const handleEquipDelete = async () => {
-        if (!equipDeleting) return;
-        setEquipDeleteBusy(true);
-        try {
-            await api.delete(`/fishery/equipment/${equipDeleting.id}`);
-            setEquipDeleting(null);
-            refetchEquip?.();
-            setFlash({ type: 'success', text: 'Equipment deleted.' });
-        } catch (err) {
-            setFlash({ type: 'error', text: extractErrorMessage(err, 'Failed to delete equipment.') });
-        } finally {
-            setEquipDeleteBusy(false);
-        }
-    };
 
     if (!isEnabled('fishery')) {
         return <FeatureNotAvailable title="Fishery" message="The Fishery module is disabled." backTo="/dashboard" />;
@@ -222,7 +173,6 @@ export default function PondDetail() {
             { key: 'water-readings',   label: 'Water readings',   Icon: Droplet },
             { key: 'water-treatments', label: 'Water treatments', Icon: FlaskConical },
         ] : []),
-        ...(equipmentEnabled ? [{ key: 'equipment', label: 'Equipment', Icon: Wrench }] : []),
         { key: 'economics',   label: 'Economics',  Icon: BarChart3 },
         { key: 'harvests',    label: 'Harvests',   Icon: Package },
         ...(movementsCap.supported ? [{ key: 'movements', label: 'Movements', Icon: ArrowRightLeft }] : []),
@@ -253,7 +203,6 @@ export default function PondDetail() {
                 showTransfer={false}
                 showAdjust={false}
                 showWater={waterEnabled}
-                showEquipment={equipmentEnabled}
             />
 
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -333,41 +282,6 @@ export default function PondDetail() {
                                 pondId={id}
                                 pondName={pond.name}
                                 isMaster={isMaster}
-                            />
-                        </TabsContent>
-                    )}
-
-                    {equipmentEnabled && (
-                        <TabsContent value="equipment" className="m-0 p-4 sm:p-6 space-y-4">
-                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                                <div className="min-w-0">
-                                    <h3 className="text-base font-semibold flex items-center gap-2">
-                                        <Wrench className="h-5 w-5 text-emerald-600 shrink-0" /> Equipment
-                                    </h3>
-                                    <p className="text-sm text-muted-foreground mt-0.5">
-                                        Equipment associated with this pond.
-                                    </p>
-                                </div>
-                                {isMaster && (
-                                    <Button
-                                        size="sm"
-                                        onClick={() => { setEquipEditing(null); setEquipDialogOpen(true); }}
-                                        className="bg-primary-600 hover:bg-primary-700 w-full sm:w-auto shrink-0"
-                                    >
-                                        <Plus className="h-4 w-4 mr-1" /> Add Equipment
-                                    </Button>
-                                )}
-                            </div>
-
-                            <EquipmentTable
-                                equipment={pondEquipment}
-                                loading={equipLoading}
-                                error={equipError}
-                                pondsMap={new Map([[id, pond.name]])}
-                                isMaster={isMaster}
-                                onView={(e) => setEquipViewing(e)}
-                                onEdit={(e) => { setEquipEditing(e); setEquipDialogOpen(true); }}
-                                onDelete={(e) => setEquipDeleting(e)}
                             />
                         </TabsContent>
                     )}
@@ -487,35 +401,6 @@ export default function PondDetail() {
                     onSaved={() => { setAdjustTarget(null); setFlash({ type: 'success', text: 'Stock adjusted.' }); refreshAll(); }}
                 />
             )}
-
-            {equipDialogOpen && (
-                <EquipmentDialog
-                    open={equipDialogOpen}
-                    onClose={() => { setEquipDialogOpen(false); setEquipEditing(null); }}
-                    onSaved={handleEquipSaved}
-                    equipment={equipEditing}
-                    ponds={[{ id, name: pond.name }]}
-                />
-            )}
-
-            {equipViewing && (
-                <EquipmentDetails
-                    open={!!equipViewing}
-                    onClose={() => setEquipViewing(null)}
-                    equipment={equipViewing}
-                    pondName={pond.name}
-                />
-            )}
-
-            <ConfirmDialog
-                open={!!equipDeleting}
-                onClose={() => !equipDeleteBusy && setEquipDeleting(null)}
-                onConfirm={handleEquipDelete}
-                submitting={equipDeleteBusy}
-                title="Delete equipment"
-                description={`Delete "${equipDeleting?.name || ''}"? Historical records remain for audit.`}
-                buttonLabel="Delete"
-            />
 
             <ConfirmDialog
                 open={showDelete}
