@@ -204,6 +204,7 @@ export default function Incomes() {
         let i = 0;
         const tick = () => {
             refetch?.();
+            refreshAllIncomes();
             if (++i < attempts) {
                 pollTimersRef.current.push(setTimeout(tick, intervalMs));
             }
