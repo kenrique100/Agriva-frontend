@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useFetch } from '@/hooks/useFetch.js';
 import api from '../../services/api';
 import { useAuth } from '@/context/AuthContext';
-import { formatCurrency, formatDate, extractErrorMessage } from '@/utils/formatters.js';
+import { formatCurrency } from '@/utils/formatters.js';
 import { Search, Download, Plus, Filter, FileClock, XCircle, CheckCircle2 } from 'lucide-react';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -14,13 +14,6 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 const PAGE_SIZE = 10;
 const CHART_COLORS = ['#10b981', '#ef4444', '#3b82f6'];
 
-/**
- * Builds a simple, always-present reference label for a ledger row.
- * Linked records share the parent transaction's short ref (TX-XXXXXXX);
- * unlinked records fall back to their own short record id, prefixed with
- * a short type code so it is still readable without ever showing
- * "UNLINKED".
- */
 const buildRef = (record, transactionId, typeCode) => {
     if (transactionId) {
         return `TX-${transactionId.split('-')[0].toUpperCase()}`;
@@ -313,48 +306,6 @@ export default function Transactions() {
                                     <span className="font-semibold text-gray-900">{item.pct}%</span>
                                 </div>
                             ))}
-                        </div>
-                    </div>
-
-                    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-                        <h3 className="text-sm font-bold text-gray-900 mb-4">Needs attention</h3>
-                        <div className="space-y-4">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center text-amber-600">
-                                        <FileClock className="h-4 w-4" />
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-semibold text-gray-900">Draft transactions</p>
-                                        <p className="text-xs text-gray-500">Awaiting posting</p>
-                                    </div>
-                                </div>
-                                <span className="font-bold text-gray-900">{stats?.draft || 0}</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center text-red-600">
-                                        <XCircle className="h-4 w-4" />
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-semibold text-gray-900">Void transactions</p>
-                                        <p className="text-xs text-gray-500">Cancelled this month</p>
-                                    </div>
-                                </div>
-                                <span className="font-bold text-gray-900">{stats?.void || 0}</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
-                                        <CheckCircle2 className="h-4 w-4" />
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-semibold text-gray-900">Currency check</p>
-                                        <p className="text-xs text-gray-500">All records in XAF</p>
-                                    </div>
-                                </div>
-                                <span className="text-xs font-bold text-emerald-600">OK</span>
-                            </div>
                         </div>
                     </div>
                 </div>

@@ -13,7 +13,6 @@ import FlashBanner from '@/components/shared/FlashBanner';
 import FeedingHeader from '@/components/feeding/FeedingHeader';
 import KpiCard from '@/components/feeding/KpiCard';
 import MiniBarList from '@/components/feeding/MiniBarList';
-import BulkUploadQueue from '@/components/feeding/BulkUploadQueue';
 import BulkUploadButton from '@/components/feeding/BulkUploadButton';
 import ExportButton from '@/components/feeding/ExportButton';
 import CreateProductionDialog from '../../components/feeding/CreateProductionDialog.jsx';
@@ -260,7 +259,6 @@ export default function Productions() {
                         </h3>
                         <MiniBarList items={output} />
                     </div>
-                    <BulkUploadQueue stream="productions" />
                 </div>
             </div>
 

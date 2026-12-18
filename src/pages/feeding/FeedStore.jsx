@@ -18,7 +18,6 @@ import FeedingHeader from '@/components/feeding/FeedingHeader';
 import KpiCard from '@/components/feeding/KpiCard';
 import DonutCard from '@/components/feeding/DonutChart';
 import AlertList from '@/components/feeding/AlertList';
-import BulkUploadQueue from '@/components/feeding/BulkUploadQueue';
 import BulkUploadButton from '@/components/feeding/BulkUploadButton';
 import ExportButton from '@/components/feeding/ExportButton';
 import CreateIngredientDialog from './CreateIngredientDialog';
@@ -293,7 +292,6 @@ export default function FeedStore() {
                             emptyText="Nothing to reorder."
                         />
                     </div>
-                    <BulkUploadQueue stream="ingredients" />
                 </div>
             </div>
 
