@@ -19,6 +19,9 @@ const number = (value) => Number(value || 0);
 const monthKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 
 function buildMonthlySeries(incomes = [], expenses = []) {
+    // Never add unconverted source-currency values to a chart labelled with the preferred currency.
+    if (incomes.some((item) => item.conversionAvailable === false)
+        || expenses.some((item) => item.conversionAvailable === false)) return [];
     const now = new Date();
     const months = Array.from({ length: 6 }, (_, index) => {
         const date = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
