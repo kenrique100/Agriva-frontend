@@ -155,7 +155,6 @@ export default function PondDetail() {
         else if (key === 'water-reading') setSearchParams({ tab: 'water-readings' }, { replace: true });
         else if (key === 'water-treatment') setSearchParams({ tab: 'water-treatments' }, { replace: true });
         else if (key === 'equipment') setSearchParams({ tab: 'equipment' }, { replace: true });
-        else if (key === 'equipment') setSearchParams({ tab: 'equipment' }, { replace: true });
         else if (key === 'transfer') setFlash({ type: 'info', text: 'Choose a row in the Stock tab to transfer.' });
         else if (key === 'adjust') setFlash({ type: 'info', text: 'Choose a row in the Stock tab to adjust.' });
     };
@@ -228,9 +227,10 @@ export default function PondDetail() {
         { key: 'harvests',    label: 'Harvests',   Icon: Package },
         ...(movementsCap.supported ? [{ key: 'movements', label: 'Movements', Icon: ArrowRightLeft }] : []),
     ];
+    const activeTab = tabs.some(({ key }) => key === tab) ? tab : 'growth';
 
     return (
-        <div className="max-w-6xl mx-auto px-4 py-4 sm:px-6 sm:py-6 space-y-4">
+        <main className="mx-auto w-full max-w-[1440px] space-y-5 px-3 py-4 sm:px-6 sm:py-6 xl:px-8">
             <Button variant="ghost" size="sm" onClick={() => navigate('/fishery/ponds')} className="-ml-2">
                 <ArrowLeft className="h-4 w-4 mr-1" /> All ponds
             </Button>
@@ -257,14 +257,14 @@ export default function PondDetail() {
             />
 
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <Tabs value={tab} onValueChange={setTab} orientation="vertical" className="flex flex-col gap-0 lg:flex-row">
+                <Tabs value={activeTab} onValueChange={setTab} orientation="vertical" className="flex flex-col gap-0 lg:flex-row">
                     <div className="border-b border-slate-200 bg-slate-50/80 p-3 lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r lg:p-3 xl:w-64">
                         <div className="mb-3 hidden px-3 pt-2 lg:block">
                             <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Pond workspace</p>
                             <p className="mt-1 text-sm font-semibold text-slate-800">Manage pond</p>
                         </div>
                         <label htmlFor="pond-section-select" className="mb-1.5 block text-xs font-semibold text-slate-600 lg:hidden">Go to section</label>
-                        <select id="pond-section-select" value={tab} onChange={(event) => setTab(event.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 shadow-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 lg:hidden">
+                        <select id="pond-section-select" value={activeTab} onChange={(event) => setTab(event.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 shadow-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 lg:hidden">
                             {tabs.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
                         </select>
                         <TabsList variant="line" className="hidden h-auto w-full flex-col items-stretch gap-1 rounded-none bg-transparent p-0 lg:flex">
