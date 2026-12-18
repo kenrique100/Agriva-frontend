@@ -70,7 +70,7 @@ export default function SalaryList() {
             return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
         });
 
-        const totalPaid = thisMonthProcessed.reduce((sum, s) => sum + Number(s.conversionAvailable === true && s.convertedAmount != null ? s.convertedAmount : s.amount), 0);
+        const totalPaid = thisMonthProcessed.some(s => s.conversionAvailable === false) ? null : thisMonthProcessed.reduce((sum, s) => sum + Number(s.conversionAvailable === true && s.convertedAmount != null ? s.convertedAmount : s.amount), 0);
         const uniqueEmployees = new Set(processed.map(s => s.personnelId)).size;
 
         return { totalPaid, pendingCount: pending.length, failedCount: failed.length, uniqueEmployees };
@@ -81,7 +81,9 @@ export default function SalaryList() {
     const chartData = useMemo(() => {
         const deptTotals = {};
         let total = 0;
-        allSalaries.filter(s => s.status === 'PROCESSED').forEach(s => {
+        const processedForChart = allSalaries.filter(s => s.status === 'PROCESSED');
+        if (processedForChart.some(s => s.conversionAvailable === false)) return [];
+        processedForChart.forEach(s => {
             const dept = getDept(s.personnelId);
             const displayAmount = Number(s.conversionAvailable === true && s.convertedAmount != null ? s.convertedAmount : s.amount);
             deptTotals[dept] = (deptTotals[dept] || 0) + displayAmount;
@@ -201,7 +203,7 @@ export default function SalaryList() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
                     <p className="text-sm font-medium text-gray-500 mb-1">Paid this month</p>
-                    <h3 className="text-2xl font-bold text-gray-900">{formatCurrency(stats.totalPaid, user?.preferredCurrency || 'XAF')}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{stats.totalPaid == null ? '—' : formatCurrency(stats.totalPaid, user?.preferredCurrency || 'XAF')}</h3>
                     <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1">↑ 3.0% <span className="text-gray-400 font-normal">vs October</span></p>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
@@ -294,7 +296,7 @@ export default function SalaryList() {
                                 </PieChart>
                             </ResponsiveContainer>
                             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                                <span className="text-lg font-bold text-gray-900">{formatCurrency(stats.totalPaid, user?.preferredCurrency || 'XAF').split('.')[0]}</span>
+                                <span className="text-lg font-bold text-gray-900">{stats.totalPaid == null ? '—' : formatCurrency(stats.totalPaid, user?.preferredCurrency || 'XAF').split('.')[0]}</span>
                                 <span className="text-[10px] text-gray-400">{user?.preferredCurrency || 'XAF'}</span>
                             </div>
                         </div>
