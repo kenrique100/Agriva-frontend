@@ -69,6 +69,17 @@ const refreshAccessToken = () => {
 };
 
 api.interceptors.request.use((config) => {
+    // Currency-aware backend GET endpoints resolve this to the user's current
+    // saved preference. Read it for every request so Settings changes apply
+    // immediately without a stale module-level value.
+    if ((config.method || 'get').toLowerCase() === 'get') {
+        try {
+            const currentUser = JSON.parse(localStorage.getItem(USER_KEY) || '{}');
+            if (currentUser.preferredCurrency) {
+                config.params = { ...(config.params || {}), displayCurrency: currentUser.preferredCurrency };
+            }
+        } catch { /* ignore malformed cached profile */ }
+    }
     const token = getAccessToken();
     if (token) {
         config.headers = config.headers || {};
