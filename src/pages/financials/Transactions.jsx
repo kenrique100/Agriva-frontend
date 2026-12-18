@@ -40,21 +40,21 @@ export default function Transactions() {
             const ledger = [
                 ...incomes.map((item) => ({
                     ...item, id: item.id, type: 'INCOME', date: item.incomeDate,
-                    amount: Number(item.amountReceived || 0), currency: item.currency || 'XAF',
+                    amount: Number(item.conversionAvailable === true && item.convertedAmountReceived != null ? item.convertedAmountReceived : item.amountReceived || 0), currency: item.conversionAvailable === true ? (item.displayCurrency || item.currency || 'XAF') : (item.currency || 'XAF'),
                     title: item.reason || 'Income', category: item.category,
                     recordedBy: item.createdByUsername, status: 'Recorded',
                     ref: item.transactionRef || (item.transactionId ? `TX-${item.transactionId.slice(0, 8).toUpperCase()}` : `INC-${String(item.id).slice(0, 8).toUpperCase()}`),
                 })),
                 ...expenses.map((item) => ({
                     ...item, id: item.id, type: 'EXPENSE', date: item.expenseDate,
-                    amount: Number(item.amountPaid || 0), currency: item.currency || 'XAF',
+                    amount: Number(item.conversionAvailable === true && item.convertedAmountPaid != null ? item.convertedAmountPaid : item.amountPaid || 0), currency: item.conversionAvailable === true ? (item.displayCurrency || item.currency || 'XAF') : (item.currency || 'XAF'),
                     title: item.reason || 'Expense', category: item.category,
                     recordedBy: item.createdByUsername, status: 'Recorded',
                     ref: item.transactionRef || (item.transactionId ? `TX-${item.transactionId.slice(0, 8).toUpperCase()}` : `EXP-${String(item.id).slice(0, 8).toUpperCase()}`),
                 })),
                 ...investments.map((item) => ({
                     ...item, id: item.id, type: 'INVESTMENT', date: item.investmentDate,
-                    amount: Number(item.amount || 0), currency: item.currency || 'XAF',
+                    amount: Number(item.conversionAvailable === true && item.convertedAmount != null ? item.convertedAmount : item.amount || 0), currency: item.conversionAvailable === true ? (item.displayCurrency || item.currency || 'XAF') : (item.currency || 'XAF'),
                     title: item.description || `Capital from ${item.investorName || 'investor'}`,
                     category: item.type || 'CAPITAL', recordedBy: item.createdByUsername,
                     status: item.active ? 'Active' : 'Inactive',
