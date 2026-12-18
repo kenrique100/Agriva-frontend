@@ -14,7 +14,7 @@ function DialogOverlay({ className, ...props }) {
         <DialogPrimitive.Backdrop
             data-slot="dialog-overlay"
             className={cn(
-                "fixed inset-0 isolate z-50 bg-background/80 backdrop-blur-sm duration-150 data-open:animate-in data-closed:animate-out",
+                "fixed inset-0 isolate z-50 bg-black/60 backdrop-blur-[2px] duration-150 data-open:animate-in data-closed:animate-out",
                 className
             )}
             {...props}
@@ -29,7 +29,7 @@ function DialogContent({ className, children, showCloseButton = true, ...props }
             <DialogPrimitive.Popup
                 data-slot="dialog-content"
                 className={cn(
-                    "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border bg-popover p-6 text-sm shadow-lg duration-150 outline-none sm:max-w-sm",
+                    "fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-1rem)] max-h-[calc(100dvh-1rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-900 shadow-2xl duration-150 outline-none sm:w-[calc(100%-2rem)] sm:max-w-lg sm:max-h-[calc(100dvh-2rem)] sm:p-6",
                     className
                 )}
                 {...props}
@@ -56,7 +56,7 @@ function DialogFooter({ className, children, ...props }) {
     return (
         <div
             data-slot="dialog-footer"
-            className={cn("-mx-6 -mb-6 mt-6 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/60 p-6 sm:flex-row sm:justify-end", className)}
+            className={cn("-mx-4 -mb-4 mt-4 flex flex-col-reverse gap-2 rounded-b-xl border-t border-gray-200 bg-gray-50 p-4 sm:-mx-6 sm:-mb-6 sm:mt-6 sm:flex-row sm:justify-end sm:p-6 [&>button]:w-full sm:[&>button]:w-auto", className)}
             {...props}
         >
             {children}
@@ -69,7 +69,7 @@ function DialogTitle({ className, ...props }) {
 }
 
 function DialogDescription({ className, ...props }) {
-    return <DialogPrimitive.Description data-slot="dialog-description" className={cn("text-sm text-muted-foreground", className)} {...props} />
+    return <DialogPrimitive.Description data-slot="dialog-description" className={cn("text-sm leading-6 text-gray-600", className)} {...props} />
 }
 
 export {
