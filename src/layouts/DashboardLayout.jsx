@@ -292,7 +292,9 @@ export default function DashboardLayout() {
                 )}
 
                 <main className="flex-1 min-w-0 overflow-y-auto overscroll-y-contain">
-                    <Outlet />
+                    <div className="min-h-full [&>div]:flex [&>div]:min-h-full [&>div]:flex-col">
+                        <Outlet />
+                    </div>
                 </main>
             </div>
 
