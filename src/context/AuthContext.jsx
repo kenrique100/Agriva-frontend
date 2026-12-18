@@ -48,20 +48,18 @@ export const AuthProvider = ({ children }) => {
     }, []);
 
     const updateLocalUser = useCallback((partial) => {
+        const updatedUser = { ...(user || {}), ...partial };
         const currencyChanged = Boolean(
             partial?.preferredCurrency && partial.preferredCurrency !== user?.preferredCurrency
         );
-        setUser((prev) => {
-            const next = { ...(prev || {}), ...partial };
-            try { localStorage.setItem(USER_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-            return next;
-        });
+        setUser(updatedUser);
+        try { localStorage.setItem(USER_KEY, JSON.stringify(updatedUser)); } catch { /* ignore */ }
         if (currencyChanged) {
             window.dispatchEvent(new CustomEvent('agriva:currency-changed', {
                 detail: { currency: partial.preferredCurrency },
             }));
         }
-    }, [user?.preferredCurrency]);
+    }, [user]);
 
     useEffect(() => {
         if (bootstrapRan.current) return;
