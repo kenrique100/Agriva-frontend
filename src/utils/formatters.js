@@ -1,6 +1,18 @@
-export const formatCurrency = (amount, currency = 'XAF') => {
+let defaultCurrency = 'XAF';
+
+export const setDefaultCurrency = (currency) => {
+    if (typeof currency === 'string' && /^[A-Z]{3}$/.test(currency)) {
+        defaultCurrency = currency;
+    }
+};
+
+export const getDefaultCurrency = () => defaultCurrency;
+
+export const formatCurrency = (amount, currency = getDefaultCurrency()) => {
     if (amount === undefined || amount === null) return '';
-    const currencyStr = typeof currency === 'string' ? currency : currency?.name || 'XAF';
+    const currencyStr = typeof currency === 'string'
+        ? currency
+        : currency?.code || currency?.name || getDefaultCurrency();
     try {
         return new Intl.NumberFormat('en-US', { style: 'currency', currency: currencyStr }).format(amount);
     } catch {
@@ -25,7 +37,7 @@ export const formatDateTime = (dateString) => {
 
 export const formatDuration = (isoDuration) => {
     if (!isoDuration) return '—';
-    const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(isoDuration);
+    const match = /^PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?$/.exec(isoDuration);
     if (!match) return isoDuration;
     const [, h, m] = match;
     const parts = [];
