@@ -102,8 +102,18 @@ export default function Transactions() {
     const handleExport = async () => {
         setExporting(true);
         try {
-            const response = await api.get('/transactions/export', { responseType: 'blob' });
-            const url = window.URL.createObjectURL(new Blob([response.data], { type: 'text/csv' }));
+            const columns = ['date', 'reference', 'type', 'description', 'category', 'amount', 'currency', 'status', 'recordedBy', 'transactionId'];
+            const escapeCsv = (value) => {
+                const text = String(value ?? '');
+                return `"${text.replace(/"/g, '""')}"`;
+            };
+            const rows = records.map((item) => [
+                recordDate(item), item.ref, item.type, item.title, item.category,
+                item.amount, item.currency, item.status, item.recordedBy, item.transactionId,
+            ]);
+            const csv = [columns, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\\r\\n');
+            const response = { data: new Blob([csv], { type: 'text/csv;charset=utf-8;' }) };
+            const url = window.URL.createObjectURL(response.data);
             const link = document.createElement('a');
             link.href = url;
             link.download = `transactions_${new Date().toISOString().slice(0, 10)}.csv`;
